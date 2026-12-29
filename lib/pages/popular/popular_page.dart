@@ -133,6 +133,10 @@ class _PopularPageState extends State<PopularPage> {
                   curve: Curves.easeOut,
                 ),
                 icon: Icons.arrow_upward_rounded,
+                sfSymbol: 'arrow.up',
+                width: 48,
+                height: 48,
+                iconSize: 18,
               ),
             )
           : FloatingActionButton(
@@ -216,8 +220,11 @@ class _PopularPageState extends State<PopularPage> {
                   return Align(
                     alignment: Alignment.centerLeft,
                     child: Padding(
-                      padding: const EdgeInsets.only(
-                          left: 16, top: 8, bottom: 8, right: 60),
+                      padding: EdgeInsets.only(
+                          left: 16,
+                          top: 8,
+                          bottom: 8,
+                          right: liquidGlass ? 116 : 60),
                       child: SizedBox(
                         height: 48,
                         child: Observer(
@@ -279,6 +286,36 @@ class _PopularPageState extends State<PopularPage> {
   }
 
   List<Widget> buildActions() {
+    if (isLiquidGlassEnabled(context)) {
+      return <Widget>[
+        if (MediaQuery.of(context).orientation == Orientation.portrait) ...[
+          Center(
+            child: LiquidGlassCapsuleButton(
+              tooltip: '搜索',
+              onPressed: () => context.pushNamed('/search/'),
+              icon: Icons.search,
+              sfSymbol: 'magnifyingglass',
+              width: 40,
+              height: 40,
+              iconSize: 16,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Center(
+          child: LiquidGlassCapsuleButton(
+            tooltip: '历史记录',
+            onPressed: () => context.pushNamed('/settings/history/'),
+            icon: Icons.history,
+            sfSymbol: 'clock.arrow.circlepath',
+            width: 40,
+            height: 40,
+            iconSize: 16,
+          ),
+        ),
+        const SizedBox(width: 12),
+      ];
+    }
     return <Widget>[
       if (MediaQuery.of(context).orientation == Orientation.portrait)
         IconButton(

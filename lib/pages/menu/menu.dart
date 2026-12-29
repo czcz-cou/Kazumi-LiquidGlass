@@ -165,21 +165,25 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
             LiquidGlassTabItem(
               selectedIcon: CupertinoIcons.house_fill,
               icon: CupertinoIcons.house,
+              sfSymbol: 'house.fill',
               label: '推荐',
             ),
             LiquidGlassTabItem(
               selectedIcon: CupertinoIcons.calendar,
               icon: CupertinoIcons.calendar,
+              sfSymbol: 'calendar',
               label: '时间表',
             ),
             LiquidGlassTabItem(
               selectedIcon: CupertinoIcons.heart_fill,
               icon: CupertinoIcons.heart,
+              sfSymbol: 'heart.fill',
               label: '追番',
             ),
             LiquidGlassTabItem(
               selectedIcon: CupertinoIcons.person_fill,
               icon: CupertinoIcons.person,
+              sfSymbol: 'person.fill',
               label: '我的',
             ),
           ],

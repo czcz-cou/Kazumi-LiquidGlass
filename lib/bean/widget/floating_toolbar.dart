@@ -45,6 +45,7 @@ class _FloatingToolbar extends StatelessWidget {
     if (liquidGlass) {
       return LiquidGlassSurface(
         variant: LiquidGlassVariant.regular,
+        capsule: true,
         borderRadius: BorderRadius.circular(32),
         tint: vibrant ? colors.primaryContainer : null,
         child: Material(color: Colors.transparent, child: barContent),

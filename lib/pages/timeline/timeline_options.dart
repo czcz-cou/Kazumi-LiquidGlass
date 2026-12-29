@@ -33,6 +33,23 @@ class _TimelineOptionsButton extends StatelessWidget {
     );
     final summary = '${sort.label}，'
         '${filterCount > 0 ? '已启用 $filterCount 项筛选' : '未启用筛选'}';
+    if (isLiquidGlassEnabled(context)) {
+      final glassLabel = compact
+          ? null
+          : (filterCount > 0 ? '${sort.label} · $filterCount' : sort.label);
+      return Center(
+        child: LiquidGlassCapsuleButton(
+          tooltip: '$_timelineOptionsTitle：$summary',
+          onPressed: onPressed,
+          icon: Icons.tune_rounded,
+          sfSymbol: 'slider.horizontal.3',
+          label: glassLabel,
+          width: compact ? 40 : (filterCount > 0 ? 136 : 118),
+          height: 40,
+          iconSize: 15,
+        ),
+      );
+    }
     final icon = Badge(
       isLabelVisible: filterCount > 0,
       label: Text('$filterCount'),

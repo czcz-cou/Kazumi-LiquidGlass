@@ -371,17 +371,29 @@ class _InfoPageState extends State<InfoPage>
                 ),
                 automaticallyImplyLeading: false,
                 scrolledUnderElevation: 0.0,
+                leadingWidth: isLiquidGlassEnabled(context) ? 60 : null,
                 leading: EmbeddedNativeControlArea(
-                  child: IconButton(
-                    onPressed: () {
-                      context.maybePop();
-                    },
-                    icon: Icon(
-                      isLiquidGlassEnabled(context)
-                          ? Icons.arrow_back_ios_new_rounded
-                          : Icons.arrow_back,
-                    ),
-                  ),
+                  child: isLiquidGlassEnabled(context)
+                      ? Padding(
+                          padding: const EdgeInsets.only(left: 12),
+                          child: Center(
+                            child: LiquidGlassCapsuleButton(
+                              tooltip: '返回',
+                              onPressed: () => context.maybePop(),
+                              icon: Icons.arrow_back_ios_new_rounded,
+                              sfSymbol: 'chevron.backward',
+                              width: 40,
+                              height: 40,
+                              iconSize: 17,
+                            ),
+                          ),
+                        )
+                      : IconButton(
+                          onPressed: () {
+                            context.maybePop();
+                          },
+                          icon: const Icon(Icons.arrow_back),
+                        ),
                 ),
                 actions: [
                   if (innerBoxIsScrolled)
@@ -497,6 +509,10 @@ class _InfoPageState extends State<InfoPage>
               onPressed: _startWatching,
               label: '开始观看',
               icon: Icons.play_arrow_rounded,
+              sfSymbol: 'play.fill',
+              width: 144,
+              height: 50,
+              iconSize: 16,
             )
           : FloatingActionButton.extended(
               tooltip: '开始观看',

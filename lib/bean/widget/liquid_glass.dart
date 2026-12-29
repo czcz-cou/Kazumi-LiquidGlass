@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -16,25 +18,38 @@ class LiquidGlassScope extends InheritedWidget {
   const LiquidGlassScope({
     super.key,
     required this.enabled,
+    this.useNativeViews = false,
     required super.child,
   });
 
   final bool enabled;
+  final bool useNativeViews;
 
-  static bool? maybeOf(BuildContext context) {
-    return context
-        .dependOnInheritedWidgetOfExactType<LiquidGlassScope>()
-        ?.enabled;
+  static LiquidGlassScope? maybeScopeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<LiquidGlassScope>();
   }
+
+  static bool? maybeOf(BuildContext context) => maybeScopeOf(context)?.enabled;
 
   @override
   bool updateShouldNotify(LiquidGlassScope oldWidget) =>
-      enabled != oldWidget.enabled;
+      enabled != oldWidget.enabled ||
+      useNativeViews != oldWidget.useNativeViews;
 }
 
 /// Returns true when iOS Liquid Glass styling should be active.
 bool isLiquidGlassEnabled(BuildContext context) {
-  return LiquidGlassScope.maybeOf(context) ?? Platform.isIOS;
+  return LiquidGlassScope.maybeOf(context) ?? (!kIsWeb && Platform.isIOS);
+}
+
+/// Returns true when real UIKit iOS 26/27 Liquid Glass `UiKitView` bridges
+/// should be rendered instead of the Flutter fallback.
+bool useNativeLiquidGlassViews(BuildContext context) {
+  final scope = LiquidGlassScope.maybeScopeOf(context);
+  if (scope != null) return scope.enabled && scope.useNativeViews;
+  return !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.iOS &&
+      Platform.isIOS;
 }
 
 /// Design tokens for the iOS 27 Liquid Glass functional layer.
@@ -93,8 +108,7 @@ abstract final class LiquidGlassTokens {
     Color? tint,
   }) {
     if (tint != null) return tint;
-    final colors = Theme.of(context).colorScheme;
-    return colors.surfaceContainerHigh;
+    return Theme.of(context).colorScheme.surfaceContainerHigh;
   }
 
   static Color borderColorOf(
@@ -130,10 +144,13 @@ abstract final class LiquidGlassTokens {
   }
 }
 
-/// Core Liquid Glass container using a single backdrop blur + saturation pass,
-/// adaptive translucent fill, subtle top specular sheen, and crisp hairline
-/// border. Automatically degrades to an opaque high-contrast surface when
-/// `MediaQuery.highContrastOf(context)` is true.
+/// Core Liquid Glass container.
+///
+/// On iOS 26/27 devices, backs the widget with Apple's real native UIKit
+/// `UIVisualEffectView(effect: UIGlassEffect)` (true optical lens refraction,
+/// dynamic luminosity adaptation, and `UICornerConfiguration`). Falls back to
+/// an opaque high-contrast surface when `MediaQuery.highContrastOf(context)` is
+/// enabled, or to a Flutter `BackdropFilter` surface in tests / non-iOS hosts.
 class LiquidGlassSurface extends StatelessWidget {
   const LiquidGlassSurface({
     super.key,
@@ -141,6 +158,8 @@ class LiquidGlassSurface extends StatelessWidget {
     this.variant = LiquidGlassVariant.regular,
     this.borderRadius,
     this.shape = BoxShape.rectangle,
+    this.capsule = false,
+    this.interactive = false,
     this.tint,
     this.showShadow = true,
     this.showBorder = true,
@@ -152,6 +171,8 @@ class LiquidGlassSurface extends StatelessWidget {
   final LiquidGlassVariant variant;
   final BorderRadius? borderRadius;
   final BoxShape shape;
+  final bool capsule;
+  final bool interactive;
   final Color? tint;
   final bool showShadow;
   final bool showBorder;
@@ -164,11 +185,65 @@ class LiquidGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final highContrast = MediaQuery.highContrastOf(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final effectiveRadius = shape == BoxShape.circle
         ? null
         : (borderRadius ?? BorderRadius.circular(24));
 
+    if (!highContrast && useNativeLiquidGlassViews(context)) {
+      final paddedChild =
+          padding != null ? Padding(padding: padding!, child: child) : child;
+      final tl = effectiveRadius?.topLeft.x ?? 24.0;
+      final tr = effectiveRadius?.topRight.x ?? 24.0;
+      final bl = effectiveRadius?.bottomLeft.x ?? 24.0;
+      final br = effectiveRadius?.bottomRight.x ?? 24.0;
+
+      return Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: _NativeLiquidGlassBackdrop(
+                variant: variant,
+                interactive: interactive,
+                tint: tint,
+                capsule: capsule || shape == BoxShape.circle,
+                topLeftRadius: tl,
+                topRightRadius: tr,
+                bottomLeftRadius: bl,
+                bottomRightRadius: br,
+              ),
+            ),
+          ),
+          if (dimBrightBackground && variant == LiquidGlassVariant.clear)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: shape,
+                    borderRadius: effectiveRadius,
+                    color: Colors.black.withValues(alpha: 0.35),
+                  ),
+                ),
+              ),
+            ),
+          paddedChild,
+        ],
+      );
+    }
+
+    return _buildFallbackGlass(
+      context,
+      highContrast: highContrast,
+      effectiveRadius: effectiveRadius,
+    );
+  }
+
+  Widget _buildFallbackGlass(
+    BuildContext context, {
+    required bool highContrast,
+    required BorderRadius? effectiveRadius,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = LiquidGlassTokens.borderColorOf(
       context,
       highContrast: highContrast,
@@ -278,28 +353,134 @@ class LiquidGlassSurface extends StatelessWidget {
   }
 }
 
+class _NativeLiquidGlassBackdrop extends StatefulWidget {
+  const _NativeLiquidGlassBackdrop({
+    required this.variant,
+    required this.interactive,
+    required this.tint,
+    required this.capsule,
+    required this.topLeftRadius,
+    required this.topRightRadius,
+    required this.bottomLeftRadius,
+    required this.bottomRightRadius,
+  });
+
+  final LiquidGlassVariant variant;
+  final bool interactive;
+  final Color? tint;
+  final bool capsule;
+  final double topLeftRadius;
+  final double topRightRadius;
+  final double bottomLeftRadius;
+  final double bottomRightRadius;
+
+  @override
+  State<_NativeLiquidGlassBackdrop> createState() =>
+      _NativeLiquidGlassBackdropState();
+}
+
+class _NativeLiquidGlassBackdropState
+    extends State<_NativeLiquidGlassBackdrop> {
+  MethodChannel? _channel;
+  bool? _lastIsDark;
+  int? _lastTint;
+  String? _lastStyle;
+  bool? _lastInteractive;
+  bool? _lastCapsule;
+
+  Map<String, dynamic> _propsFor(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return <String, dynamic>{
+      'style': widget.variant == LiquidGlassVariant.clear ? 'clear' : 'regular',
+      'interactive': widget.interactive,
+      'tint': widget.tint?.toARGB32(),
+      'isDark': isDark,
+      'capsule': widget.capsule,
+      'topLeftRadius': widget.topLeftRadius,
+      'topRightRadius': widget.topRightRadius,
+      'bottomLeftRadius': widget.bottomLeftRadius,
+      'bottomRightRadius': widget.bottomRightRadius,
+    };
+  }
+
+  void _syncIfNeeded() {
+    final ch = _channel;
+    if (ch == null || !mounted) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tintArgb = widget.tint?.toARGB32();
+    final style =
+        widget.variant == LiquidGlassVariant.clear ? 'clear' : 'regular';
+    if (_lastIsDark == isDark &&
+        _lastTint == tintArgb &&
+        _lastStyle == style &&
+        _lastInteractive == widget.interactive &&
+        _lastCapsule == widget.capsule) {
+      return;
+    }
+    _lastIsDark = isDark;
+    _lastTint = tintArgb;
+    _lastStyle = style;
+    _lastInteractive = widget.interactive;
+    _lastCapsule = widget.capsule;
+    ch.invokeMethod<void>('setProps', _propsFor(context));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant _NativeLiquidGlassBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncIfNeeded();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return UiKitView(
+      viewType: 'kazumi/native_glass_surface',
+      creationParams: _propsFor(context),
+      creationParamsCodec: const StandardMessageCodec(),
+      onPlatformViewCreated: (id) {
+        _channel = MethodChannel('kazumi/native_glass_surface_$id');
+        _lastIsDark = Theme.of(context).brightness == Brightness.dark;
+        _lastTint = widget.tint?.toARGB32();
+        _lastStyle =
+            widget.variant == LiquidGlassVariant.clear ? 'clear' : 'regular';
+        _lastInteractive = widget.interactive;
+        _lastCapsule = widget.capsule;
+      },
+    );
+  }
+}
+
 /// Destination metadata for [LiquidGlassTabBar].
 class LiquidGlassTabItem {
   const LiquidGlassTabItem({
     required this.icon,
     required this.selectedIcon,
     required this.label,
+    this.sfSymbol,
   });
 
   final IconData icon;
   final IconData selectedIcon;
   final String label;
+
+  /// Native iOS SF Symbol name rendered by `UITabBar` on iOS 26/27.
+  final String? sfSymbol;
 }
 
-/// Floating iOS 27 Liquid Glass capsule tab bar.
+/// Floating iOS 26/27 Liquid Glass tab bar.
 ///
-/// Follows Apple's Tab Bar & Liquid Glass guidelines:
-/// - Single floating regular glass capsule above scrolling content.
-/// - Monochrome unselected labels; subtle tonal pill behind the selected tab
-///   with a restrained accent icon/label.
-/// - 44pt+ tap targets, haptic selection feedback, full Semantics support.
-/// - Respects `MediaQuery.disableAnimationsOf` and `highContrastOf`.
-class LiquidGlassTabBar extends StatelessWidget {
+/// On real iOS devices, hosts Apple's genuine UIKit `UITabBar` via
+/// `UiKitView`, delivering authentic optical refraction, interactive
+/// finger-drag magnifying liquid lens, and native SF Symbols (matching
+/// native SwiftUI/UIKit iOS 26/27 apps). On non-iOS hosts and unit tests,
+/// renders a faithful Flutter fallback capsule.
+class LiquidGlassTabBar extends StatefulWidget {
   const LiquidGlassTabBar({
     super.key,
     required this.items,
@@ -311,19 +492,137 @@ class LiquidGlassTabBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
 
-  /// Total vertical space occupied from the bottom edge of the screen
-  /// (including safe-area bottom inset).
+  /// Total vertical clearance from the bottom edge of the viewport so
+  /// scrolling lists pass underneath the floating bar yet clear it at rest.
   static double totalHeightFor(BuildContext context) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final bottomMargin =
-        safeBottom > 0 ? (safeBottom * 0.5).clamp(8.0, 20.0) : 12.0;
+        safeBottom > 0 ? (safeBottom * 0.55).clamp(12.0, 26.0) : 12.0;
     return LiquidGlassTokens.tabBarHeight +
         bottomMargin +
         LiquidGlassTokens.tabBarBottomGap;
   }
 
   @override
+  State<LiquidGlassTabBar> createState() => _LiquidGlassTabBarState();
+}
+
+class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
+  MethodChannel? _channel;
+  int? _lastSelectedIndex;
+  bool? _lastIsDark;
+  int? _lastTint;
+  double? _nativeHeight;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncStyle();
+  }
+
+  @override
+  void didUpdateWidget(covariant LiquidGlassTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncSelection();
+    _syncStyle();
+  }
+
+  void _syncSelection() {
+    final ch = _channel;
+    if (ch == null || _lastSelectedIndex == widget.selectedIndex) return;
+    _lastSelectedIndex = widget.selectedIndex;
+    ch.invokeMethod<void>('setSelectedIndex', {'index': widget.selectedIndex});
+  }
+
+  void _syncStyle() {
+    final ch = _channel;
+    if (ch == null || !mounted) return;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tint = theme.colorScheme.primary.toARGB32();
+    if (_lastIsDark == isDark && _lastTint == tint) return;
+    _lastIsDark = isDark;
+    _lastTint = tint;
+    ch.invokeMethod<void>('setStyle', {
+      'isDark': isDark,
+      'tint': tint,
+    });
+  }
+
+  Future<void> _fetchIntrinsicHeight() async {
+    final ch = _channel;
+    if (ch == null) return;
+    try {
+      final result = await ch.invokeMethod<Map<Object?, Object?>>(
+        'getIntrinsicSize',
+      );
+      final h = (result?['height'] as num?)?.toDouble();
+      if (mounted && h != null && h > 0) {
+        setState(() => _nativeHeight = h);
+      }
+    } catch (_) {}
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (useNativeLiquidGlassViews(context)) {
+      return _buildNativeTabBar(context);
+    }
+    return _buildFallbackTabBar(context);
+  }
+
+  Widget _buildNativeTabBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tint = theme.colorScheme.primary.toARGB32();
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final baseHeight = _nativeHeight ?? (62.0 + (safeBottom > 0 ? safeBottom : 12.0));
+    // Extra transparent headroom above UITabBar so the iOS 26/27 interactive
+    // liquid magnifying lens never clips vertically during drag/press.
+    final containerHeight =
+        (baseHeight < 76.0 ? baseHeight + safeBottom : baseHeight) + 18.0;
+
+    final creationParams = <String, dynamic>{
+      'labels': widget.items.map((e) => e.label).toList(),
+      'sfSymbols': widget.items.map((e) => e.sfSymbol ?? 'circle.fill').toList(),
+      'selectedIndex': widget.selectedIndex,
+      'isDark': isDark,
+      'tint': tint,
+    };
+
+    return SizedBox(
+      height: containerHeight,
+      width: double.infinity,
+      child: UiKitView(
+        viewType: 'kazumi/native_tab_bar',
+        creationParams: creationParams,
+        creationParamsCodec: const StandardMessageCodec(),
+        gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+          Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
+        },
+        onPlatformViewCreated: (id) {
+          final ch = MethodChannel('kazumi/native_tab_bar_$id');
+          _channel = ch;
+          _lastSelectedIndex = widget.selectedIndex;
+          _lastIsDark = isDark;
+          _lastTint = tint;
+          ch.setMethodCallHandler((call) async {
+            if (call.method == 'valueChanged') {
+              final args = call.arguments as Map<Object?, Object?>?;
+              final index = (args?['index'] as num?)?.toInt();
+              if (index != null && mounted) {
+                _lastSelectedIndex = index;
+                widget.onDestinationSelected(index);
+              }
+            }
+          });
+          _fetchIntrinsicHeight();
+        },
+      ),
+    );
+  }
+
+  Widget _buildFallbackTabBar(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -355,6 +654,7 @@ class LiquidGlassTabBar extends StatelessWidget {
             height: LiquidGlassTokens.tabBarHeight,
             child: LiquidGlassSurface(
               variant: LiquidGlassVariant.regular,
+              capsule: true,
               borderRadius: BorderRadius.circular(
                 LiquidGlassTokens.tabBarHeight / 2,
               ),
@@ -363,7 +663,7 @@ class LiquidGlassTabBar extends StatelessWidget {
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final itemCount = items.length;
+                  final itemCount = widget.items.length;
                   final slotWidth =
                       itemCount > 0 ? constraints.maxWidth / itemCount : 0.0;
                   final duration = disableAnimations
@@ -376,7 +676,7 @@ class LiquidGlassTabBar extends StatelessWidget {
                         AnimatedPositioned(
                           duration: duration,
                           curve: LiquidGlassTokens.morphCurve,
-                          left: selectedIndex.clamp(0, itemCount - 1) *
+                          left: widget.selectedIndex.clamp(0, itemCount - 1) *
                               slotWidth,
                           top: 0,
                           bottom: 0,
@@ -393,15 +693,15 @@ class LiquidGlassTabBar extends StatelessWidget {
                           for (var i = 0; i < itemCount; i++)
                             Expanded(
                               child: _LiquidGlassTabSlot(
-                                item: items[i],
-                                selected: i == selectedIndex,
+                                item: widget.items[i],
+                                selected: i == widget.selectedIndex,
                                 selectedColor: selectedColor,
                                 unselectedColor: unselectedColor,
                                 onTap: () {
-                                  if (i != selectedIndex) {
+                                  if (i != widget.selectedIndex) {
                                     HapticFeedback.selectionClick();
                                   }
-                                  onDestinationSelected(i);
+                                  widget.onDestinationSelected(i);
                                 },
                               ),
                             ),
@@ -491,59 +791,191 @@ class _LiquidGlassTabSlot extends StatelessWidget {
   }
 }
 
-/// Prominent or neutral Liquid Glass capsule button for key floating actions
-/// (such as "开始观看" on detail pages or circular scroll-to-top actions).
-class LiquidGlassCapsuleButton extends StatelessWidget {
+/// Prominent or neutral Liquid Glass button.
+///
+/// On real iOS 26/27 devices, renders Apple's authentic UIKit
+/// `UIButton(configuration: .glass())` or `.prominentGlass()` with real optical
+/// refraction, specular rim highlights, and tactile liquid bounce on tap.
+class LiquidGlassCapsuleButton extends StatefulWidget {
   const LiquidGlassCapsuleButton({
     super.key,
     required this.onPressed,
     required this.icon,
+    this.sfSymbol,
     this.label,
     this.tooltip,
     this.prominent = false,
+    this.width,
+    this.height,
+    this.iconSize,
   });
 
   final VoidCallback? onPressed;
   final IconData icon;
+
+  /// Native iOS SF Symbol name rendered inside `UIButton` on iOS 26/27.
+  final String? sfSymbol;
   final String? label;
   final String? tooltip;
 
-  /// When true, applies the app's accent color to the capsule background
-  /// (limit to 1–2 prominent controls per screen per Apple HIG).
+  /// When true, uses `UIButton.Configuration.prominentGlass()` tinted with
+  /// `colorScheme.primary` (limit to 1–2 prominent controls per screen).
   final bool prominent;
+
+  final double? width;
+  final double? height;
+  final double? iconSize;
+
+  @override
+  State<LiquidGlassCapsuleButton> createState() =>
+      _LiquidGlassCapsuleButtonState();
+}
+
+class _LiquidGlassCapsuleButtonState extends State<LiquidGlassCapsuleButton> {
+  MethodChannel? _channel;
+  bool? _lastIsDark;
+  int? _lastTint;
+  String? _lastTitle;
+  String? _lastSymbol;
+  bool? _lastEnabled;
+
+  Map<String, dynamic> _propsFor(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tint = widget.prominent ? theme.colorScheme.primary.toARGB32() : null;
+    final isCircular = widget.label == null || widget.label!.isEmpty;
+    return <String, dynamic>{
+      'title': widget.label,
+      'iconName': widget.sfSymbol ?? 'circle.fill',
+      'iconSize': widget.iconSize ?? (isCircular ? 18.0 : 16.0),
+      'style': widget.prominent ? 'prominentGlass' : 'glass',
+      'tint': tint,
+      'isDark': isDark,
+      'enabled': widget.onPressed != null,
+    };
+  }
+
+  void _syncIfNeeded() {
+    final ch = _channel;
+    if (ch == null || !mounted) return;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tint = widget.prominent ? theme.colorScheme.primary.toARGB32() : null;
+    final enabled = widget.onPressed != null;
+    if (_lastIsDark == isDark &&
+        _lastTint == tint &&
+        _lastTitle == widget.label &&
+        _lastSymbol == widget.sfSymbol &&
+        _lastEnabled == enabled) {
+      return;
+    }
+    _lastIsDark = isDark;
+    _lastTint = tint;
+    _lastTitle = widget.label;
+    _lastSymbol = widget.sfSymbol;
+    _lastEnabled = enabled;
+    ch.invokeMethod<void>('setProps', _propsFor(context));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant LiquidGlassCapsuleButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncIfNeeded();
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (useNativeLiquidGlassViews(context) &&
+        !MediaQuery.highContrastOf(context)) {
+      return _buildNativeButton(context);
+    }
+    return _buildFallbackButton(context);
+  }
+
+  Widget _buildNativeButton(BuildContext context) {
+    final isCircular = widget.label == null || widget.label!.isEmpty;
+    final effectiveHeight = widget.height ?? (isCircular ? 44.0 : 50.0);
+    final effectiveWidth = widget.width ??
+        (isCircular ? effectiveHeight : (widget.label!.length * 18.0 + 72.0));
+
+    final nativeView = Semantics(
+      button: true,
+      label: widget.tooltip ?? widget.label,
+      child: SizedBox(
+        width: effectiveWidth,
+        height: effectiveHeight,
+        child: UiKitView(
+          viewType: 'kazumi/native_glass_button',
+          creationParams: _propsFor(context),
+          creationParamsCodec: const StandardMessageCodec(),
+          gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+            Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
+          },
+          onPlatformViewCreated: (id) {
+            final ch = MethodChannel('kazumi/native_glass_button_$id');
+            _channel = ch;
+            final theme = Theme.of(context);
+            _lastIsDark = theme.brightness == Brightness.dark;
+            _lastTint =
+                widget.prominent ? theme.colorScheme.primary.toARGB32() : null;
+            _lastTitle = widget.label;
+            _lastSymbol = widget.sfSymbol;
+            _lastEnabled = widget.onPressed != null;
+            ch.setMethodCallHandler((call) async {
+              if (call.method == 'pressed' && mounted) {
+                widget.onPressed?.call();
+              }
+            });
+          },
+        ),
+      ),
+    );
+
+    return nativeView;
+  }
+
+  Widget _buildFallbackButton(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final tint = prominent ? colors.primary : null;
-    final foreground = prominent ? colors.onPrimary : colors.onSurface;
-    final isCircular = label == null;
+    final tint = widget.prominent ? colors.primary : null;
+    final foreground = widget.prominent ? colors.onPrimary : colors.onSurface;
+    final isCircular = widget.label == null;
 
     final button = CupertinoButton(
       padding: EdgeInsets.zero,
       minimumSize: const Size.square(LiquidGlassTokens.minTouchTarget),
-      onPressed: onPressed == null
+      onPressed: widget.onPressed == null
           ? null
           : () {
               HapticFeedback.lightImpact();
-              onPressed!();
+              widget.onPressed!();
             },
       child: LiquidGlassSurface(
         variant: LiquidGlassVariant.regular,
         shape: isCircular ? BoxShape.circle : BoxShape.rectangle,
+        capsule: true,
         borderRadius: isCircular ? null : BorderRadius.circular(28),
         tint: tint,
         padding: isCircular
-            ? const EdgeInsets.all(13)
+            ? const EdgeInsets.all(12)
             : const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: isCircular ? 22 : 20, color: foreground),
-            if (label != null) ...[
+            Icon(
+              widget.icon,
+              size: widget.iconSize ?? (isCircular ? 22 : 20),
+              color: foreground,
+            ),
+            if (widget.label != null) ...[
               const SizedBox(width: 8),
               Text(
-                label!,
+                widget.label!,
                 style: TextStyle(
                   color: foreground,
                   fontSize: 16,
@@ -556,15 +988,16 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
       ),
     );
 
-    if (tooltip != null && tooltip!.isNotEmpty) {
-      return Tooltip(message: tooltip!, child: button);
+    if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
+      return Tooltip(message: widget.tooltip!, child: button);
     }
     return button;
   }
 }
 
-/// Subtle translucent backdrop for iOS AppBars / SliverAppBars so scrolling
-/// content gently blurs underneath instead of colliding with a solid bar.
+/// Soft top scroll-edge fade matching iOS 26/27 `scrollEdgeEffectStyle(.soft)`
+/// (used in `MD16Politics`). Avoids painting a flat frosted rectangle behind
+/// the navigation bar so circular native Liquid Glass buttons float freely.
 class LiquidGlassBarBackground extends StatelessWidget {
   const LiquidGlassBarBackground({super.key, this.scrolled = true});
 
@@ -573,20 +1006,19 @@ class LiquidGlassBarBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!scrolled) return const SizedBox.shrink();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dividerColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.08);
-
-    return LiquidGlassSurface(
-      variant: LiquidGlassVariant.regular,
-      borderRadius: BorderRadius.zero,
-      showShadow: false,
-      showBorder: false,
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    return IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: dividerColor, width: 0.5),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              bg.withValues(alpha: 0.92),
+              bg.withValues(alpha: 0.62),
+              bg.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.62, 1.0],
           ),
         ),
         child: const SizedBox.expand(),

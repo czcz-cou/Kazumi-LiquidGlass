@@ -6,6 +6,7 @@ import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/bangumi/sync_priority.dart';
@@ -116,19 +117,38 @@ class _CollectPageState extends State<CollectPage> with KazumiDialogOwner {
           ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Tooltip(
-              message: '同步收藏',
-              child: StateActionButton.tonal(
-                text: '同步',
-                onPressed: _syncDialogOpen || _pendingIds.isNotEmpty
-                    ? null
-                    : _sync,
-                icon: Icons.sync_rounded,
+          if (isLiquidGlassEnabled(context))
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(
+                child: LiquidGlassCapsuleButton(
+                  tooltip: '同步收藏',
+                  label: '同步',
+                  icon: Icons.sync_rounded,
+                  sfSymbol: 'arrow.triangle.2.circlepath',
+                  width: 96,
+                  height: 40,
+                  iconSize: 15,
+                  onPressed: _syncDialogOpen || _pendingIds.isNotEmpty
+                      ? null
+                      : _sync,
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Tooltip(
+                message: '同步收藏',
+                child: StateActionButton.tonal(
+                  text: '同步',
+                  onPressed: _syncDialogOpen || _pendingIds.isNotEmpty
+                      ? null
+                      : _sync,
+                  icon: Icons.sync_rounded,
+                ),
               ),
             ),
-          ),
         ],
       ),
       body: SafeArea(

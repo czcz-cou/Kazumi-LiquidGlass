@@ -3,6 +3,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/pages/menu/route_visibility.dart';
 import 'package:kazumi/pages/my/my_compact_view.dart';
 import 'package:kazumi/pages/my/my_controller.dart';
@@ -104,9 +105,21 @@ class _MyPageState extends State<MyPage> {
                     : wide
                         ? MySpaceView.inset
                         : NavigationToolbar.kMiddleSpacing),
-            child: MySettingsButton(
-              onTap: () => context.pushNamed('/settings/'),
-            ),
+            child: isLiquidGlassEnabled(context)
+                ? Center(
+                    child: LiquidGlassCapsuleButton(
+                      tooltip: '设置',
+                      icon: Icons.settings_rounded,
+                      sfSymbol: 'gearshape',
+                      width: 40,
+                      height: 40,
+                      iconSize: 17,
+                      onPressed: () => context.pushNamed('/settings/'),
+                    ),
+                  )
+                : MySettingsButton(
+                    onTap: () => context.pushNamed('/settings/'),
+                  ),
           ),
         ],
       ),

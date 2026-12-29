@@ -61,14 +61,23 @@ class SysAppBar extends StatelessWidget implements PreferredSizeWidget {
         leading ??
         (automaticallyImplyLeading &&
                 (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
-            ? IconButton(
-                onPressed: () => Navigator.maybePop(context),
-                icon: Icon(
-                  liquidGlass
-                      ? Icons.arrow_back_ios_new_rounded
-                      : Icons.arrow_back,
-                ),
-              )
+            ? (liquidGlass
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: LiquidGlassCapsuleButton(
+                      tooltip: '返回',
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      sfSymbol: 'chevron.backward',
+                      width: 40,
+                      height: 40,
+                      iconSize: 17,
+                    ),
+                  )
+                : IconButton(
+                    onPressed: () => Navigator.maybePop(context),
+                    icon: const Icon(Icons.arrow_back),
+                  ))
             : null);
 
     return GestureDetector(
@@ -93,6 +102,8 @@ class SysAppBar extends StatelessWidget implements PreferredSizeWidget {
             child: action,
           );
         }).toList(),
+        leadingWidth:
+            liquidGlass && leading == null && appBarLeading != null ? 60 : null,
         leading: appBarLeading != null
             ? EmbeddedNativeControlArea(
                 requireOffset: needTopOffset,

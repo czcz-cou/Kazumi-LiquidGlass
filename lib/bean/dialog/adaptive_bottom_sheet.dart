@@ -239,13 +239,19 @@ class _MaterialSheetSurfaceState extends State<_MaterialSheetSurface>
         AnimatedBuilder(
           animation: _entrance,
           child: surface,
-          builder: (context, child) => Transform.translate(
-            offset: Offset(0, (1 - _entrance.value) * 200),
-            child: Opacity(
-              opacity: _entrance.value.clamp(0.0, 1.0),
+          builder: (context, child) {
+            final translated = Transform.translate(
+              offset: Offset(0, (1 - _entrance.value) * 200),
               child: child,
-            ),
-          ),
+            );
+            // iOS 26/27 UIKit skips installing UIGlassEffect when an ancestor
+            // starts at opacity <= 0.02; slide the sheet cleanly at full alpha.
+            if (liquidGlass) return translated;
+            return Opacity(
+              opacity: _entrance.value.clamp(0.0, 1.0),
+              child: translated,
+            );
+          },
         ),
       ],
     );
