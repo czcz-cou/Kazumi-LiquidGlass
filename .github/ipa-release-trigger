@@ -1,0 +1,6 @@
+# Touching this file on main triggers the "iOS Liquid Glass Build" workflow
+# (see .github/workflows/ios-liquid-glass.yml): it runs analyze + tests,
+# builds an unsigned IPA on the xcode-27 runner and publishes it to a
+# private Release tagged lg-2.5.2-b<run number>.
+#
+# Last trigger: 2026-12-30 — Phase 2 deep iOS 26/27 adaptation

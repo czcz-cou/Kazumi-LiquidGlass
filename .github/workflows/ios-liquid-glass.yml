@@ -5,6 +5,10 @@ on:
   push:
     tags:
       - "lg-*"
+    branches:
+      - main
+    paths:
+      - ".github/ipa-release-trigger"
   pull_request:
     branches:
       - main
