@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
@@ -33,7 +34,7 @@ class BangumiCardV extends StatelessWidget {
         BangumiContent(bangumiItem: bangumiItem),
       ],
     );
-    final onTap = () => context.pushNamed('/info/', arguments: bangumiItem);
+    void onTap() => context.pushNamed('/info/', arguments: bangumiItem);
     return Card(
       elevation: 0,
       clipBehavior: Clip.antiAlias,
