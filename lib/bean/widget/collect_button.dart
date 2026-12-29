@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
-import 'package:kazumi/bean/bangumi_item_route.dart';
-import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/pages/collect/collect_controller.dart';
@@ -11,42 +10,50 @@ class CollectButton extends StatefulWidget {
   const CollectButton({
     super.key,
     required this.bangumiItem,
-    required this.collectController,
-  });
+    this.color = Colors.white,
+    this.onOpen,
+    this.onClose,
+  }) : _isExtended = false;
+
+  const CollectButton.extend({
+    super.key,
+    required this.bangumiItem,
+    this.color = Colors.white,
+    this.onOpen,
+    this.onClose,
+  }) : _isExtended = true;
 
   final BangumiItem bangumiItem;
-  final CollectController collectController;
+  final Color color;
+  final bool _isExtended;
+  final VoidCallback? onOpen;
+  final VoidCallback? onClose;
 
   @override
   State<CollectButton> createState() => _CollectButtonState();
 }
 
 class _CollectButtonState extends State<CollectButton> {
-  CollectController get _collectController => widget.collectController;
+  final _collectController = inject<CollectController>();
 
-  IconData _iconFor(CollectType type) {
-    switch (type) {
-      case CollectType.none:
-        return Icons.favorite_border_rounded;
-      case CollectType.wish:
-        return Icons.favorite_rounded;
-      case CollectType.doing:
-        return Icons.play_circle_fill_rounded;
-      case CollectType.done:
-        return Icons.check_circle_rounded;
-      case CollectType.shelved:
-        return Icons.inventory_2_rounded;
-      case CollectType.dropped:
-        return Icons.delete_rounded;
-    }
-  }
+  String _labelFor(CollectType type) =>
+      type == CollectType.none ? '未追' : type.label;
+
+  IconData _iconFor(CollectType type) => switch (type) {
+    CollectType.none => Icons.favorite_border,
+    CollectType.watching => Icons.favorite,
+    CollectType.planToWatch => Icons.star_rounded,
+    CollectType.onHold => Icons.pending_actions,
+    CollectType.watched => Icons.done,
+    CollectType.abandoned => Icons.heart_broken,
+  };
 
   Future<void> _selectType(CollectType type) async {
-    if (type == CollectType.none &&
-        _collectController.collectType == CollectType.none) {
+    if (!mounted ||
+        type.value == _collectController.getCollectType(widget.bangumiItem)) {
       return;
     }
-    await _collectController.addCollect(widget.bangumiItem, type.value);
+    await _collectController.addCollect(widget.bangumiItem, type: type.value);
     if (!mounted) return;
     // Commit feedback: a success notification when a show is added to the
     // collection, a lighter tick when it is removed again.
@@ -58,27 +65,32 @@ class _CollectButtonState extends State<CollectButton> {
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<CollectType>(
-      tooltip: '',
-      icon: Icon(
-        _iconFor(_collectController.collectType),
-        color: _collectController.collectType != CollectType.none
-            ? Theme.of(context).colorScheme.primary
-            : null,
-      ),
-      onSelected: _selectType,
-      itemBuilder: (context) => CollectType.values.map((type) {
-        return PopupMenuItem<CollectType>(
-          value: type,
-          child: Row(
-            children: [
-              Icon(_iconFor(type)),
-              const SizedBox(width: 12),
-              Text(type.label),
-            ],
+    final collectType = CollectType.fromValue(
+      _collectController.getCollectType(widget.bangumiItem),
+    );
+    return KazumiMenuButton(
+      onClose: widget.onClose,
+      onOpen: widget.onOpen,
+      crossAxisUnconstrained: false,
+      builder: (context, toggle) => widget._isExtended
+          ? FilledButton.icon(
+              onPressed: toggle,
+              icon: Icon(_iconFor(collectType)),
+              label: Text(_labelFor(collectType)),
+            )
+          : IconButton(
+              onPressed: toggle,
+              tooltip: _labelFor(collectType),
+              icon: Icon(_iconFor(collectType), color: widget.color),
+            ),
+      menuChildren: [
+        for (final type in CollectType.values)
+          KazumiMenuItem(
+            label: _labelFor(type),
+            selected: type == collectType,
+            onPressed: () => _selectType(type),
           ),
-        );
-      }).toList(),
+      ],
     );
   }
 }
