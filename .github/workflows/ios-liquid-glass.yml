@@ -1,0 +1,51 @@
+name: iOS Liquid Glass Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "lg-*"
+
+jobs:
+  check:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2.16.0
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --fatal-warnings
+      - run: flutter test test/liquid_glass_test.dart
+
+  build-ios:
+    name: Build Unsigned iOS IPA
+    needs: check
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2.16.0
+        with:
+          channel: stable
+      - run: flutter pub get
+      - name: Install native build tools
+        run: brew install cmake ninja
+      - name: Build iOS release (no codesign)
+        run: flutter build ios --release --no-codesign
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          find Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
+          zip -q -r Kazumi_ios_LiquidGlass_no_sign.ipa Payload
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kazumi-ios-liquid-glass-ipa
+          path: Kazumi_ios_LiquidGlass_no_sign.ipa
+          retention-days: 14
