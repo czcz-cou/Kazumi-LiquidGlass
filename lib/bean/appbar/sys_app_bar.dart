@@ -35,16 +35,20 @@ class SysAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.notificationPredicate = defaultScrollNotificationPredicate,
   });
 
-  static SystemUiOverlayStyle overlayStyleOf(BuildContext context) =>
-      SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness:
-            Theme.of(context).brightness == Brightness.light
-            ? Brightness.dark
-            : Brightness.light,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-      );
+  static SystemUiOverlayStyle overlayStyleOf(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      // Android reads the icon brightness; iOS reads the brightness of the
+      // area behind the status bar and derives the icon style from it. Both
+      // must move together, otherwise a forced light/dark theme loses its
+      // status bar contrast on iOS.
+      statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

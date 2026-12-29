@@ -25,6 +25,17 @@ Instead of approximating Liquid Glass with flat Flutter `BackdropFilter` blur, v
 - **Accessibility Fallbacks (`accessibility.md`)**: High Contrast (`MediaQuery.highContrastOf`) falls back to opaque high-contrast surfaces; Reduce Motion (`MediaQuery.disableAnimationsOf`) removes spring/morph delays; all controls maintain ≥ 44 pt touch targets and semantics labels.
 - **Impeller Video Safety Guardrail**: `lib/pages/player/player_adjustment_hud.dart` deliberately avoids `BackdropFilter` and `UiKitView` glass overlays over live video output (`flutter/flutter#185506`).
 
+## Phase 2 — Deep iOS 26/27 Adaptation (Interaction, Motion, Haptics)
+
+Phase 2 applies the `apple-design` skill (emilkowalski/skills) to how the app *feels* rather than how it looks: response on touch-down, spring physics instead of fixed durations, and a small UIKit haptic vocabulary. Every change is guarded by a platform check, so Android / desktop keep the Material 3 Expressive behaviour unchanged.
+
+- **Apple springs (`lib/bean/widget/ios_motion.dart`)**: `IosSpring` describes motion with Apple's designer-facing pair — damping ratio and response (seconds) — instead of fixed durations: move `1.0 / 0.4` (critically damped repositioning), rotate `0.8 / 0.4`, sheet `0.8 / 0.3`, snappy `1.0 / 0.3` (small controls). `SpringSimulation` retargets from the current value and velocity, so motion stays interruptible.
+- **Touch-down press feedback (`IosPressFeedback`)**: the iOS theme disables Material ink (`splashFactory: NoSplash`), so tappable surfaces dip to 97 % on touch-down (100 ms ease-out) and spring back with the `snappy` spring on lift or cancel. Applied to `BangumiCardV` in `lib/bean/card/bangumi_card.dart`; Reduce Motion snaps instead of animating.
+- **Haptic vocabulary (`lib/utils/haptics.dart` + `com.predidit.kazumi/haptics` channel in `AppDelegate.swift`)**: drives UIKit's feedback generators (selection, light/medium/heavy impact, success/warning/error notification) on the same frame as the event that caused them; falls back to Flutter `HapticFeedback` on Android and is a no-op on desktop and in tests. Wired into `CollectButton` — success notification when a show is added, a light tick when it is removed.
+- **Native controls & status bar**: `Switch.adaptive` in `lib/bean/settings/settings_list.dart` renders the native `UISwitch` on iOS; `lib/bean/appbar/sys_app_bar.dart` now sets `statusBarBrightness` (iOS) next to `statusBarIconBrightness` (Android) so forced light/dark themes keep status-bar contrast on iOS.
+- **Sheet motion (`lib/bean/dialog/adaptive_bottom_sheet.dart`)**: iOS routes use the Apple sheet spring (`IosSpring.sheet`, 500 ms in / 400 ms out) and the entrance simulation uses the same spring; other platforms keep the M3 Expressive style.
+- **Tests & CI**: `test/ios_motion_test.dart` covers the spring math (critical damping, slight overshoot for the sheet spring, equality) and the press feedback (press-down scale, spring back, Reduce Motion). The Liquid Glass workflow now also runs on `pull_request` to `main`; PR checks run analyze + tests only and skip the `xcode-27` IPA build.
+
 ## Key Files Changed
 - `ios/Runner/AppDelegate.swift` — Native UIKit Platform View factories (`kazumi/native_tab_bar`, `kazumi/native_glass_button`, `kazumi/native_glass_surface`).
 - `lib/bean/widget/liquid_glass.dart` — Shared Flutter/UIKit Liquid Glass widgets, tokens, high-contrast/non-iOS fallbacks, and `LiquidGlassScope`.
@@ -37,6 +48,9 @@ Instead of approximating Liquid Glass with flat Flutter `BackdropFilter` blur, v
 - `lib/bean/widget/floating_toolbar.dart` — Capsule `UIGlassEffect` surface for floating selection/tab toolbars.
 - `test/liquid_glass_test.dart` — Unit & widget tests for `LiquidGlassScope`, `LiquidGlassSurface`, `LiquidGlassTabBar`, `LiquidGlassCapsuleButton`, and `LiquidGlassBarBackground`.
 - `.github/workflows/ios-liquid-glass.yml` — GitHub Actions CI (`flutter analyze`, `flutter test`, `xcode-27` unsigned `.ipa` build & private Release upload).
+- `lib/bean/widget/ios_motion.dart` — Phase 2: `IosSpring` tokens/curves and `IosPressFeedback` press-down scale.
+- `lib/utils/haptics.dart` — Phase 2: `KazumiHaptics` (UIKit feedback vocabulary over `com.predidit.kazumi/haptics`).
+- `test/ios_motion_test.dart` — Phase 2: spring math and press-feedback widget tests.
 
 ## Tip for iOS 27 Typography
 In the app, open **我的 → 外观 → 使用系统字体** to switch from MI Sans to native **SF Pro / PingFang SC** for best harmony with iOS 27 Liquid Glass.

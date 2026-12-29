@@ -5,6 +5,9 @@ on:
   push:
     tags:
       - "lg-*"
+  pull_request:
+    branches:
+      - main
 
 jobs:
   check:
@@ -19,10 +22,11 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --fatal-warnings
-      - run: flutter test test/liquid_glass_test.dart
+      - run: flutter test test/liquid_glass_test.dart test/ios_motion_test.dart
 
   build-ios:
     name: Build Unsigned iOS IPA
+    if: github.event_name != 'pull_request'
     needs: check
     runs-on: xcode-27
     permissions:

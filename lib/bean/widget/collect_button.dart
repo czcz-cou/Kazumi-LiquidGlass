@@ -4,6 +4,7 @@ import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/pages/collect/collect_controller.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 class CollectButton extends StatefulWidget {
   const CollectButton({
@@ -53,7 +54,13 @@ class _CollectButtonState extends State<CollectButton> {
       return;
     }
     await _collectController.addCollect(widget.bangumiItem, type: type.value);
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // Commit feedback: a success notification when a show is added to the
+    // collection, a lighter tick when it is removed again.
+    KazumiHaptics.play(
+      type == CollectType.none ? KazumiHaptic.light : KazumiHaptic.success,
+    );
+    setState(() {});
   }
 
   @override
