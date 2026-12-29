@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import 'package:kazumi/bean/widget/expressive_motion.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
 
 BoxConstraints _adaptiveBottomSheetConstraints(
@@ -41,6 +42,24 @@ const AnimationStyle _materialSheetAnimationStyle = AnimationStyle(
   curve: Easing.legacyDecelerate,
   reverseCurve: Easing.legacyDecelerate,
 );
+
+/// iOS 26/27 sheets ride Apple's sheet spring (damping 0.8, response 0.3);
+/// every other platform keeps the Material 3 Expressive motion.
+AnimationStyle _sheetAnimationStyle(BuildContext context) {
+  if (MediaQuery.disableAnimationsOf(context)) {
+    return AnimationStyle.noAnimation;
+  }
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
+    final springCurve = IosSpring.sheet.curve;
+    return AnimationStyle(
+      duration: const Duration(milliseconds: 500),
+      reverseDuration: const Duration(milliseconds: 400),
+      curve: springCurve,
+      reverseCurve: springCurve,
+    );
+  }
+  return _materialSheetAnimationStyle;
+}
 
 ModalBottomSheetRoute<T> adaptiveBottomSheetRoute<T>({
   required BuildContext context,
@@ -81,9 +100,7 @@ ModalBottomSheetRoute<T> adaptiveBottomSheetRoute<T>({
     showDragHandle: false,
     useSafeArea: true,
     settings: routeSettings,
-    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-        ? AnimationStyle.noAnimation
-        : _materialSheetAnimationStyle,
+    sheetAnimationStyle: _sheetAnimationStyle(context),
   );
 }
 
@@ -138,7 +155,9 @@ class _MaterialSheetSurfaceState extends State<_MaterialSheetSurface>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
         _entrance.animateWith(SpringSimulation(
-          ExpressiveMotion.defaultSpatial,
+          defaultTargetPlatform == TargetPlatform.iOS
+              ? IosSpring.sheet.description
+              : ExpressiveMotion.defaultSpatial,
           0,
           1,
           0,
