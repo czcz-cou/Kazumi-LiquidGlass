@@ -453,7 +453,9 @@ class SettingsTile<T> extends StatelessWidget {
               ],
               if (_kind == _TileKind.toggle) ...[
                 const SizedBox(width: 12),
-                Switch(
+                // Adaptive: renders the native Cupertino switch on iOS and
+                // the Material switch everywhere else.
+                Switch.adaptive(
                   value: initialValue ?? false,
                   padding: EdgeInsets.zero,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
