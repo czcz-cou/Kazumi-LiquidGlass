@@ -755,9 +755,16 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
               ? _save
               : null,
           icon: collection.saving
-              ? const SizedBox.square(
+              ? SizedBox.square(
                   dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: Center(
+                    child: usesAppleDesign(context)
+                        ? CupertinoActivityIndicator(
+                            radius: 7,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          )
+                        : const CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 )
               : Icon(_adaptiveIcon(context, Icons.save_alt_rounded,
                   CupertinoIcons.square_arrow_down), size: 20),

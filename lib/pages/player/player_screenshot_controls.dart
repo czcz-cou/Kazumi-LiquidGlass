@@ -28,11 +28,16 @@ class PlayerScreenshotControls extends StatelessWidget {
           ),
           onPressed: controller.busy ? null : onCapture,
           icon: controller.capturing
-              ? const SizedBox.square(
+              ? SizedBox.square(
                   dimension: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
+                  child: Center(
+                    child: usesAppleDesign(context)
+                        ? const CupertinoActivityIndicator(
+                            radius: 8, color: Colors.white)
+                        : const CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                   ),
                 )
               : Icon(usesAppleDesign(context)

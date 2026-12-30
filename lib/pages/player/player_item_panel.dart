@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:kazumi/bean/widget/ios_controls.dart';
+import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/bean/widget/play_pause_icon.dart';
 import 'package:kazumi/pages/player/player_adjustment_hud.dart';
@@ -493,9 +494,12 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
             ? SizedBox(
                 width: _danmakuIconSize,
                 height: _danmakuIconSize,
-                child: CircularProgressIndicator(
-                  strokeWidth: _loadingIndicatorStrokeWidth,
-                ),
+                child: usesAppleDesign(context)
+                    ? const LoadingIndicator(
+                        size: 20, semanticsLabel: '弹幕加载中')
+                    : CircularProgressIndicator(
+                        strokeWidth: _loadingIndicatorStrokeWidth,
+                      ),
               )
             : (danmakuOn ? _danmakuOnIcon(context) : _cachedDanmakuOffIcon),
         onPressed: danmakuLoading ? null : widget.handleDanmaku,

@@ -155,29 +155,73 @@ class _HistoryTile extends StatelessWidget {
       if (state.sort != 'heat') '按${_searchSortLabels[state.sort] ?? '热度'}排序',
     ].join(' · ');
     final apple = usesAppleDesign(context);
+    final title = parts.isEmpty ? filters : parts.join(' ');
+    final showSubtitle = parts.isNotEmpty && filters.isNotEmpty;
+    if (apple) {
+      final tokens = KazumiDesignTokens.of(context);
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 4, 6),
+          child: Row(
+            children: [
+              Icon(CupertinoIcons.clock,
+                  size: 20, color: tokens.secondaryLabel),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, color: colors.onSurface),
+                    ),
+                    if (showSubtitle)
+                      Text(
+                        filters,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 13, color: tokens.secondaryLabel),
+                      ),
+                  ],
+                ),
+              ),
+              CupertinoButton(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 44),
+                onPressed: onDelete,
+                child: Tooltip(
+                  message: '删除这条搜索记录',
+                  child: Icon(CupertinoIcons.xmark_circle_fill,
+                      size: 20, color: tokens.tertiaryLabel),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return ListTile(
       contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
       visualDensity: VisualDensity.standard,
-      leading: Icon(
-        apple ? CupertinoIcons.clock : Icons.history_rounded,
-        color: colors.onSurfaceVariant,
-      ),
+      leading: Icon(Icons.history_rounded, color: colors.onSurfaceVariant),
       title: Text(
-        parts.isEmpty ? filters : parts.join(' '),
+        title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: parts.isEmpty || filters.isEmpty
-          ? null
-          : Text(filters, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: showSubtitle
+          ? Text(filters, maxLines: 1, overflow: TextOverflow.ellipsis)
+          : null,
       trailing: IconButton(
         tooltip: '删除这条搜索记录',
         style: _touchTarget,
         onPressed: onDelete,
-        icon: Icon(
-          apple ? CupertinoIcons.xmark_circle_fill : Icons.close_rounded,
-          size: apple ? 20 : null,
-        ),
+        icon: const Icon(Icons.close_rounded),
       ),
     );
   }

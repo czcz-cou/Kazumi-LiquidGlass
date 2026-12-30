@@ -81,9 +81,16 @@ class _PopularPageState extends State<PopularPage> {
                 opacity: popularController.isLoadingMore ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 300),
                 child: popularController.isLoadingMore
-                    ? const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 4),
-                        child: LinearProgressIndicator(minHeight: 4),
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: usesAppleDesign(context)
+                            ? const SizedBox(
+                                height: 20,
+                                child: Center(
+                                    child: CupertinoActivityIndicator(
+                                        radius: 8)),
+                              )
+                            : const LinearProgressIndicator(minHeight: 4),
                       )
                     : const SizedBox(height: 4),
               ),

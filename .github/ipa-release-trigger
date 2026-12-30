@@ -4,4 +4,4 @@
 # private Release tagged lg-2.5.2-b<run number>.
 #
 # Last trigger: 2026-12-31 — rebuild after iOS motion polish and Apple-style page update
-# Last trigger: 2026-12-31 — rebuild after full-surface iOS adaptation (Phase 3)
+# Last trigger: 2026-12-31 — rebuild after Phase 3 QA polish (rating tags, detail tags, spinners)

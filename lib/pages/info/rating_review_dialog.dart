@@ -8,6 +8,7 @@ import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/material_bottom_sheet.dart';
 import 'package:kazumi/bean/widget/connected_button_group.dart';
 import 'package:kazumi/bean/widget/ios_controls.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
@@ -538,6 +539,24 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
     );
   }
 
+  Widget _suggestionChip(String tag, bool apple) {
+    final selected = _selectedTags.contains(tag);
+    if (!apple) {
+      return FilterChip(
+        label: Text(tag, overflow: TextOverflow.ellipsis),
+        selected: selected,
+        showCheckmark: true,
+        onSelected: _submitting ? null : (_) => _toggleTag(tag),
+      );
+    }
+    return _AppleTagPill(
+      label: tag,
+      selected: selected,
+      showCheckmark: true,
+      onTap: _submitting ? null : () => _toggleTag(tag),
+    );
+  }
+
   Widget _buildTags() {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -553,15 +572,22 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
       ]),
       const SizedBox(height: 12),
       if (_selectedTags.isNotEmpty) ...[
-        Wrap(spacing: 8, runSpacing: 4, children: [
+        Wrap(spacing: 8, runSpacing: 6, children: [
           for (final tag in _selectedTags)
-            InputChip(
-              label: Text(tag, overflow: TextOverflow.ellipsis),
-              selected: true,
-              showCheckmark: false,
-              deleteButtonTooltipMessage: '移除标签 $tag',
-              onDeleted: _submitting ? null : () => _toggleTag(tag),
-            ),
+            apple
+                ? _AppleTagPill(
+                    label: tag,
+                    selected: true,
+                    semanticLabel: '移除标签 $tag',
+                    onRemove: _submitting ? null : () => _toggleTag(tag),
+                  )
+                : InputChip(
+                    label: Text(tag, overflow: TextOverflow.ellipsis),
+                    selected: true,
+                    showCheckmark: false,
+                    deleteButtonTooltipMessage: '移除标签 $tag',
+                    onDeleted: _submitting ? null : () => _toggleTag(tag),
+                  ),
         ]),
         const SizedBox(height: 12),
       ],
@@ -571,42 +597,52 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
                 ?.copyWith(color: colors.onSurfaceVariant)),
         const SizedBox(height: 4),
       ],
-      Wrap(spacing: 8, runSpacing: 4, children: [
-        for (final tag in suggestions)
-          FilterChip(
-            label: Text(tag, overflow: TextOverflow.ellipsis),
-            selected: _selectedTags.contains(tag),
-            showCheckmark: true,
-            onSelected: _submitting ? null : (_) => _toggleTag(tag),
-          ),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        for (final tag in suggestions) _suggestionChip(tag, apple),
         if (_popularTags.length > 6)
-          ActionChip(
-            avatar: Icon(
-                apple
-                    ? (_showAllTags
-                        ? CupertinoIcons.chevron_up
-                        : CupertinoIcons.chevron_down)
-                    : (_showAllTags
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded),
-                size: 18),
-            label: Text(_showAllTags ? '收起' : '更多'),
-            onPressed: _submitting
-                ? null
-                : () => setState(() => _showAllTags = !_showAllTags),
-          ),
+          apple
+              ? _AppleTagPill(
+                  label: _showAllTags ? '收起' : '更多',
+                  icon: _showAllTags
+                      ? CupertinoIcons.chevron_up
+                      : CupertinoIcons.chevron_down,
+                  onTap: _submitting
+                      ? null
+                      : () => setState(() => _showAllTags = !_showAllTags),
+                )
+              : ActionChip(
+                  avatar: Icon(
+                      _showAllTags
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      size: 18),
+                  label: Text(_showAllTags ? '收起' : '更多'),
+                  onPressed: _submitting
+                      ? null
+                      : () => setState(() => _showAllTags = !_showAllTags),
+                ),
         if (!_showCustomTag)
-          ActionChip(
-            avatar: Icon(apple ? CupertinoIcons.plus : Icons.add_rounded,
-                size: 18),
-            label: const Text('自定义标签'),
-            onPressed: _submitting
-                ? null
-                : () {
-                    setState(() => _showCustomTag = true);
-                    _tagFocus.requestFocus();
-                  },
-          ),
+          apple
+              ? _AppleTagPill(
+                  label: '自定义标签',
+                  icon: CupertinoIcons.plus,
+                  onTap: _submitting
+                      ? null
+                      : () {
+                          setState(() => _showCustomTag = true);
+                          _tagFocus.requestFocus();
+                        },
+                )
+              : ActionChip(
+                  avatar: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('自定义标签'),
+                  onPressed: _submitting
+                      ? null
+                      : () {
+                          setState(() => _showCustomTag = true);
+                          _tagFocus.requestFocus();
+                        },
+                ),
       ]),
       AnimatedSize(
         duration: _duration,
@@ -743,5 +779,84 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
           ),
       ]),
     );
+  }
+}
+
+/// iOS-style capsule used for tag selection inside the rating review sheet.
+class _AppleTagPill extends StatelessWidget {
+  const _AppleTagPill({
+    required this.label,
+    this.selected = false,
+    this.icon,
+    this.showCheckmark = false,
+    this.onTap,
+    this.onRemove,
+    this.semanticLabel,
+  });
+
+  final String label;
+  final bool selected;
+  final IconData? icon;
+  final bool showCheckmark;
+  final VoidCallback? onTap;
+  final VoidCallback? onRemove;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = KazumiDesignTokens.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final filled = selected;
+    final isAction = icon != null;
+    final background = filled
+        ? colors.primary
+        : (isAction ? tokens.tertiaryFill : tokens.secondaryFill);
+    final foreground = filled
+        ? colors.onPrimary
+        : (isAction ? colors.primary : colors.onSurface);
+    final leadingIcon = icon ??
+        (showCheckmark && selected ? CupertinoIcons.checkmark : null);
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (leadingIcon != null) ...[
+          Icon(leadingIcon,
+              size: 14,
+              color: filled ? colors.onPrimary : colors.primary),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          label,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: foreground,
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        if (onRemove != null) ...[
+          const SizedBox(width: 4),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onRemove,
+            child: Icon(CupertinoIcons.xmark_circle_fill,
+                size: 16, color: foreground.withValues(alpha: 0.7)),
+          ),
+        ],
+      ],
+    );
+    final pill = Container(
+      constraints: const BoxConstraints(minHeight: 36),
+      padding: EdgeInsets.fromLTRB(12, 6, onRemove != null ? 8 : 12, 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: content,
+    );
+    final tappable = onTap != null
+        ? IosPressFeedback(onTap: onTap, child: Semantics(label: semanticLabel, button: true, child: pill))
+        : Semantics(label: semanticLabel, child: pill);
+    return Opacity(opacity: (onTap == null && onRemove == null) ? 0.45 : 1.0, child: tappable);
   }
 }

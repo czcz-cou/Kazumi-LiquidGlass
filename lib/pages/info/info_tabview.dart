@@ -15,6 +15,7 @@ import 'package:kazumi/modules/bangumi/bangumi_relation.dart';
 import 'package:kazumi/modules/comments/comment_item.dart';
 import 'package:kazumi/modules/characters/character_item.dart';
 import 'package:kazumi/modules/staff/staff_item.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
 import 'package:kazumi/utils/device.dart';
@@ -142,12 +143,20 @@ class _InfoTabViewState extends State<InfoTabView> {
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8.0,
-                runSpacing: isDesktop() ? 8 : 0,
+                runSpacing: (isDesktop() || usesAppleDesign(context)) ? 8 : 0,
                 children: List<Widget>.generate(
                     fullTag || widget.bangumiItem.tags.length < 13
                         ? widget.bangumiItem.tags.length
                         : 13, (int index) {
+                  final apple = usesAppleDesign(context);
                   if (!fullTag && index == 12) {
+                    if (apple) {
+                      return _AppleTagPill(
+                        label: '更多 +',
+                        accent: true,
+                        onTap: () => setState(() => fullTag = !fullTag),
+                      );
+                    }
                     return ActionChip(
                       label: Text(
                         '更多 +',
@@ -161,21 +170,31 @@ class _InfoTabViewState extends State<InfoTabView> {
                       },
                     );
                   }
+                  final tag = widget.bangumiItem.tags[index];
+                  if (apple) {
+                    return _AppleTagPill(
+                      label: tag.name,
+                      count: '${tag.count}',
+                      onTap: () {
+                        final tagName = Uri.encodeComponent(tag.name);
+                        context.pushNamed('/search/$tagName');
+                      },
+                    );
+                  }
                   return ActionChip(
                     label: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('${widget.bangumiItem.tags[index].name} '),
+                        Text('${tag.name} '),
                         Text(
-                          '${widget.bangumiItem.tags[index].count}',
+                          '${tag.count}',
                           style: TextStyle(
                               color: Theme.of(context).colorScheme.primary),
                         ),
                       ],
                     ),
                     onPressed: () {
-                      final tagName = Uri.encodeComponent(
-                          widget.bangumiItem.tags[index].name);
+                      final tagName = Uri.encodeComponent(tag.name);
                       context.pushNamed('/search/$tagName');
                     },
                   );
@@ -616,6 +635,58 @@ class _RelatedBangumiCardH extends StatelessWidget {
               );
             },
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// iOS-style tag capsule shown on the bangumi detail page.
+class _AppleTagPill extends StatelessWidget {
+  const _AppleTagPill({
+    required this.label,
+    required this.onTap,
+    this.count,
+    this.accent = false,
+  });
+
+  final String label;
+  final String? count;
+  final VoidCallback? onTap;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final tokens = KazumiDesignTokens.of(context);
+    return IosPressFeedback(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: accent ? tokens.tertiaryFill : tokens.secondaryFill,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: accent ? colors.primary : colors.onSurface,
+              ),
+            ),
+            if (count != null) ...[
+              const SizedBox(width: 4),
+              Text(
+                count!,
+                style: TextStyle(fontSize: 13, color: colors.primary),
+              ),
+            ],
+          ],
         ),
       ),
     );

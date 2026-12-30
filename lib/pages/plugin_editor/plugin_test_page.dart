@@ -10,6 +10,7 @@ import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/error_widget.dart';
 import 'package:kazumi/bean/widget/expressive_motion.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/two_pane_layout.dart';
@@ -439,6 +440,9 @@ class _PluginTestPageState extends State<PluginTestPage> {
   Widget _buildRoads() {
     final roads = chapters!;
     final road = roads[_roadIndex];
+    final apple = usesAppleDesign(context);
+    final colors = Theme.of(context).colorScheme;
+    final tokens = KazumiDesignTokens.of(context);
     return SliverMainAxisGroup(slivers: [
       SliverToBoxAdapter(child: _buildDiagnostics(chapterDiagnostics)),
       SliverToBoxAdapter(
@@ -446,11 +450,37 @@ class _PluginTestPageState extends State<PluginTestPage> {
           padding: const EdgeInsets.only(bottom: 16),
           child: Wrap(spacing: 8, runSpacing: 8, children: [
             for (final (index, road) in roads.indexed)
-              ChoiceChip(
-                label: Text('${road.name} · ${road.data.length}'),
-                selected: index == _roadIndex,
-                onSelected: (_) => setState(() => _roadIndex = index),
-              ),
+              if (apple)
+                IosPressFeedback(
+                  onTap: () => setState(() => _roadIndex = index),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 36),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: index == _roadIndex
+                          ? colors.primary
+                          : tokens.secondaryFill,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Text(
+                      '${road.name} · ${road.data.length}',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: index == _roadIndex
+                            ? colors.onPrimary
+                            : colors.onSurface,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                ChoiceChip(
+                  label: Text('${road.name} · ${road.data.length}'),
+                  selected: index == _roadIndex,
+                  onSelected: (_) => setState(() => _roadIndex = index),
+                ),
           ]),
         ),
       ),
