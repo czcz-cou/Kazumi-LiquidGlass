@@ -61,10 +61,10 @@ jobs:
       - name: Build iOS release (no codesign)
         run: >-
           flutter build ios --release --no-codesign
-          --dart-define=DANDANAPI_APPID=$DANDANAPI_APPID
-          --dart-define=DANDANAPI_KEY=$DANDANAPI_KEY
-          --dart-define=KAZUMI_APPID=$KAZUMI_APPID
-          --dart-define=KAZUMI_KEY=$KAZUMI_KEY
+          "--dart-define=DANDANAPI_APPID=$DANDANAPI_APPID"
+          "--dart-define=DANDANAPI_KEY=$DANDANAPI_KEY"
+          "--dart-define=KAZUMI_APPID=$KAZUMI_APPID"
+          "--dart-define=KAZUMI_KEY=$KAZUMI_KEY"
       - name: Package IPA
         run: |
           mkdir -p Payload
