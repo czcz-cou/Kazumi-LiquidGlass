@@ -1,8 +1,11 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart' show RoundedSuperellipseBorder;
 
 import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 enum _TileKind { plain, toggle, radio }
 
@@ -23,32 +26,37 @@ class SettingsListPage extends StatelessWidget {
   final Widget? floatingActionButton;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: CustomScrollView(slivers: [
-          SettingsLargeAppBar(title: title, subtitle: subtitle, actions: [
-            if (onReset != null)
-              IconButton(
-                icon: const Icon(Icons.settings_backup_restore_rounded),
-                tooltip: '恢复默认',
-                onPressed: onReset,
-              ),
-          ]),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            sliver: SliverList.separated(
-              itemCount: sections.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 24),
-              itemBuilder: (context, index) => Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1000),
-                  child: sections[index],
-                ),
+  Widget build(BuildContext context) {
+    final design = KazumiDesignTokens.of(context);
+    return Scaffold(
+      body: CustomScrollView(slivers: [
+        SettingsLargeAppBar(title: title, subtitle: subtitle, actions: [
+          if (onReset != null)
+            IconButton(
+              icon: const Icon(Icons.settings_backup_restore_rounded),
+              tooltip: '恢复默认',
+              onPressed: onReset,
+            ),
+        ]),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, design.apple ? 32 : 24),
+          sliver: SliverList.separated(
+            itemCount: sections.length,
+            separatorBuilder: (_, _) => SizedBox(
+              height: design.apple ? design.sectionSpacing : 24,
+            ),
+            itemBuilder: (context, index) => Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1000),
+                child: sections[index],
               ),
             ),
           ),
-        ]),
-        floatingActionButton: floatingActionButton,
-      );
+        ),
+      ]),
+      floatingActionButton: floatingActionButton,
+    );
+  }
 }
 
 class SettingsSection extends StatelessWidget {
@@ -65,6 +73,7 @@ class SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final design = KazumiDesignTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Column(
@@ -80,8 +89,11 @@ class SettingsSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: DefaultTextStyle.merge(
-              style: textTheme.bodySmall
-                  ?.copyWith(color: colorScheme.onSurfaceVariant),
+              style: textTheme.bodySmall?.copyWith(
+                color: design.apple
+                    ? design.secondaryLabel
+                    : colorScheme.onSurfaceVariant,
+              ),
               child: bottomInfo!,
             ),
           ),
@@ -158,21 +170,27 @@ class _TileLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final design = KazumiDesignTokens.of(context);
     final disabled = enabled ? null : _disabledOn(context);
+    final titleStyle = textTheme.bodyLarge?.copyWith(
+      color: disabled ?? colorScheme.onSurface,
+    );
+    final descriptionStyle = (design.apple
+            ? textTheme.bodySmall
+            : textTheme.bodyMedium)
+        ?.copyWith(
+      color: disabled ??
+          (design.apple ? design.secondaryLabel : colorScheme.onSurfaceVariant),
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DefaultTextStyle.merge(
-          style: textTheme.bodyLarge
-              ?.copyWith(color: disabled ?? colorScheme.onSurface),
-          child: title,
-        ),
+        DefaultTextStyle.merge(style: titleStyle, child: title),
         if (description != null)
           DefaultTextStyle.merge(
-            style: textTheme.bodyMedium
-                ?.copyWith(color: disabled ?? colorScheme.onSurfaceVariant),
+            style: descriptionStyle,
             child: description!,
           ),
       ],
@@ -187,15 +205,23 @@ class _TileValue extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) => DefaultTextStyle.merge(
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: enabled
-              ? Theme.of(context).colorScheme.onSurfaceVariant
-              : _disabledOn(context),
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-        child: child,
-      );
+  Widget build(BuildContext context) {
+    final design = KazumiDesignTokens.of(context);
+    return DefaultTextStyle.merge(
+      style: (design.apple
+              ? Theme.of(context).textTheme.bodyLarge
+              : Theme.of(context).textTheme.bodyMedium)
+          ?.copyWith(
+        color: enabled
+            ? (design.apple
+                ? design.secondaryLabel
+                : Theme.of(context).colorScheme.onSurfaceVariant)
+            : _disabledOn(context),
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+      child: child,
+    );
+  }
 }
 
 class SettingsCategoryTile extends StatelessWidget {
@@ -217,9 +243,11 @@ class SettingsCategoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final design = KazumiDesignTokens.of(context);
     return InkWell(
       onTap: onTap,
       statesController: SplitListRow.statesOf(context),
+      overlayColor: KazumiDesignTokens.rowOverlay(context),
       child: SettingsTileFrame(
         twoLine: description != null,
         child: Row(
@@ -227,9 +255,13 @@ class SettingsCategoryTile extends StatelessWidget {
             Container(
               width: 36,
               height: 36,
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 color: colorScheme.secondaryContainer,
-                shape: BoxShape.circle,
+                shape: design.apple
+                    ? RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      )
+                    : const CircleBorder(),
               ),
               child: Icon(
                 icon,
@@ -253,13 +285,21 @@ class SettingsCategoryTile extends StatelessWidget {
             const SizedBox(width: 12),
             SizedBox(
               width: 24,
-              child: Icon(
-                external
-                    ? Icons.open_in_new_rounded
-                    : Icons.chevron_right_rounded,
-                size: external ? 20 : 24,
-                color: colorScheme.onSurfaceVariant,
-              ),
+              child: design.apple
+                  ? Icon(
+                      external
+                          ? CupertinoIcons.arrow_up_right
+                          : CupertinoIcons.chevron_right,
+                      size: 16,
+                      color: design.tertiaryLabel,
+                    )
+                  : Icon(
+                      external
+                          ? Icons.open_in_new_rounded
+                          : Icons.chevron_right_rounded,
+                      size: external ? 20 : 24,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
             ),
           ],
         ),
@@ -425,6 +465,7 @@ class SettingsTile<T> extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
         onTap: _tapHandler(context),
         statesController: SplitListRow.statesOf(context),
+        overlayColor: KazumiDesignTokens.rowOverlay(context),
         child: SettingsTileFrame(
           twoLine: description != null,
           child: Row(
