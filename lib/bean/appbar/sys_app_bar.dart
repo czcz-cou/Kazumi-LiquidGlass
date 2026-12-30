@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kazumi/bean/widget/embedded_native_control_area.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/services/platform/desktop_window_config.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 
 class SysAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -80,7 +82,13 @@ class SysAppBar extends StatelessWidget implements PreferredSizeWidget {
                   )
                 : IconButton(
                     onPressed: () => Navigator.maybePop(context),
-                    icon: const Icon(Icons.arrow_back),
+                    icon: Icon(usesAppleDesign(context)
+                        ? CupertinoIcons.back
+                        : Icons.arrow_back),
+                    iconSize: usesAppleDesign(context) ? 26 : null,
+                    color: usesAppleDesign(context)
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
                   ))
             : null);
 
