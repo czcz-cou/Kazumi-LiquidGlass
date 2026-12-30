@@ -1,6 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
+import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 enum ExitDialogAction { exit, minimizeToTray }
 
@@ -27,6 +31,12 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog> {
 
   @override
   Widget build(BuildContext context) {
+    return usesAppleDesign(context)
+        ? _buildAppleDialog(context)
+        : _buildMaterialDialog(context);
+  }
+
+  Widget _buildMaterialDialog(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final buttonStyle = StateActionButton.styleOf(context);
@@ -76,9 +86,9 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _buildOption(ExitDialogAction.minimizeToTray, first: true),
+                  _buildMaterialOption(ExitDialogAction.minimizeToTray, first: true),
                   const SizedBox(height: splitListRowGap),
-                  _buildOption(ExitDialogAction.exit, first: false),
+                  _buildMaterialOption(ExitDialogAction.exit, first: false),
                 ],
               ),
             ),
@@ -122,7 +132,7 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog> {
     );
   }
 
-  Widget _buildOption(ExitDialogAction action, {required bool first}) {
+  Widget _buildMaterialOption(ExitDialogAction action, {required bool first}) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final (icon, title) = switch (action) {
@@ -159,6 +169,117 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog> {
           ),
         );
       }),
+    );
+  }
+
+  Widget _buildAppleDialog(BuildContext context) {
+    return KazumiAlertDialog(
+      icon: Icons.exit_to_app_rounded,
+      title: '关闭 Kazumi？',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SplitListGroup(children: [
+            _buildAppleOption(ExitDialogAction.minimizeToTray),
+            _buildAppleOption(ExitDialogAction.exit),
+          ]),
+          const SizedBox(height: 12),
+          _buildAppleRememberRow(),
+        ],
+      ),
+      actions: [
+        KazumiAlertAction(
+          label: '取消',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        KazumiAlertAction(
+          label: switch (_action) {
+            ExitDialogAction.minimizeToTray => '最小化至托盘',
+            ExitDialogAction.exit => '退出',
+          },
+          isDefault: true,
+          onPressed: () => Navigator.of(context).pop(
+            ExitDialogResult(action: _action, rememberChoice: _rememberChoice),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAppleOption(ExitDialogAction action) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final (icon, title) = switch (action) {
+      ExitDialogAction.minimizeToTray => (
+          CupertinoIcons.minus,
+          '最小化至托盘',
+        ),
+      ExitDialogAction.exit => (
+          CupertinoIcons.power,
+          '退出 Kazumi',
+        ),
+    };
+    final selected = _action == action;
+
+    return InkWell(
+      onTap: () {
+        setState(() => _action = action);
+        KazumiHaptics.play(KazumiHaptic.selection);
+      },
+      overlayColor: KazumiDesignTokens.rowOverlay(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: colors.onSurface),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: theme.textTheme.bodyLarge?.copyWith(color: colors.onSurface),
+              ),
+            ),
+            if (selected)
+              Icon(
+                CupertinoIcons.checkmark,
+                size: 20,
+                color: colors.primary,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAppleRememberRow() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return InkWell(
+      onTap: () => setState(() => _rememberChoice = !_rememberChoice),
+      overlayColor: KazumiDesignTokens.rowOverlay(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          children: [
+            CupertinoCheckbox(
+              value: _rememberChoice,
+              activeColor: colors.primary,
+              checkColor: colors.onPrimary,
+              onChanged: (value) =>
+                  setState(() => _rememberChoice = value ?? false),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                '记住我的选择',
+                style: theme.textTheme.bodyLarge?.copyWith(color: colors.onSurface),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

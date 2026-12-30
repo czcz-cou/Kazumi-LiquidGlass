@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 
 /// Resolves to false when the dialog is dismissed.
 Future<bool> showDestructiveConfirmDialog(
@@ -13,25 +14,20 @@ Future<bool> showDestructiveConfirmDialog(
     await KazumiDialog.show<bool>(
       context: context,
       builder: (context) {
-        final colors = Theme.of(context).colorScheme;
-        return AlertDialog(
-          scrollable: true,
-          constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
-          icon: Icon(icon),
-          title: Text(title),
-          content: message == null ? null : Text(message),
+        return KazumiAlertDialog(
+          icon: icon,
+          title: title,
+          message: message,
           actions: [
-            TextButton(
+            KazumiAlertAction(
+              label: cancelLabel,
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text(cancelLabel),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.error,
-                foregroundColor: colors.onError,
-              ),
+            KazumiAlertAction(
+              label: confirmLabel,
+              isDefault: true,
+              isDestructive: true,
               onPressed: () => Navigator.of(context).pop(true),
-              child: Text(confirmLabel),
             ),
           ],
         );

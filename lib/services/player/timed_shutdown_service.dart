@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/bean/widget/scroll_field.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:mobx/mobx.dart';
 
@@ -94,25 +96,22 @@ abstract class _TimedShutdownService with Store {
         if (identical(_expiryDialog, dialog)) _expiryDialog = null;
       },
       builder: (context) {
-        return AlertDialog(
-          title: const Text('定时关闭'),
-          content: const Text('定时时间已到，视频已暂停'),
+        return KazumiAlertDialog(
+          title: '定时关闭',
+          message: '定时时间已到，视频已暂停',
           actions: [
-            TextButton(
+            KazumiAlertAction(
+              label: '重复',
               onPressed: () {
                 start(_lastSetMinutes, onExpired: _onExpiredCallback);
                 KazumiDialog.showToast(message: '已重新开始 $_lastSetMinutes 分钟定时');
               },
-              child: const Text('重复'),
             ),
-            TextButton(
+            KazumiAlertAction(
+              label: '关闭',
               onPressed: () {
                 dialog.dismiss();
               },
-              child: Text(
-                '关闭',
-                style: TextStyle(color: Theme.of(context).colorScheme.outline),
-              ),
             ),
           ],
         );
@@ -237,6 +236,46 @@ class _CustomTimerDialogState extends State<_CustomTimerDialog> {
   // 12dp inset that keeps the 16dp fields concentric with the 28dp container.
   @override
   Widget build(BuildContext context) {
+    return usesAppleDesign(context)
+        ? _buildAppleDialog(context)
+        : _buildMaterialDialog(context);
+  }
+
+  Widget _buildAppleDialog(BuildContext context) {
+    return KazumiAlertDialog(
+      content: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildField(
+            label: '小时',
+            itemCount: 25,
+            onChanged: (index) => setState(() => _hours = index),
+          ),
+          _buildSeparator(),
+          _buildField(
+            label: '分钟',
+            itemCount: 60,
+            onChanged: (index) => setState(() => _minutes = index),
+          ),
+        ],
+      ),
+      actions: [
+        KazumiAlertAction(
+          label: '取消',
+          onPressed: () => KazumiDialog.dismiss(context: context),
+        ),
+        KazumiAlertAction(
+          label: '开始',
+          isDefault: true,
+          enabled: _totalMinutes > 0,
+          onPressed: _confirm,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMaterialDialog(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Dialog(
       constraints: const BoxConstraints(),

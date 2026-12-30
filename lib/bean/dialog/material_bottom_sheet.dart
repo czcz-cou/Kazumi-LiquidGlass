@@ -1,4 +1,6 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 const EdgeInsets materialBottomSheetContentPadding =
     EdgeInsets.fromLTRB(24, 0, 24, 24);
@@ -28,6 +30,20 @@ class MaterialBottomSheetHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final design = KazumiDesignTokens.of(context);
+    final apple = design.apple;
+
+    final titleStyle = apple
+        ? theme.textTheme.titleMedium?.copyWith(
+            color: colorScheme.onSurface,
+            fontWeight: FontWeight.w600,
+          )
+        : theme.textTheme.titleLarge?.copyWith(
+            color: colorScheme.onSurface,
+            fontWeight: FontWeight.w700,
+          );
+    final descriptionColor =
+        apple ? design.secondaryLabel : colorScheme.onSurfaceVariant;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 0, 24, compact ? 8 : 16),
@@ -47,10 +63,7 @@ class MaterialBottomSheetHeader extends StatelessWidget {
                   header: true,
                   child: Text(
                     title,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: titleStyle,
                   ),
                 ),
               ),
@@ -62,7 +75,9 @@ class MaterialBottomSheetHeader extends StatelessWidget {
                 IconButton(
                   onPressed: onClose,
                   tooltip: '关闭',
-                  icon: const Icon(Icons.close_rounded),
+                  icon: Icon(
+                    apple ? CupertinoIcons.xmark : Icons.close_rounded,
+                  ),
                 ),
               ],
             ],
@@ -72,7 +87,7 @@ class MaterialBottomSheetHeader extends StatelessWidget {
             Text(
               description!,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+                color: descriptionColor,
               ),
             ),
           ],

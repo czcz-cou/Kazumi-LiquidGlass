@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/update_available_dialog.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
+import 'package:kazumi/bean/widget/loading_indicator.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/request/clients/download_http_client.dart';
 import 'package:kazumi/request/config/api_endpoints.dart';
 import 'package:kazumi/services/logging/logger.dart';
@@ -273,29 +277,25 @@ class AutoUpdater {
             expectedHash, cancelToken),
         onCancel: cancelToken.cancel,
         builder: (context) {
-          return AlertDialog(
-            title: const Text('正在下载更新'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ValueListenableBuilder<double>(
-                  valueListenable: _downloadProgress,
-                  builder: (context, value, child) {
-                    return Column(
-                      children: [
-                        LinearProgressIndicator(value: value),
-                        const SizedBox(height: 8),
-                        Text('${(value * 100).toStringAsFixed(1)}%'),
-                      ],
-                    );
-                  },
-                ),
-              ],
+          return KazumiAlertDialog(
+            title: '正在下载更新',
+            content: ValueListenableBuilder<double>(
+              valueListenable: _downloadProgress,
+              builder: (context, value, child) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    LinearProgressIndicator(value: value),
+                    const SizedBox(height: 8),
+                    Text('${(value * 100).toStringAsFixed(1)}%'),
+                  ],
+                );
+              },
             ),
             actions: [
-              TextButton(
+              KazumiAlertAction(
+                label: '取消',
                 onPressed: () => KazumiDialog.dismiss(context: context),
-                child: const Text('取消'),
               ),
             ],
           );
@@ -305,19 +305,23 @@ class AutoUpdater {
       String? installError;
       if (updateInfo.recommendedInstallationType.installsInPlace) {
         installError = await task.loading<String?>(
-          builder: (_) => const PopScope(
+          builder: (context) => PopScope(
             canPop: false,
-            child: AlertDialog(
-              title: Text('正在准备更新'),
+            child: KazumiAlertDialog(
+              title: '正在准备更新',
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  LinearProgressIndicator(),
-                  SizedBox(height: 12),
-                  Text('正在解压更新包，完成后 Kazumi 将重新启动。'),
+                  if (usesAppleDesign(context))
+                    const LoadingIndicator(size: 28)
+                  else
+                    const LinearProgressIndicator(),
+                  const SizedBox(height: 12),
+                  const Text('正在解压更新包，完成后 Kazumi 将重新启动。'),
                 ],
               ),
+              actions: const [],
             ),
           ),
           action: () async {
@@ -334,13 +338,14 @@ class AutoUpdater {
 
       KazumiDialog.show(
         builder: (context) {
-          return AlertDialog(
-            title: const Text('下载失败'),
-            content: Text(errorMessage),
+          return KazumiAlertDialog(
+            title: '下载失败',
+            message: errorMessage,
             actions: [
-              TextButton(
+              KazumiAlertAction(
+                label: '确定',
+                isDefault: true,
                 onPressed: () => KazumiDialog.dismiss(context: context),
-                child: const Text('确定'),
               ),
             ],
           );
@@ -371,9 +376,9 @@ class AutoUpdater {
     };
     KazumiDialog.show(
       builder: (context) {
-        return AlertDialog(
-          title: const Text('下载完成'),
-          scrollable: true,
+        final apple = usesAppleDesign(context);
+        return KazumiAlertDialog(
+          title: '下载完成',
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -381,7 +386,9 @@ class AutoUpdater {
               Row(
                 children: [
                   Icon(
-                    Icons.check_circle,
+                    apple
+                        ? CupertinoIcons.checkmark_circle_fill
+                        : Icons.check_circle,
                     color: Theme.of(context).colorScheme.primary,
                     size: 20,
                   ),
@@ -432,28 +439,26 @@ class AutoUpdater {
             ],
           ),
           actions: [
-            TextButton(
+            KazumiAlertAction(
+              label: '稍后安装',
               onPressed: () => KazumiDialog.dismiss(),
-              child: Text(
-                '稍后安装',
-                style: TextStyle(color: Theme.of(context).colorScheme.outline),
-              ),
             ),
             if (isDesktop())
-              TextButton(
+              KazumiAlertAction(
+                label: '打开文件夹',
                 onPressed: () {
                   KazumiDialog.dismiss(context: context);
                   _revealInFileManager(filePath);
                 },
-                child: const Text('打开文件夹'),
               ),
-            TextButton(
+            KazumiAlertAction(
+              label: isZip ? '打开压缩包' : '立即安装',
+              isDefault: true,
               onPressed: () {
                 KazumiDialog.dismiss();
                 _installUpdate(
                     filePath, updateInfo.recommendedInstallationType);
               },
-              child: Text(isZip ? '打开压缩包' : '立即安装'),
             ),
           ],
         );
