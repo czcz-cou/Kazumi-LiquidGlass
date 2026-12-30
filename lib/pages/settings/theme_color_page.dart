@@ -8,6 +8,7 @@ import 'package:kazumi/bean/settings/theme_provider.dart';
 import 'package:kazumi/bean/widget/expressive_motion.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
 
 class ThemeColorPage extends StatefulWidget {
@@ -23,6 +24,14 @@ class _ThemeColorPageState extends State<ThemeColorPage> {
   Brightness? _brightness;
   late List<ColorScheme> _seedSchemes;
 
+  /// Previews the scheme the app will actually use for [seed]: Apple system
+  /// accents on Apple platforms, Material tonal palettes elsewhere.
+  ColorScheme _previewScheme(Color seed, Brightness brightness) =>
+      isAppleDesignPlatform
+          ? KazumiAppleTheme.build(brightness: brightness, seedColor: seed)
+              .colorScheme
+          : ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -30,8 +39,7 @@ class _ThemeColorPageState extends State<ThemeColorPage> {
     if (brightness == _brightness) return;
     _brightness = brightness;
     _seedSchemes = [
-      for (final seed in themeSeeds)
-        ColorScheme.fromSeed(seedColor: seed.color, brightness: brightness),
+      for (final seed in themeSeeds) _previewScheme(seed.color, brightness),
     ];
   }
 
@@ -56,7 +64,11 @@ class _ThemeColorPageState extends State<ThemeColorPage> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ThemeProvider>();
-    final systemScheme = provider.systemScheme(Theme.of(context).brightness);
+    final brightness = Theme.of(context).brightness;
+    final systemScheme = provider.systemScheme(brightness);
+    final systemPreview = systemScheme == null
+        ? null
+        : _previewScheme(systemScheme.primary, brightness);
     final seed = provider.useDynamicColor
         ? null
         : provider.seedColor.toARGB32();
@@ -77,11 +89,11 @@ class _ThemeColorPageState extends State<ThemeColorPage> {
                 (constraints.maxWidth - _gap * (columns - 1)) / columns;
             final height = cell * 1.1 + labelGrowth;
 
-            final system = systemScheme == null
+            final system = systemPreview == null
                 ? null
                 : _SchemeCard(
                     label: systemSchemeLabel,
-                    scheme: systemScheme,
+                    scheme: systemPreview,
                     selected: provider.useDynamicColor,
                     axis: compact ? Axis.horizontal : Axis.vertical,
                     onTap: _useSystem,
