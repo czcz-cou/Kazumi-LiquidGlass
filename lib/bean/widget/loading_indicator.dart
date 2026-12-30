@@ -1,10 +1,16 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
 
-/// Material 3 Expressive loading indicator, ported from Compose Material3.
+import 'package:kazumi/utils/apple_design.dart';
+
+/// Loading indicator.
+///
+/// Apple platforms render the native-style [CupertinoActivityIndicator]
+/// spinner. Other platforms keep the Material 3 Expressive morphing shape.
 class LoadingIndicator extends StatefulWidget {
   const LoadingIndicator({
     super.key,
@@ -45,6 +51,22 @@ class _LoadingIndicatorState extends State<LoadingIndicator>
 
   @override
   Widget build(BuildContext context) {
+    final color = widget.color ?? Theme.of(context).colorScheme.primary;
+    if (usesAppleDesign(context)) {
+      return Semantics(
+        label: widget.semanticsLabel,
+        child: SizedBox.square(
+          dimension: widget.size,
+          child: Center(
+            child: CupertinoActivityIndicator(
+              radius: widget.size * 0.32,
+              color: color,
+              animating: !MediaQuery.disableAnimationsOf(context),
+            ),
+          ),
+        ),
+      );
+    }
     return Semantics(
       label: widget.semanticsLabel,
       child: RepaintBoundary(
@@ -53,7 +75,7 @@ class _LoadingIndicatorState extends State<LoadingIndicator>
           child: CustomPaint(
             painter: _LoadingShapePainter(
               elapsed: _elapsed,
-              color: widget.color ?? Theme.of(context).colorScheme.primary,
+              color: color,
             ),
           ),
         ),
