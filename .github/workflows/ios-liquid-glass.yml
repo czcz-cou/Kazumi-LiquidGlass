@@ -13,6 +13,12 @@ on:
     branches:
       - main
 
+env:
+  DANDANAPI_APPID: ${{ secrets.DANDANAPI_APPID }}
+  DANDANAPI_KEY: ${{ secrets.DANDANAPI_KEY }}
+  KAZUMI_APPID: ${{ secrets.KAZUMI_APPID }}
+  KAZUMI_KEY: ${{ secrets.KAZUMI_KEY }}
+
 jobs:
   check:
     name: Analyze & Test
@@ -43,8 +49,22 @@ jobs:
       - run: flutter pub get
       - name: Install native build tools
         run: brew install cmake ninja
+      - name: Verify API credentials
+        run: |
+          if [ -z "$DANDANAPI_APPID" ] || [ -z "$DANDANAPI_KEY" ]; then
+            echo "::error::DANDANAPI_APPID / DANDANAPI_KEY repository secrets are missing; DanDanPlay danmaku search would fail with HTTP 403."
+            exit 1
+          fi
+          if [ -z "$KAZUMI_APPID" ] || [ -z "$KAZUMI_KEY" ]; then
+            echo "::warning::KAZUMI_APPID / KAZUMI_KEY repository secrets are missing; Bangumi mirror search may be degraded."
+          fi
       - name: Build iOS release (no codesign)
-        run: flutter build ios --release --no-codesign
+        run: >-
+          flutter build ios --release --no-codesign
+          --dart-define=DANDANAPI_APPID=$DANDANAPI_APPID
+          --dart-define=DANDANAPI_KEY=$DANDANAPI_KEY
+          --dart-define=KAZUMI_APPID=$KAZUMI_APPID
+          --dart-define=KAZUMI_KEY=$KAZUMI_KEY
       - name: Package IPA
         run: |
           mkdir -p Payload
