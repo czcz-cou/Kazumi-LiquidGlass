@@ -716,6 +716,16 @@ abstract final class KazumiAppleTheme {
                 ? scheme.onSurface.withValues(alpha: 0.38)
                 : accent,
           ),
+          // Ink splash is disabled on iOS, so the pressed state needs an
+          // explicit Apple-style tint highlight on touch-down.
+          overlayColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.pressed)
+                ? accent.withValues(alpha: 0.14)
+                : states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.focused)
+                    ? accent.withValues(alpha: 0.06)
+                    : null,
+          ),
           textStyle: WidgetStatePropertyAll(plainTextStyle),
           shape: WidgetStatePropertyAll(superellipseControls),
         ),
@@ -740,12 +750,32 @@ abstract final class KazumiAppleTheme {
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size.square(44)),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? scheme.onSurface.withValues(alpha: 0.38)
+                : null,
+          ),
+          // No Material ripple on iOS: a soft circular label tint marks the
+          // touch-down state instead.
+          overlayColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.pressed)
+                ? label.withValues(alpha: 0.10)
+                : states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.focused)
+                    ? label.withValues(alpha: 0.05)
+                    : null,
+          ),
           shape: WidgetStatePropertyAll(
             const RoundedSuperellipseBorder(
               borderRadius: BorderRadius.all(Radius.circular(22)),
             ),
           ),
         ),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: accent,
+        selectionColor: accent.withValues(alpha: 0.30),
+        selectionHandleColor: accent,
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: accent,

@@ -36,6 +36,18 @@ Phase 2 applies the `apple-design` skill (emilkowalski/skills) to how the app *f
 - **Sheet motion (`lib/bean/dialog/adaptive_bottom_sheet.dart`)**: iOS routes use the Apple sheet spring (`IosSpring.sheet`, 500 ms in / 400 ms out) and the entrance simulation uses the same spring; other platforms keep the M3 Expressive style.
 - **Tests & CI**: `test/ios_motion_test.dart` covers the spring math (critical damping, slight overshoot for the sheet spring, equality) and the press feedback (press-down scale, spring back, Reduce Motion). The Liquid Glass workflow now also runs on `pull_request` to `main`; PR checks run analyze + tests only and skip the `xcode-27` IPA build.
 
+## Phase 3 — Full-Surface iOS Adaptation (Every Control, Every Page)
+
+Phase 3 audits the whole app surface (dialogs, sheets, menus, inputs, sliders, switches, list rows, icons, press feedback) and makes each interactive control feel native on iOS while Android / Windows / Linux stay on Material 3 Expressive. All branches are guarded by `usesAppleDesign(context)` / `KazumiDesignTokens.of(context).apple`.
+
+- **Alert kit (`lib/bean/widget/ios_controls.dart`)**: `KazumiAlertDialog` + `KazumiAlertAction` render a `UIAlertController`-style card on Apple platforms (270 pt / 320 pt translucent card, centred 17 pt semibold title, 13 pt message, hairline separators, 44 pt tinted buttons, two actions side by side, three or more stacked, bold default and system-red destructive) and fall back to the Material `AlertDialog` elsewhere. Every remaining `AlertDialog` in the app now goes through it (destructive confirm, exit confirmation, update prompt, remote cast, timed shutdown, alias dialog, captcha flow, rating review, collect sync/delete, image search, plugin rule dialogs, onboarding, player panels, super resolution ...).
+- **Action menus**: option pickers that used the popup menu are native `showCupertinoModalPopup` + `CupertinoActionSheet` on Apple (sort/quality/ratio/speed menus, search sort, collect sort & status, history "more", screenshot management, source "more", scan filters, plugin catalog filters, acceleration mode, `FabMenu`), with `isDestructiveAction` for deletes and checkmarks for the active option.
+- **Inputs & values**: `CupertinoTextField` / `CupertinoSearchTextField` on Apple for search fields, danmaku input, alias/captcha/time offset/skip time/plugin rule fields, sync/WebDAV/proxy forms; `CupertinoSlider` for settings sliders, danmaku offset and player controls; `Switch.adaptive` (native `UISwitch`) and tinted checkmarks for selection rows; `LoadingIndicator` (Cupertino spinner) for indeterminate progress.
+- **Lists, rows & chrome**: settings pages reuse `SettingsSection` / `SettingsTile` / `SettingsSliderTile`; `CharacterCard` / `StaffCard` and several sheet rows render iOS list rows; shell tabs, search/sort/filter capsules, `collect` category strip and `timeline` pills adopt the iOS segmented look; toolbar actions use `CupertinoButton` text/glyph buttons or `LiquidGlassCapsuleButton` when Liquid Glass is on.
+- **Feedback & semantics**: Material ink is disabled on iOS, so every custom tappable got either `KazumiDesignTokens.rowOverlay(context)` or `IosPressFeedback`, touch targets are ≥ 44 pt, `CupertinoIcons` replace Material glyphs where an equivalent exists, and `KazumiHaptics.selection/light` are wired into pickers and toggles (kept restrained).
+- **Platform level**: `ios/Runner/Info.plist` now ships real `NSPhotoLibraryUsageDescription` / `NSPhotoLibraryAddUsageDescription` copy and `ITSAppUsesNonExemptEncryption = false` (export-compliance pre-answer); the theme adds pressed-overlay feedback for `TextButton` / `IconButton`, and iOS text selection/cursor colours use the system accent.
+- **Tests & CI**: `test/ios_controls_test.dart` covers the alert kit on both Apple (card layout, action order, destructive colour, disabled state, rich content) and Material (AlertDialog + FilledButton/TextButton) paths; the workflow's `check` job runs `apple_design_test.dart`, `liquid_glass_test.dart`, `ios_motion_test.dart` and `ios_controls_test.dart` with `flutter analyze --no-fatal-infos --fatal-warnings`.
+
 ## Key Files Changed
 - `ios/Runner/AppDelegate.swift` — Native UIKit Platform View factories (`kazumi/native_tab_bar`, `kazumi/native_glass_button`, `kazumi/native_glass_surface`).
 - `lib/bean/widget/liquid_glass.dart` — Shared Flutter/UIKit Liquid Glass widgets, tokens, high-contrast/non-iOS fallbacks, and `LiquidGlassScope`.
@@ -51,6 +63,11 @@ Phase 2 applies the `apple-design` skill (emilkowalski/skills) to how the app *f
 - `lib/bean/widget/ios_motion.dart` — Phase 2: `IosSpring` tokens/curves and `IosPressFeedback` press-down scale.
 - `lib/utils/haptics.dart` — Phase 2: `KazumiHaptics` (UIKit feedback vocabulary over `com.predidit.kazumi/haptics`).
 - `test/ios_motion_test.dart` — Phase 2: spring math and press-feedback widget tests.
+- `lib/bean/widget/ios_controls.dart` — Phase 3: `KazumiAlertDialog` / `KazumiAlertAction` iOS alert kit.
+- `lib/utils/apple_design.dart` — Phase 3: pressed overlay for `TextButton` / `IconButton`, iOS text-selection theme.
+- `lib/bean/dialog/*`, `lib/pages/*`, `lib/bean/widget/*`, `lib/bean/card/*`, `lib/bean/settings/*`, `lib/services/player/*`, `lib/services/update/*` — Phase 3: per-surface iOS branches (dialogs, action sheets, inputs, sliders, switches, rows, icons, press feedback, haptics).
+- `ios/Runner/Info.plist` — Phase 3: photo-library usage descriptions and `ITSAppUsesNonExemptEncryption`.
+- `test/ios_controls_test.dart` — Phase 3: alert kit widget tests.
 
 ## Tip for iOS 27 Typography
 In the app, open **我的 → 外观 → 使用系统字体** to switch from MI Sans to native **SF Pro / PingFang SC** for best harmony with iOS 27 Liquid Glass.
