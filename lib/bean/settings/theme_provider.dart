@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:kazumi/bean/settings/color_type.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
 import 'package:kazumi/utils/theme.dart';
 
@@ -67,26 +68,37 @@ class ThemeProvider extends ChangeNotifier {
         : darkTheme;
   }
 
-  ThemeData _themeOf(Brightness brightness) => ThemeData(
-        useMaterial3: true,
-        fontFamily: GStorage.getSetting(SettingsKeys.useSystemFont)
-            ? null
-            : customAppFontFamily,
+  ThemeData _themeOf(Brightness brightness) {
+    // Apple platforms use the iOS HIG design system: SF typography, system
+    // colors, grouped backgrounds and native-feeling controls. Other
+    // platforms keep the Material 3 appearance.
+    if (isAppleDesignPlatform) {
+      return KazumiAppleTheme.build(
         brightness: brightness,
-        colorScheme: (useDynamicColor ? systemScheme(brightness) : null) ??
-            ColorScheme.fromSeed(seedColor: seedColor, brightness: brightness),
-        splashFactory: Platform.isIOS ? NoSplash.splashFactory : null,
-        highlightColor: Platform.isIOS ? Colors.transparent : null,
-        appBarTheme: Platform.isIOS
-            ? const AppBarTheme(
-                surfaceTintColor: Colors.transparent,
-                scrolledUnderElevation: 0,
-              )
-            : null,
-        progressIndicatorTheme: progressIndicatorTheme2024,
-        sliderTheme: sliderTheme2024,
-        pageTransitionsTheme: pageTransitionsTheme2024,
-      );
+        seedColor: seedColor,
+      ).copyWith(pageTransitionsTheme: pageTransitionsTheme2024);
+    }
+    return ThemeData(
+      useMaterial3: true,
+      fontFamily: GStorage.getSetting(SettingsKeys.useSystemFont)
+          ? null
+          : customAppFontFamily,
+      brightness: brightness,
+      colorScheme: (useDynamicColor ? systemScheme(brightness) : null) ??
+          ColorScheme.fromSeed(seedColor: seedColor, brightness: brightness),
+      splashFactory: Platform.isIOS ? NoSplash.splashFactory : null,
+      highlightColor: Platform.isIOS ? Colors.transparent : null,
+      appBarTheme: Platform.isIOS
+          ? const AppBarTheme(
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+            )
+          : null,
+      progressIndicatorTheme: progressIndicatorTheme2024,
+      sliderTheme: sliderTheme2024,
+      pageTransitionsTheme: pageTransitionsTheme2024,
+    );
+  }
 
   Future<void> _loadSystemSchemes() async {
     try {
