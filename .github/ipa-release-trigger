@@ -3,4 +3,4 @@
 # builds an unsigned IPA on the xcode-27 runner and publishes it to a
 # private Release tagged lg-2.5.2-b<run number>.
 #
-# Last trigger: 2026-12-31 — rebuild with real DanDanPlay DevCenter app credentials
+# Last trigger: 2026-12-31 — rebuild after iOS motion polish and Apple-style page update
