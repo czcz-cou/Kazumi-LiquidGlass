@@ -3,12 +3,15 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
+import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/pages/menu/route_visibility.dart';
+import 'package:kazumi/pages/my/my_apple_view.dart';
 import 'package:kazumi/pages/my/my_compact_view.dart';
 import 'package:kazumi/pages/my/my_controller.dart';
 import 'package:kazumi/pages/my/my_space_view.dart';
 import 'package:kazumi/plugins/plugins_controller.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 
 class MyPage extends StatefulWidget {
@@ -74,6 +77,50 @@ class _MyPageState extends State<MyPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (usesAppleDesign(context)) {
+      return Scaffold(
+        body: Observer(builder: (context) {
+          final stats = widget.controller.watchStats;
+          return CustomScrollView(
+            key: const PageStorageKey('my-apple'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SettingsLargeAppBar(
+                title: '我的',
+                showBackButton: false,
+                actions: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: isLiquidGlassEnabled(context)
+                        ? LiquidGlassCapsuleButton(
+                            tooltip: '设置',
+                            icon: Icons.settings_rounded,
+                            sfSymbol: 'gearshape',
+                            width: 40,
+                            height: 40,
+                            iconSize: 17,
+                            onPressed: () => context.pushNamed('/settings/'),
+                          )
+                        : IconButton(
+                            tooltip: '全部设置',
+                            onPressed: () => context.pushNamed('/settings/'),
+                            icon: const Icon(Icons.settings_rounded, size: 22),
+                          ),
+                  ),
+                ],
+              ),
+              SliverToBoxAdapter(
+                child: MyAppleView(
+                  stats: stats,
+                  ruleCount: widget.pluginsController.pluginList.length,
+                  onOpen: _open,
+                ),
+              ),
+            ],
+          );
+        }),
+      );
+    }
     // Follows the navigation shell, so both switch in the same frame.
     final wide = MediaQuery.orientationOf(context) == Orientation.landscape;
     return Scaffold(

@@ -204,6 +204,29 @@ void main() {
       await tester.pump();
       expect(tapped, isTrue);
     });
+
+    testWidgets(
+        'stays in the Flutter scene instead of spawning a UIKit button view',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LiquidGlassScope(
+            enabled: true,
+            useNativeViews: true,
+            child: Scaffold(
+              body: LiquidGlassCapsuleButton(
+                tooltip: '更多操作',
+                icon: CupertinoIcons.ellipsis,
+                onPressed: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(UiKitView), findsNothing);
+      expect(find.byType(BackdropFilter), findsWidgets);
+    });
   });
 
   group('LiquidGlassBarBackground', () {

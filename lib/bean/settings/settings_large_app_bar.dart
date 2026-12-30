@@ -4,6 +4,7 @@ import 'package:kazumi/bean/appbar/drag_to_move_bar.dart';
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
 import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/widget/embedded_native_control_area.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/services/platform/desktop_window_config.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
@@ -17,6 +18,7 @@ class SettingsLargeAppBar extends StatelessWidget {
     this.actions = const [],
     this.searchField,
     this.showWindowButton = true,
+    this.showBackButton,
   });
 
   final String title;
@@ -28,6 +30,9 @@ class SettingsLargeAppBar extends StatelessWidget {
 
   /// False when another pane holds the top right corner of the window.
   final bool showWindowButton;
+
+  /// Overrides whether the back chevron is shown (root tab pages hide it).
+  final bool? showBackButton;
 
   static const _toolbarHeight = 64.0;
 
@@ -41,7 +46,7 @@ class SettingsLargeAppBar extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final scope = SettingsPaneScope.of(context);
     final embedded = scope?.embedded ?? false;
-    final showBack = scope?.hasBackButton(context) ?? true;
+    final showBack = showBackButton ?? scope?.hasBackButton(context) ?? true;
     final showClose =
         showWindowButton &&
         !embedded &&
@@ -63,12 +68,25 @@ class SettingsLargeAppBar extends StatelessWidget {
         EmbeddedNativeControlArea(requireOffset: !embedded, child: child);
     final backButton = showBack
         ? (apple
-            ? IconButton(
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                onPressed: scope?.onBack ?? () => Navigator.maybePop(context),
-                icon: const Icon(CupertinoIcons.back, size: 26),
-                color: colors.primary,
-              )
+            ? (isLiquidGlassEnabled(context)
+                ? LiquidGlassCapsuleButton(
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                    onPressed:
+                        scope?.onBack ?? () => Navigator.maybePop(context),
+                    icon: CupertinoIcons.back,
+                    sfSymbol: 'chevron.backward',
+                    width: 40,
+                    height: 40,
+                    iconSize: 17,
+                  )
+                : IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).backButtonTooltip,
+                    onPressed:
+                        scope?.onBack ?? () => Navigator.maybePop(context),
+                    icon: const Icon(CupertinoIcons.back, size: 26),
+                    color: colors.primary,
+                  ))
             : BackButton(onPressed: scope?.onBack))
         : null;
     return SliverAppBar(

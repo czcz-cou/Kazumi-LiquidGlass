@@ -53,27 +53,85 @@ class _SearchSortMenu extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
 
-  @override
-  Widget build(BuildContext context) => KazumiMenuButton(
-        animated: true,
-        menuChildren: [
+  Future<void> _showAppleSort(BuildContext context) async {
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: const Text('排序方式'),
+        actions: [
           for (final sort in _searchSortLabels.entries)
-            KazumiMenuItem(
-              label: '按${sort.value}排序',
-              selected: sort.key == value,
-              onPressed: () => onChanged(sort.key),
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                onChanged(sort.key);
+              },
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (sort.key == value) ...[
+                    const Icon(CupertinoIcons.checkmark, size: 18),
+                    const SizedBox(width: 6),
+                  ],
+                  Text('按${sort.value}排序'),
+                ],
+              ),
             ),
         ],
-        builder: (context, toggle) => Tooltip(
-          message: '排序方式',
-          child: TextButton.icon(
-            onPressed: toggle,
-            iconAlignment: IconAlignment.end,
-            icon: const Icon(Icons.arrow_drop_down_rounded),
-            label: Text(_searchSortLabels[value] ?? '热度'),
-          ),
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (usesAppleDesign(context)) {
+      final primary = Theme.of(context).colorScheme.primary;
+      return CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(44, 44),
+        onPressed: () => _showAppleSort(context),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _searchSortLabels[value] ?? '热度',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: primary,
+              ),
+            ),
+            Icon(CupertinoIcons.chevron_down, size: 12, color: primary),
+          ],
         ),
       );
+    }
+    return KazumiMenuButton(
+      animated: true,
+      menuChildren: [
+        for (final sort in _searchSortLabels.entries)
+          KazumiMenuItem(
+            label: '按${sort.value}排序',
+            selected: sort.key == value,
+            onPressed: () => onChanged(sort.key),
+          ),
+      ],
+      builder: (context, toggle) => Tooltip(
+        message: '排序方式',
+        child: TextButton.icon(
+          onPressed: toggle,
+          iconAlignment: IconAlignment.end,
+          icon: const Icon(Icons.arrow_drop_down_rounded),
+          label: Text(_searchSortLabels[value] ?? '热度'),
+        ),
+      ),
+    );
+  }
 }
 
 class _HistoryTile extends StatelessWidget {
@@ -96,10 +154,14 @@ class _HistoryTile extends StatelessWidget {
       ..._ratingLabels(state),
       if (state.sort != 'heat') '按${_searchSortLabels[state.sort] ?? '热度'}排序',
     ].join(' · ');
+    final apple = usesAppleDesign(context);
     return ListTile(
       contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
       visualDensity: VisualDensity.standard,
-      leading: Icon(Icons.history_rounded, color: colors.onSurfaceVariant),
+      leading: Icon(
+        apple ? CupertinoIcons.clock : Icons.history_rounded,
+        color: colors.onSurfaceVariant,
+      ),
       title: Text(
         parts.isEmpty ? filters : parts.join(' '),
         maxLines: 1,
@@ -112,7 +174,10 @@ class _HistoryTile extends StatelessWidget {
         tooltip: '删除这条搜索记录',
         style: _touchTarget,
         onPressed: onDelete,
-        icon: const Icon(Icons.close_rounded),
+        icon: Icon(
+          apple ? CupertinoIcons.xmark_circle_fill : Icons.close_rounded,
+          size: apple ? 20 : null,
+        ),
       ),
     );
   }

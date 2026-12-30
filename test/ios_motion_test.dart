@@ -85,9 +85,11 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('card')),
       );
-      // onTapDown fires after the 100 ms press deadline, then the press
-      // animation takes another 100 ms.
-      await tester.pump(const Duration(milliseconds: 110));
+      // Raw pointer events start the press on touch-down, before the
+      // TapGestureRecognizer 100 ms deadline.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(_currentScale(tester), lessThan(1.0));
       await tester.pump(const Duration(milliseconds: 120));
       expect(_currentScale(tester), closeTo(0.97, 0.001));
 

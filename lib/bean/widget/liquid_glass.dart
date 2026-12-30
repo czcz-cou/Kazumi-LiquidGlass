@@ -1,11 +1,13 @@
 import 'dart:io';
 import 'dart:ui';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import 'package:kazumi/bean/widget/ios_motion.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 /// Variants aligned with Apple's Liquid Glass material specification:
 /// - [regular]: For navigation bars, tab bars, sheets, and text-bearing chrome.
@@ -165,6 +167,7 @@ class LiquidGlassSurface extends StatelessWidget {
     this.showBorder = true,
     this.padding,
     this.dimBrightBackground = false,
+    this.useNative = true,
   });
 
   final Widget child;
@@ -182,6 +185,11 @@ class LiquidGlassSurface extends StatelessWidget {
   /// bright media backgrounds.
   final bool dimBrightBackground;
 
+  /// When false, renders the Flutter glass surface even on iOS devices.
+  /// Used by small floating buttons so page transitions never composite
+  /// multiple UIKit platform views per frame.
+  final bool useNative;
+
   @override
   Widget build(BuildContext context) {
     final highContrast = MediaQuery.highContrastOf(context);
@@ -189,7 +197,7 @@ class LiquidGlassSurface extends StatelessWidget {
         ? null
         : (borderRadius ?? BorderRadius.circular(24));
 
-    if (!highContrast && useNativeLiquidGlassViews(context)) {
+    if (useNative && !highContrast && useNativeLiquidGlassViews(context)) {
       final paddedChild =
           padding != null ? Padding(padding: padding!, child: child) : child;
       final tl = effectiveRadius?.topLeft.x ?? 24.0;
@@ -793,10 +801,11 @@ class _LiquidGlassTabSlot extends StatelessWidget {
 
 /// Prominent or neutral Liquid Glass button.
 ///
-/// On real iOS 26/27 devices, renders Apple's authentic UIKit
-/// `UIButton(configuration: .glass())` or `.prominentGlass()` with real optical
-/// refraction, specular rim highlights, and tactile liquid bounce on tap.
-class LiquidGlassCapsuleButton extends StatefulWidget {
+/// Floating controls render the Liquid Glass material entirely inside
+/// Flutter's scene. Using one UIKit platform view per button causes hybrid
+/// composition lag during page transitions and sheet animations, so only the
+/// persistent tab bar and large glass surfaces use the native bridge.
+class LiquidGlassCapsuleButton extends StatelessWidget {
   const LiquidGlassCapsuleButton({
     super.key,
     required this.onPressed,
@@ -813,13 +822,13 @@ class LiquidGlassCapsuleButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final IconData icon;
 
-  /// Native iOS SF Symbol name rendered inside `UIButton` on iOS 26/27.
+  /// Retained for API compatibility with callers that provide SF Symbol names.
   final String? sfSymbol;
   final String? label;
   final String? tooltip;
 
-  /// When true, uses `UIButton.Configuration.prominentGlass()` tinted with
-  /// `colorScheme.primary` (limit to 1–2 prominent controls per screen).
+  /// When true, tints the glass with `colorScheme.primary` (limit to 1–2
+  /// prominent controls per screen).
   final bool prominent;
 
   final double? width;
@@ -827,169 +836,79 @@ class LiquidGlassCapsuleButton extends StatefulWidget {
   final double? iconSize;
 
   @override
-  State<LiquidGlassCapsuleButton> createState() =>
-      _LiquidGlassCapsuleButtonState();
-}
-
-class _LiquidGlassCapsuleButtonState extends State<LiquidGlassCapsuleButton> {
-  MethodChannel? _channel;
-  bool? _lastIsDark;
-  int? _lastTint;
-  String? _lastTitle;
-  String? _lastSymbol;
-  bool? _lastEnabled;
-
-  Map<String, dynamic> _propsFor(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final tint = widget.prominent ? theme.colorScheme.primary.toARGB32() : null;
-    final isCircular = widget.label == null || widget.label!.isEmpty;
-    return <String, dynamic>{
-      'title': widget.label,
-      'iconName': widget.sfSymbol ?? 'circle.fill',
-      'iconSize': widget.iconSize ?? (isCircular ? 18.0 : 16.0),
-      'style': widget.prominent ? 'prominentGlass' : 'glass',
-      'tint': tint,
-      'isDark': isDark,
-      'enabled': widget.onPressed != null,
-    };
-  }
-
-  void _syncIfNeeded() {
-    final ch = _channel;
-    if (ch == null || !mounted) return;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final tint = widget.prominent ? theme.colorScheme.primary.toARGB32() : null;
-    final enabled = widget.onPressed != null;
-    if (_lastIsDark == isDark &&
-        _lastTint == tint &&
-        _lastTitle == widget.label &&
-        _lastSymbol == widget.sfSymbol &&
-        _lastEnabled == enabled) {
-      return;
-    }
-    _lastIsDark = isDark;
-    _lastTint = tint;
-    _lastTitle = widget.label;
-    _lastSymbol = widget.sfSymbol;
-    _lastEnabled = enabled;
-    ch.invokeMethod<void>('setProps', _propsFor(context));
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncIfNeeded();
-  }
-
-  @override
-  void didUpdateWidget(covariant LiquidGlassCapsuleButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _syncIfNeeded();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    if (useNativeLiquidGlassViews(context) &&
-        !MediaQuery.highContrastOf(context)) {
-      return _buildNativeButton(context);
-    }
-    return _buildFallbackButton(context);
-  }
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isCircular = label == null || label!.isEmpty;
+    final tint = prominent ? colors.primary : null;
+    final foreground = prominent ? colors.onPrimary : colors.onSurface;
+    final effectiveHeight = height ?? (isCircular ? 44.0 : 50.0);
+    final effectiveWidth = width ??
+        (isCircular ? effectiveHeight : (label!.length * 18.0 + 72.0));
+    final effectiveIconSize = iconSize ?? (isCircular ? 18.0 : 16.0);
 
-  Widget _buildNativeButton(BuildContext context) {
-    final isCircular = widget.label == null || widget.label!.isEmpty;
-    final effectiveHeight = widget.height ?? (isCircular ? 44.0 : 50.0);
-    final effectiveWidth = widget.width ??
-        (isCircular ? effectiveHeight : (widget.label!.length * 18.0 + 72.0));
-
-    final nativeView = Semantics(
-      button: true,
-      label: widget.tooltip ?? widget.label,
-      child: SizedBox(
-        width: effectiveWidth,
-        height: effectiveHeight,
-        child: UiKitView(
-          viewType: 'kazumi/native_glass_button',
-          creationParams: _propsFor(context),
-          creationParamsCodec: const StandardMessageCodec(),
-          gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-            Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
-          },
-          onPlatformViewCreated: (id) {
-            final ch = MethodChannel('kazumi/native_glass_button_$id');
-            _channel = ch;
-            final theme = Theme.of(context);
-            _lastIsDark = theme.brightness == Brightness.dark;
-            _lastTint =
-                widget.prominent ? theme.colorScheme.primary.toARGB32() : null;
-            _lastTitle = widget.label;
-            _lastSymbol = widget.sfSymbol;
-            _lastEnabled = widget.onPressed != null;
-            ch.setMethodCallHandler((call) async {
-              if (call.method == 'pressed' && mounted) {
-                widget.onPressed?.call();
-              }
-            });
-          },
-        ),
-      ),
-    );
-
-    return nativeView;
-  }
-
-  Widget _buildFallbackButton(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final tint = widget.prominent ? colors.primary : null;
-    final foreground = widget.prominent ? colors.onPrimary : colors.onSurface;
-    final isCircular = widget.label == null;
-
-    final button = CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: const Size.square(LiquidGlassTokens.minTouchTarget),
-      onPressed: widget.onPressed == null
-          ? null
-          : () {
-              HapticFeedback.lightImpact();
-              widget.onPressed!();
-            },
+    final content = SizedBox(
+      width: effectiveWidth,
+      height: effectiveHeight,
       child: LiquidGlassSurface(
+        useNative: false,
         variant: LiquidGlassVariant.regular,
         shape: isCircular ? BoxShape.circle : BoxShape.rectangle,
         capsule: true,
-        borderRadius: isCircular ? null : BorderRadius.circular(28),
+        borderRadius: isCircular
+            ? null
+            : BorderRadius.circular(effectiveHeight / 2),
         tint: tint,
-        padding: isCircular
-            ? const EdgeInsets.all(12)
-            : const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              widget.icon,
-              size: widget.iconSize ?? (isCircular ? 22 : 20),
-              color: foreground,
-            ),
-            if (widget.label != null) ...[
-              const SizedBox(width: 8),
-              Text(
-                widget.label!,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+        padding: EdgeInsets.zero,
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: effectiveIconSize, color: foreground),
+              if (!isCircular) ...[
+                const SizedBox(width: 7),
+                Text(
+                  label!,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 16,
+                    height: 1.1,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
 
-    if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
-      return Tooltip(message: widget.tooltip!, child: button);
+    Widget button = Opacity(
+      opacity: onPressed == null ? 0.45 : 1.0,
+      child: IosPressFeedback(
+        pressedScale: 0.96,
+        onTap: onPressed == null
+            ? null
+            : () {
+                KazumiHaptics.play(KazumiHaptic.light);
+                onPressed!();
+              },
+        child: content,
+      ),
+    );
+
+    final semanticLabel = tooltip ?? label;
+    if (semanticLabel != null && semanticLabel.isNotEmpty) {
+      button = Semantics(
+        button: true,
+        enabled: onPressed != null,
+        label: semanticLabel,
+        child: button,
+      );
+    }
+    if (tooltip != null && tooltip!.isNotEmpty) {
+      button = Tooltip(message: tooltip!, child: button);
     }
     return button;
   }

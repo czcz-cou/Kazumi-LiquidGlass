@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
@@ -115,6 +116,9 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
   // widget is being torn down never look up an ancestor on a deactivated
   // element.
   bool _disableAnimations = false;
+  int? _pointer;
+  Offset? _downPosition;
+  bool _pressed = false;
 
   @override
   void didChangeDependencies() {
@@ -129,6 +133,8 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
   }
 
   void _setPressed(bool pressed) {
+    if (_pressed == pressed) return;
+    _pressed = pressed;
     if (_disableAnimations) {
       _scale.value = pressed ? widget.pressedScale : 1.0;
       return;
@@ -152,21 +158,50 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
     );
   }
 
+  void _handlePointerDown(PointerDownEvent event) {
+    if (widget.onTap == null || _pointer != null) return;
+    _pointer = event.pointer;
+    _downPosition = event.position;
+    _setPressed(true);
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (event.pointer != _pointer || _downPosition == null) return;
+    if ((event.position - _downPosition!).distance > kTouchSlop) {
+      _resetPointer();
+    }
+  }
+
+  void _handlePointerEnd(PointerEvent event) {
+    if (event.pointer == _pointer) _resetPointer();
+  }
+
+  void _resetPointer() {
+    _pointer = null;
+    _downPosition = null;
+    _setPressed(false);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      child: GestureDetector(
+      enabled: widget.onTap != null,
+      child: Listener(
         behavior: widget.behavior,
-        onTapDown: (_) => _setPressed(true),
-        onTapUp: (_) => _setPressed(false),
-        onTapCancel: () => _setPressed(false),
-        onTap: widget.onTap,
-        child: AnimatedBuilder(
-          animation: _scale,
-          child: widget.child,
-          builder: (context, child) =>
-              Transform.scale(scale: _scale.value, child: child),
+        onPointerDown: widget.onTap == null ? null : _handlePointerDown,
+        onPointerMove: widget.onTap == null ? null : _handlePointerMove,
+        onPointerUp: widget.onTap == null ? null : _handlePointerEnd,
+        onPointerCancel: widget.onTap == null ? null : _handlePointerEnd,
+        child: GestureDetector(
+          behavior: widget.behavior,
+          onTap: widget.onTap,
+          child: AnimatedBuilder(
+            animation: _scale,
+            child: widget.child,
+            builder: (context, child) =>
+                Transform.scale(scale: _scale.value, child: child),
+          ),
         ),
       ),
     );
