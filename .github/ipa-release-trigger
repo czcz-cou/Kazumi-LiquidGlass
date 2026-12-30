@@ -3,4 +3,4 @@
 # builds an unsigned IPA on the xcode-27 runner and publishes it to a
 # private Release tagged lg-2.5.2-b<run number>.
 #
-# Last trigger: 2026-12-30 — pass DanDanPlay/Bangumi API credentials into the IPA build
+# Last trigger: 2026-12-30 — rebuild with DanDanPlay API secrets configured
