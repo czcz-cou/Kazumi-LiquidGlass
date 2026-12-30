@@ -73,9 +73,11 @@ class ThemeProvider extends ChangeNotifier {
     // colors, grouped backgrounds and native-feeling controls. Other
     // platforms keep the Material 3 appearance.
     if (isAppleDesignPlatform) {
+      final dynamicScheme =
+          useDynamicColor ? systemScheme(brightness) : null;
       return KazumiAppleTheme.build(
         brightness: brightness,
-        seedColor: seedColor,
+        seedColor: dynamicScheme?.primary ?? seedColor,
       ).copyWith(pageTransitionsTheme: pageTransitionsTheme2024);
     }
     return ThemeData(
