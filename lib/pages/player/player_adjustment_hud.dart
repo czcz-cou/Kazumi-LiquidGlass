@@ -1,4 +1,6 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/format.dart';
 
 enum PlayerAdjustmentHudType {
@@ -59,23 +61,26 @@ class _PlayerAdjustmentHudState extends State<PlayerAdjustmentHud> {
 
   int get _percent => (_progress * 100).round();
 
-  IconData get _icon {
+  IconData _iconFor(BuildContext context) {
+    final apple = usesAppleDesign(context);
     if (_displayType == PlayerAdjustmentHudType.brightness) {
       if (_percent <= 8) {
-        return Icons.brightness_low_rounded;
+        return apple ? CupertinoIcons.sun_min : Icons.brightness_low_rounded;
       }
       if (_percent < 55) {
-        return Icons.brightness_medium_rounded;
+        return apple
+            ? CupertinoIcons.sun_max
+            : Icons.brightness_medium_rounded;
       }
-      return Icons.brightness_high_rounded;
+      return apple ? CupertinoIcons.sun_max : Icons.brightness_high_rounded;
     }
     if (_percent <= 0) {
-      return Icons.volume_off_rounded;
+      return apple ? CupertinoIcons.speaker_slash : Icons.volume_off_rounded;
     }
     if (_percent < 45) {
-      return Icons.volume_down_rounded;
+      return apple ? CupertinoIcons.speaker_2 : Icons.volume_down_rounded;
     }
-    return Icons.volume_up_rounded;
+    return apple ? CupertinoIcons.speaker_3 : Icons.volume_up_rounded;
   }
 
   Color _accent(ColorScheme colorScheme) {
@@ -202,8 +207,8 @@ class _PlayerAdjustmentHudState extends State<PlayerAdjustmentHud> {
                         );
                       },
                       child: Icon(
-                        _icon,
-                        key: ValueKey(_icon),
+                        _iconFor(context),
+                        key: ValueKey(_iconFor(context)),
                         color: onContainer,
                         size: 20,
                       ),
@@ -617,11 +622,12 @@ class _PlayerSeekHudState extends State<PlayerSeekHud> {
         ? Duration.zero
         : const Duration(milliseconds: 200);
     final snapProgress = _snapProgressOnNextBuild;
-    final icon = _displayCancelPending
-        ? Icons.close_rounded
+    final apple = usesAppleDesign(context);
+    final IconData icon = _displayCancelPending
+        ? (apple ? CupertinoIcons.xmark : Icons.close_rounded)
         : _isForward
-            ? Icons.fast_forward_rounded
-            : Icons.fast_rewind_rounded;
+            ? (apple ? CupertinoIcons.goforward : Icons.fast_forward_rounded)
+            : (apple ? CupertinoIcons.gobackward : Icons.fast_rewind_rounded);
 
     if (snapProgress) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -894,7 +900,9 @@ class _PlayerSpeedHudState extends State<PlayerSpeedHud> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      Icons.speed_rounded,
+                      usesAppleDesign(context)
+                          ? CupertinoIcons.speedometer
+                          : Icons.speed_rounded,
                       color: onContainer,
                       size: 15,
                     ),

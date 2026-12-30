@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
@@ -11,6 +12,7 @@ import 'package:kazumi/pages/plugin_editor/rule_dialogs.dart';
 import 'package:kazumi/pages/plugin_editor/rule_management_widgets.dart';
 import 'package:kazumi/plugins/plugins.dart';
 import 'package:kazumi/plugins/plugins_controller.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class PluginDetailPage extends StatelessWidget {
   const PluginDetailPage({
@@ -127,6 +129,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
 
   Widget _buildActions(Plugin plugin, bool updatable) {
     final colors = Theme.of(context).colorScheme;
+    final apple = usesAppleDesign(context);
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
     final style = StateActionButton.styleOf(context, medium: true).copyWith(
       visualDensity: VisualDensity.standard,
@@ -164,7 +167,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
         if (updatable)
           button(
             _updating ? '更新中' : '更新',
-            Icons.sync_rounded,
+            apple ? CupertinoIcons.arrow_2_circlepath : Icons.sync_rounded,
             _updating ? null : _update,
             primary: true,
             busy: _updating,
@@ -173,7 +176,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
           Expanded(
             child: button(
               '测试',
-              Icons.play_arrow_rounded,
+              apple ? CupertinoIcons.play : Icons.play_arrow_rounded,
               () =>
                   context.pushNamed('/settings/plugin/test', arguments: plugin),
               primary: !updatable,
@@ -182,19 +185,19 @@ class _PluginDetailViewState extends State<PluginDetailView> {
           Expanded(
             child: button(
               '编辑',
-              Icons.edit_rounded,
+              apple ? CupertinoIcons.pencil : Icons.edit_rounded,
               () => context.pushNamed('/settings/plugin/editor',
                   arguments: plugin),
             ),
           ),
           MediumIconButton(
             tooltip: '分享规则',
-            icon: Icons.ios_share_rounded,
+            icon: apple ? CupertinoIcons.square_arrow_up : Icons.ios_share_rounded,
             onPressed: () => showRuleShareDialog(context, plugin),
           ),
           MediumIconButton(
             tooltip: '删除规则',
-            icon: Icons.delete_rounded,
+            icon: apple ? CupertinoIcons.delete : Icons.delete_rounded,
             foregroundColor: colors.error,
             onPressed: () => _delete(plugin),
           ),
@@ -233,6 +236,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
   }
 
   Widget _buildOrderRow(Plugin plugin) {
+    final apple = usesAppleDesign(context);
     final index = _controller.pluginList.indexOf(plugin);
     return _SettingRow(
       label: '展示顺序',
@@ -243,14 +247,14 @@ class _PluginDetailViewState extends State<PluginDetailView> {
           onPressed: index == 0
               ? null
               : () => reorderPluginWithFeedback(_controller, index, index - 1),
-          icon: const Icon(Icons.arrow_upward_rounded),
+          icon: Icon(apple ? CupertinoIcons.arrow_up : Icons.arrow_upward_rounded),
         ),
         IconButton(
           tooltip: '下移',
           onPressed: index == _controller.pluginList.length - 1
               ? null
               : () => reorderPluginWithFeedback(_controller, index, index + 1),
-          icon: const Icon(Icons.arrow_downward_rounded),
+          icon: Icon(apple ? CupertinoIcons.arrow_down : Icons.arrow_downward_rounded),
         ),
       ],
     );

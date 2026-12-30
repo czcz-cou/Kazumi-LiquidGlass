@@ -112,61 +112,44 @@ class _VerifyDialogFrame extends StatelessWidget {
   final String title;
   final String? description;
   final Widget child;
-  final List<Widget> actions;
+  final List<KazumiAlertAction> actions;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return AlertDialog(
-      scrollable: true,
-      backgroundColor: colors.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      constraints: const BoxConstraints(maxWidth: 420),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-      contentPadding:
-          EdgeInsets.fromLTRB(24, description == null ? 20 : 12, 24, 0),
-      actionsPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-      actionsOverflowButtonSpacing: 8,
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.verified_user_outlined,
-                  size: 20, color: colors.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  pluginName,
-                  style: theme.textTheme.labelLarge
-                      ?.copyWith(color: colors.onSurfaceVariant),
-                ),
-              ),
-            ],
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (pluginName.trim().isNotEmpty) ...[
+          Text(
+            pluginName,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelLarge
+                ?.copyWith(color: colors.onSurfaceVariant),
           ),
-          const SizedBox(height: 16),
-          Text(title, style: theme.textTheme.headlineSmall),
+          const SizedBox(height: 12),
         ],
-      ),
-      content: SizedBox(
-        width: 372,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (description != null) ...[
-              Text(description!,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: colors.onSurfaceVariant)),
-              const SizedBox(height: 24),
-            ],
-            child,
-            if (actions.isEmpty) const SizedBox(height: 24),
-          ],
-        ),
-      ),
+        if (description != null) ...[
+          Text(
+            description!,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 24),
+        ],
+        child,
+      ],
+    );
+    return KazumiAlertDialog(
+      icon: usesAppleDesign(context)
+          ? CupertinoIcons.checkmark_shield
+          : Icons.verified_user_outlined,
+      title: title,
+      content: body,
       actions: actions,
+      constraints: const BoxConstraints(maxWidth: 420),
     );
   }
 }
@@ -282,19 +265,21 @@ class _CaptchaDialogState extends State<_CaptchaDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final apple = usesAppleDesign(context);
+    final design = KazumiDesignTokens.of(context);
     return _VerifyDialogFrame(
       pluginName: widget.pluginName,
       title: '输入验证码',
       actions: [
-        TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(72, 48)),
+        KazumiAlertAction(
+          label: '返回来源',
           onPressed: () => KazumiDialog.dismiss(context: context),
-          child: const Text('返回来源'),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(88, 48)),
-          onPressed: _imageBytes == null || _submitting ? null : _submit,
-          child: Text(_submitting ? '验证中…' : '验证'),
+        KazumiAlertAction(
+          label: _submitting ? '验证中…' : '验证',
+          isDefault: true,
+          enabled: _imageBytes != null && !_submitting,
+          onPressed: _submit,
         ),
       ],
       child: Column(
@@ -315,30 +300,57 @@ class _CaptchaDialogState extends State<_CaptchaDialog> {
               child: TextButton.icon(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: _submitting ? null : _reload,
-                icon: const Icon(Icons.refresh_rounded, size: 18),
+                icon: Icon(
+                    apple ? CupertinoIcons.refresh : Icons.refresh_rounded,
+                    size: 18),
                 label: const Text('换一张'),
               ),
             ),
-            TextField(
-              controller: _inputController,
-              focusNode: _inputFocus,
-              enabled: !_submitting,
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.done,
-              onChanged: (_) {
-                if (_inputError != null) setState(() => _inputError = null);
-              },
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: '验证码',
-                floatingLabelBehavior: FloatingLabelBehavior.always,
-                errorText: _inputError,
-                errorMaxLines: 2,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
+            apple
+                ? CupertinoTextField(
+                    controller: _inputController,
+                    focusNode: _inputFocus,
+                    enabled: !_submitting,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      if (_inputError != null) setState(() => _inputError = null);
+                    },
+                    onSubmitted: (_) => _submit(),
+                    placeholder: '验证码',
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: design.tertiaryFill,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  )
+                : TextField(
+                    controller: _inputController,
+                    focusNode: _inputFocus,
+                    enabled: !_submitting,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      if (_inputError != null) setState(() => _inputError = null);
+                    },
+                    onSubmitted: (_) => _submit(),
+                    decoration: InputDecoration(
+                      labelText: '验证码',
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                      errorText: _inputError,
+                      errorMaxLines: 2,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+            if (apple && _inputError != null) ...[
+              const SizedBox(height: 8),
+              Text(_inputError!,
+                  style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
+            ],
           ],
         ],
       ),
@@ -346,18 +358,23 @@ class _CaptchaDialogState extends State<_CaptchaDialog> {
   }
 
   Widget _buildImage() {
+    final apple = usesAppleDesign(context);
     if (_imageError != null) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.broken_image_outlined,
+          Icon(
+              apple
+                  ? CupertinoIcons.photo
+                  : Icons.broken_image_outlined,
               color: Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(height: 8),
           Text(_imageError!, textAlign: TextAlign.center),
           TextButton.icon(
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: _reload,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
+            icon: Icon(apple ? CupertinoIcons.refresh : Icons.refresh_rounded,
+                size: 18),
             label: const Text('重新加载'),
           ),
         ],
@@ -405,10 +422,9 @@ class _AutomatedVerifyDialog extends StatelessWidget {
         title: '正在验证',
         description: '正在等待网站响应，通过后会自动继续检索。',
         actions: [
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(72, 48)),
+          KazumiAlertAction(
+            label: '返回来源',
             onPressed: () => KazumiDialog.dismiss(context: context),
-            child: const Text('返回来源'),
           ),
         ],
         child: const Padding(
@@ -466,8 +482,12 @@ class _VerificationCompleteDialogState
               color: colors.primaryContainer,
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.check_rounded,
-                color: colors.onPrimaryContainer, size: 32),
+            child: Icon(
+                usesAppleDesign(context)
+                    ? CupertinoIcons.checkmark
+                    : Icons.check_rounded,
+                color: colors.onPrimaryContainer,
+                size: 32),
           ),
         ),
       ),

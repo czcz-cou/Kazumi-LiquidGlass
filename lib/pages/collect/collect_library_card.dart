@@ -247,6 +247,7 @@ class _CollectPosterCard extends StatelessWidget {
         ].join('，'),
         child: InkWell(
           onTap: onOpen,
+          overlayColor: KazumiDesignTokens.rowOverlay(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -300,7 +301,10 @@ class _CollectListTile extends StatelessWidget {
             child: Semantics(
               button: true,
               label: [title, ...metadata].join('，'),
-              child: InkWell(onTap: onOpen),
+              child: InkWell(
+                onTap: onOpen,
+                overlayColor: KazumiDesignTokens.rowOverlay(context),
+              ),
             ),
           ),
           Padding(
@@ -418,8 +422,86 @@ class _CollectEntryMenu extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final type = CollectType.fromValue(entry.type);
     final title = CollectLibraryQuery.titleOf(entry);
+    final enabled = onChanged != null;
+
+    if (usesAppleDesign(context)) {
+      Future<void> showAppleSheet() async {
+        if (!enabled) return;
+        await showCupertinoModalPopup<void>(
+          context: context,
+          builder: (sheetContext) => CupertinoActionSheet(
+            title: Text('管理《$title》'),
+            actions: [
+              for (final status
+                  in CollectType.values.where((t) => t.isCollected))
+                CupertinoActionSheetAction(
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    if (status != type) {
+                      KazumiHaptics.play(KazumiHaptic.selection);
+                      onChanged!(status);
+                    }
+                  },
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (status == type) ...[
+                        const Icon(CupertinoIcons.checkmark, size: 18),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(status.label),
+                    ],
+                  ),
+                ),
+              CupertinoActionSheetAction(
+                isDestructiveAction: true,
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  onChanged!(CollectType.none);
+                },
+                child: const Text('取消收藏'),
+              ),
+            ],
+            cancelButton: CupertinoActionSheetAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.of(sheetContext).pop(),
+              child: const Text('取消'),
+            ),
+          ),
+        );
+      }
+
+      return showStatusLabel
+          ? Tooltip(
+              message: '调整《$title》的观看状态',
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.standard,
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 0),
+                ),
+                onPressed: enabled ? showAppleSheet : null,
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(CupertinoIcons.chevron_down, size: 18),
+                label: Text(type.label),
+              ),
+            )
+          : IconButton(
+              tooltip: '管理《$title》 · ${type.label}',
+              onPressed: enabled ? showAppleSheet : null,
+              style: IconButton.styleFrom(
+                foregroundColor: colors.onSurfaceVariant,
+                minimumSize: const Size(48, 48),
+                visualDensity: VisualDensity.standard,
+              ),
+              icon: const Icon(CupertinoIcons.ellipsis, size: 20),
+            );
+    }
+
     return KazumiMenuButton(
-      enabled: onChanged != null,
+      enabled: enabled,
       style: MenuStyle(
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(showStatusLabel ? 16 : 20),

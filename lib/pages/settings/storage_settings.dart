@@ -1,9 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/services/storage/image_cache_service.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class StorageSettingsPage extends StatefulWidget {
   const StorageSettingsPage({super.key});
@@ -27,18 +30,21 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
     if (_clearing) return;
     final confirmed = await KazumiDialog.show<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.cleaning_services_rounded),
-        title: const Text('清除图片缓存？'),
-        content: const Text('图片会在下次加载时重新下载。视频、记录和设置不会删除。'),
+      builder: (context) => KazumiAlertDialog(
+        icon: usesAppleDesign(context)
+            ? CupertinoIcons.trash
+            : Icons.cleaning_services_rounded,
+        title: '清除图片缓存？',
+        message: '图片会在下次加载时重新下载。视频、记录和设置不会删除。',
         actions: [
-          TextButton(
+          KazumiAlertAction(
+            label: '取消',
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
           ),
-          FilledButton(
+          KazumiAlertAction(
+            label: '清除缓存',
+            isDefault: true,
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('清除缓存'),
           ),
         ],
       ),
@@ -81,17 +87,28 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
                     ? IconButton(
                         tooltip: '重新统计',
                         onPressed: _refreshSize,
-                        icon: const Icon(Icons.refresh_rounded),
+                        icon: Icon(usesAppleDesign(context)
+                            ? CupertinoIcons.refresh
+                            : Icons.refresh_rounded),
                       )
                     : null,
               ),
               SettingsTile(
                 title: const Text('错误日志'),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: _adaptiveTrailingChevron(context),
                 onPressed: (_) => context.pushNamed('/settings/storage/logs'),
               ),
             ]),
           ]);
         },
       );
+}
+
+Widget _adaptiveTrailingChevron(BuildContext context) {
+  final apple = usesAppleDesign(context);
+  return Icon(
+    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
+    size: apple ? 16 : 24,
+    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
+  );
 }

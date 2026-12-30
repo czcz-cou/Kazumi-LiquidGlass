@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/expressive_motion.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 const double _barPadding = 8;
 
@@ -78,30 +80,35 @@ class SelectionToolbar extends StatelessWidget {
   final VoidCallback? onDelete;
 
   @override
-  Widget build(BuildContext context) => _FloatingToolbar(
-    vibrant: true,
-    children: [
-      IconButton(
-        tooltip: '退出多选',
-        onPressed: onClose,
-        icon: const Icon(Icons.close_rounded),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Text(label),
-      ),
-      IconButton(
-        tooltip: allSelected ? '取消全选' : '全选',
-        onPressed: onToggleAll,
-        icon: const Icon(Icons.select_all_rounded),
-      ),
-      IconButton(
-        tooltip: '删除所选',
-        onPressed: onDelete,
-        icon: const Icon(Icons.delete_rounded),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final apple = usesAppleDesign(context);
+    return _FloatingToolbar(
+      vibrant: true,
+      children: [
+        IconButton(
+          tooltip: '退出多选',
+          onPressed: onClose,
+          icon: Icon(apple ? CupertinoIcons.xmark : Icons.close_rounded),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(label),
+        ),
+        IconButton(
+          tooltip: allSelected ? '取消全选' : '全选',
+          onPressed: onToggleAll,
+          icon: Icon(apple
+              ? CupertinoIcons.check_mark_circled
+              : Icons.select_all_rounded),
+        ),
+        IconButton(
+          tooltip: '删除所选',
+          onPressed: onDelete,
+          icon: Icon(apple ? CupertinoIcons.delete : Icons.delete_rounded),
+        ),
+      ],
+    );
+  }
 }
 
 class FloatingToolbarTabs extends StatelessWidget {

@@ -1,8 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/pages/settings/sync/sync_settings_widgets.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/services/sync/webdav.dart';
@@ -107,7 +109,9 @@ class _WebDavServerPageState extends State<WebDavServerPage> {
             actions: [
               SyncActionButton(
                 label: '连接并保存',
-                icon: Icons.check_rounded,
+                icon: usesAppleDesign(context)
+                    ? CupertinoIcons.checkmark
+                    : Icons.check_rounded,
                 onPressed: _saving ? null : _save,
                 primary: true,
                 busy: _saving,

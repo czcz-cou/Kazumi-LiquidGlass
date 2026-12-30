@@ -1,0 +1,360 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/haptics.dart';
+
+/// One button of a [KazumiAlertDialog].
+class KazumiAlertAction {
+  const KazumiAlertAction({
+    required this.label,
+    this.onPressed,
+    this.isDefault = false,
+    this.isDestructive = false,
+    this.enabled = true,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  /// The preferred action: semibold on iOS, the filled button on Material.
+  final bool isDefault;
+
+  /// Destructive actions render in the system red on both platforms.
+  final bool isDestructive;
+
+  final bool enabled;
+}
+
+/// Adaptive alert dialog.
+///
+/// On Apple platforms it renders the native `UIAlertController` look: a
+/// compact translucent card, a centred 17 pt semibold title, 13 pt message,
+/// hairline separators and tinted 44 pt buttons (two actions sit side by
+/// side, three or more stack vertically). Every other platform keeps the
+/// Material [AlertDialog] with the same semantics.
+///
+/// Use [content] for rich bodies (forms, option lists). On iOS the body sits
+/// below the title/message inside the same card.
+class KazumiAlertDialog extends StatelessWidget {
+  const KazumiAlertDialog({
+    super.key,
+    this.icon,
+    this.title,
+    this.message,
+    this.content,
+    required this.actions,
+    this.scrollable = true,
+    this.constraints,
+  });
+
+  /// Optional leading icon. Material shows it in the dialog header; iOS shows
+  /// it centred above the title inside a 52 pt rounded tile.
+  final IconData? icon;
+
+  final String? title;
+  final String? message;
+
+  /// Arbitrary body below [title]/[message] (text fields, option lists ...).
+  final Widget? content;
+
+  final List<KazumiAlertAction> actions;
+
+  /// Whether the iOS card scrolls when its body exceeds the available height.
+  /// Material forwards this to [AlertDialog.scrollable].
+  final bool scrollable;
+
+  /// Optional width/height limits. Defaults match the platform conventions.
+  final BoxConstraints? constraints;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!usesAppleDesign(context)) return _buildMaterial(context);
+    return _buildApple(context);
+  }
+
+  Widget _buildMaterial(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    Widget? body;
+    if (message != null && content != null) {
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [Text(message!), const SizedBox(height: 12), content!],
+      );
+    } else if (content != null) {
+      body = content;
+    } else if (message != null) {
+      body = Text(message!);
+    }
+    return AlertDialog(
+      scrollable: scrollable,
+      constraints: constraints ??
+          const BoxConstraints(minWidth: 280, maxWidth: 440),
+      icon: icon == null ? null : Icon(icon),
+      title: title == null ? null : Text(title!),
+      content: body,
+      actions: [
+        for (final action in actions)
+          if (action.isDefault)
+            FilledButton(
+              style: action.isDestructive
+                  ? FilledButton.styleFrom(
+                      backgroundColor: colors.error,
+                      foregroundColor: colors.onError,
+                    )
+                  : null,
+              onPressed: action.enabled ? action.onPressed : null,
+              child: Text(action.label),
+            )
+          else
+            TextButton(
+              style: action.isDestructive
+                  ? TextButton.styleFrom(foregroundColor: colors.error)
+                  : null,
+              onPressed: action.enabled ? action.onPressed : null,
+              child: Text(action.label),
+            ),
+      ],
+    );
+  }
+
+  Widget _buildApple(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final screen = MediaQuery.sizeOf(context);
+    final hasRichBody = content != null;
+    final preferredWidth = hasRichBody ? 320.0 : 270.0;
+    final maxWidth = constraints != null
+        ? math.min(constraints!.maxWidth, screen.width - 40)
+        : math.min(preferredWidth, screen.width - 64);
+
+    final header = <Widget>[
+      if (icon != null) ...[
+        Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon, size: 26, color: colors.onPrimaryContainer),
+        ),
+        const SizedBox(height: 14),
+      ],
+      if (title != null)
+        Text(
+          title!,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontSize: 17,
+            height: 22 / 17,
+            fontWeight: FontWeight.w600,
+            color: colors.onSurface,
+          ),
+        ),
+      if (message != null) ...[
+        if (title != null) const SizedBox(height: 4),
+        Text(
+          message!,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontSize: 13,
+            height: 18 / 13,
+            color: colors.onSurface.withValues(alpha: 0.86),
+          ),
+        ),
+      ],
+      if (hasRichBody) ...[
+        if (title != null || message != null) const SizedBox(height: 14),
+        content!,
+      ],
+    ];
+
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: header,
+    );
+
+    final surface = highContrast
+        ? (dark ? const Color(0xFF2C2C2E) : const Color(0xFFFFFFFF))
+        : (dark ? const Color(0xF22C2C2E) : const Color(0xF7F2F2F7));
+
+    final card = ClipRect(
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: surface,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: scrollable
+                    ? SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(20, 20, 20, 20),
+                        child: body,
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                        child: body,
+                      ),
+              ),
+              _AppleAlertActions(actions: actions),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      explicitChildNodes: true,
+      label: title,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: maxWidth,
+          maxHeight: screen.height * 0.84,
+        ),
+        child: card,
+      ),
+    );
+  }
+}
+
+class _AppleAlertActions extends StatelessWidget {
+  const _AppleAlertActions({required this.actions});
+
+  final List<KazumiAlertAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    if (actions.isEmpty) return const SizedBox.shrink();
+    final design = KazumiDesignTokens.of(context);
+    if (actions.length == 2) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ColoredBox(
+            color: design.separator,
+            child: const SizedBox(height: 0.5, width: double.infinity),
+          ),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _AppleAlertButton(action: actions[0])),
+                ColoredBox(
+                  color: design.separator,
+                  child: const SizedBox(width: 0.5, height: double.infinity),
+                ),
+                Expanded(child: _AppleAlertButton(action: actions[1])),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final action in actions) ...[
+          ColoredBox(
+            color: design.separator,
+            child: const SizedBox(height: 0.5, width: double.infinity),
+          ),
+          _AppleAlertButton(action: action),
+        ],
+      ],
+    );
+  }
+}
+
+class _AppleAlertButton extends StatefulWidget {
+  const _AppleAlertButton({required this.action});
+
+  final KazumiAlertAction action;
+
+  @override
+  State<_AppleAlertButton> createState() => _AppleAlertButtonState();
+}
+
+class _AppleAlertButtonState extends State<_AppleAlertButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool pressed) {
+    if (_pressed != pressed && mounted) setState(() => _pressed = pressed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final design = KazumiDesignTokens.of(context);
+    final action = widget.action;
+    final enabled = action.enabled && action.onPressed != null;
+    final color = !enabled
+        ? design.tertiaryLabel
+        : action.isDestructive
+            ? theme.colorScheme.error
+            : theme.colorScheme.primary;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: action.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => _setPressed(true) : null,
+        onTapUp: enabled ? (_) => _setPressed(false) : null,
+        onTapCancel: enabled ? () => _setPressed(false) : null,
+        onTap: enabled
+            ? () {
+                _setPressed(false);
+                KazumiHaptics.play(
+                  action.isDefault ? KazumiHaptic.light : KazumiHaptic.selection,
+                );
+                action.onPressed!.call();
+              }
+            : null,
+        child: ColoredBox(
+          color: _pressed ? design.fill : const Color(0x00000000),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 11,
+                ),
+                child: Text(
+                  action.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 17,
+                    height: 22 / 17,
+                    fontWeight: action.isDefault
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: color,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/fab_menu.dart';
@@ -255,13 +257,17 @@ class _PluginViewPageState extends State<PluginViewPage> {
               IconButton(
                 tooltip: '搜索规则',
                 onPressed: () => setState(() => _searching = true),
-                icon: const Icon(Icons.search_rounded),
+                icon: Icon(usesAppleDesign(context)
+                    ? CupertinoIcons.search
+                    : Icons.search_rounded),
               ),
               IconButton(
                 tooltip: '批量选择',
                 onPressed:
                     _selecting ? null : () => setState(() => _selecting = true),
-                icon: const Icon(Icons.checklist_rounded),
+                icon: Icon(usesAppleDesign(context)
+                    ? CupertinoIcons.checkmark_circle
+                    : Icons.checklist_rounded),
               ),
             ],
           ],
@@ -334,10 +340,15 @@ class _PluginViewPageState extends State<PluginViewPage> {
   Widget _buildUpdateRow(List<Plugin> updates, {required bool primary}) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final apple = usesAppleDesign(context);
     final failed = updates.isEmpty;
     return Row(spacing: 16, children: [
       StateIconBadge(
-        icon: failed ? Icons.cloud_off_rounded : Icons.sync_rounded,
+        icon: failed
+            ? Icons.cloud_off_rounded
+            : apple
+                ? CupertinoIcons.arrow_2_circlepath
+                : Icons.sync_rounded,
         shape: MaterialShapes.sunny,
         size: 56,
         iconSize: 24,
@@ -385,6 +396,7 @@ class _PluginViewPageState extends State<PluginViewPage> {
     required String? current,
   }) {
     final colors = Theme.of(context).colorScheme;
+    final apple = usesAppleDesign(context);
     final name = plugin.name;
     final checked = _isSelected(plugin);
     final highlighted = _selecting ? checked : name == current;
@@ -412,7 +424,7 @@ class _PluginViewPageState extends State<PluginViewPage> {
           child: Row(children: [
             checked
                 ? StateIconBadge(
-                    icon: Icons.check_rounded,
+                    icon: apple ? CupertinoIcons.checkmark : Icons.check_rounded,
                     shape: RuleAvatar.shapeOf(name),
                     size: 48,
                     iconSize: 24,
@@ -433,7 +445,7 @@ class _PluginViewPageState extends State<PluginViewPage> {
             if (_controller.validityTracker.isSearchValid(name))
               Tooltip(
                 message: '搜索通过',
-                child: Icon(Icons.verified_rounded,
+                child: Icon(apple ? CupertinoIcons.checkmark_seal : Icons.verified_rounded,
                     size: 20, color: colors.tertiary),
               ),
             if (canReorder)

@@ -1,4 +1,5 @@
 import 'package:canvas_danmaku/canvas_danmaku.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/dialog/adaptive_bottom_sheet.dart';
@@ -6,10 +7,12 @@ import 'package:kazumi/bean/dialog/material_bottom_sheet.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/bean/widget/connected_tabs.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/pages/settings/danmaku/danmaku_ch_convert_tile.dart';
 import 'package:kazumi/pages/settings/danmaku/danmaku_shield_settings_sheet.dart';
 import 'package:kazumi/pages/settings/danmaku/danmaku_time_offset_sheet.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 enum _DanmakuSettingsDestination {
   timeOffset,
@@ -212,14 +215,14 @@ class _DanmakuSettingsSheetState extends State<_DanmakuSettingsSheet> {
                       normalizeDanmakuTimeOffset(GStorage.getSetting<double>(
                           SettingsKeys.danmakuTimeOffset)),
                     )),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                    trailing: _adaptiveTrailingChevron(context),
                     onPressed: (context) => Navigator.of(context)
                         .pop(_DanmakuSettingsDestination.timeOffset),
                   ),
                   SettingsTile(
                     title: const Text('屏蔽规则'),
                     description: const Text('关键词与正则表达式'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                    trailing: _adaptiveTrailingChevron(context),
                     onPressed: (context) => Navigator.of(context)
                         .pop(_DanmakuSettingsDestination.shield),
                   ),
@@ -233,7 +236,35 @@ class _DanmakuSettingsSheetState extends State<_DanmakuSettingsSheet> {
   }
 
   Widget _typeChip(String label, bool selected, ValueChanged<bool> onSelected) {
-    return FilterChip(
-        label: Text(label), selected: selected, onSelected: onSelected);
+    if (!usesAppleDesign(context)) {
+      return FilterChip(
+          label: Text(label), selected: selected, onSelected: onSelected);
+    }
+    final tokens = KazumiDesignTokens.of(context);
+    final colors = Theme.of(context).colorScheme;
+    return IosPressFeedback(
+      onTap: () => onSelected(!selected),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? colors.primary : tokens.secondaryFill,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+              color: selected ? colors.onPrimary : colors.onSurface),
+        ),
+      ),
+    );
   }
+}
+
+Widget _adaptiveTrailingChevron(BuildContext context) {
+  final apple = usesAppleDesign(context);
+  return Icon(
+    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
+    size: apple ? 16 : 24,
+    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
+  );
 }

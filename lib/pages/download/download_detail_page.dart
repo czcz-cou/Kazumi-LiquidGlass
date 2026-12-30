@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
@@ -16,6 +17,7 @@ import 'package:kazumi/pages/download/download_controller.dart';
 import 'package:kazumi/pages/download/download_widgets.dart';
 import 'package:kazumi/pages/video/video_playback_args.dart';
 import 'package:kazumi/services/logging/logger.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/format.dart';
 
 class DownloadDetailPage extends StatefulWidget {
@@ -256,12 +258,19 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
 
   Widget _buildActions(DownloadSummary summary, {required bool fill}) {
     final active = summary.isActive;
+    final apple = usesAppleDesign(context);
     final select = _selecting ? null : () => setState(() => _selecting = true);
+    final selectIcon =
+        apple ? CupertinoIcons.check_mark_circled : Icons.checklist_rounded;
     final main = summary.isFinished
-        ? _buildButton('批量选择', Icons.checklist_rounded, select)
+        ? _buildButton('批量选择', selectIcon, select)
         : _buildButton(
             active ? '暂停下载' : '继续下载',
-            active ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            active
+                ? (apple ? CupertinoIcons.pause_fill : Icons.pause_rounded)
+                : (apple
+                    ? CupertinoIcons.play_fill
+                    : Icons.play_arrow_rounded),
             () => _controller.toggleRecordDownloads(_record),
             primary: !active,
           );
@@ -272,12 +281,12 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
         if (!summary.isFinished)
           MediumIconButton(
             tooltip: '批量选择',
-            icon: Icons.checklist_rounded,
+            icon: selectIcon,
             onPressed: select,
           ),
         MediumIconButton(
           tooltip: '删除全部下载',
-          icon: Icons.delete_rounded,
+          icon: apple ? CupertinoIcons.delete : Icons.delete_rounded,
           foregroundColor: Theme.of(context).colorScheme.error,
           onPressed: _selecting || _deleting
               ? null
@@ -293,6 +302,35 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
     VoidCallback? onPressed, {
     bool primary = false,
   }) {
+    if (usesAppleDesign(context)) {
+      final content = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          ),
+        ],
+      );
+      final button = primary
+          ? CupertinoButton.filled(
+              minimumSize: const Size(88, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              borderRadius: BorderRadius.circular(24),
+              onPressed: onPressed,
+              child: content,
+            )
+          : CupertinoButton.tinted(
+              minimumSize: const Size(88, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              borderRadius: BorderRadius.circular(24),
+              onPressed: onPressed,
+              child: content,
+            );
+      return button;
+    }
     final build = primary ? FilledButton.icon : FilledButton.tonalIcon;
     return SpringButtonShape(
       style: StateActionButton.styleOf(context, medium: true).copyWith(
@@ -374,12 +412,16 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
           children: [
             _selecting
                 ? Icon(
-                    selected
-                        ? Icons.check_box_rounded
-                        : Icons.check_box_outline_blank_rounded,
+                    usesAppleDesign(context)
+                        ? (selected
+                            ? CupertinoIcons.check_mark_circled_solid
+                            : CupertinoIcons.circle)
+                        : (selected
+                            ? Icons.check_box_rounded
+                            : Icons.check_box_outline_blank_rounded),
                     color: selected ? colors.primary : variant,
                   )
-                : Icon(_iconOf(episode.status),
+                : Icon(_iconOf(episode.status, apple: usesAppleDesign(context)),
                     color: failed ? colors.error : variant),
             const SizedBox(width: 16),
             Expanded(
@@ -424,13 +466,16 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
     );
   }
 
-  static IconData _iconOf(int status) => switch (status) {
-        DownloadStatus.completed => Icons.play_circle_rounded,
-        DownloadStatus.failed => Icons.error_rounded,
+  static IconData _iconOf(int status, {bool apple = false}) => switch (status) {
+        DownloadStatus.completed => apple
+            ? CupertinoIcons.play_circle
+            : Icons.play_circle_rounded,
+        DownloadStatus.failed =>
+          apple ? CupertinoIcons.exclamationmark_circle : Icons.error_rounded,
         DownloadStatus.resolving ||
         DownloadStatus.pending =>
-          Icons.schedule_rounded,
-        _ => Icons.download_rounded,
+          apple ? CupertinoIcons.clock : Icons.schedule_rounded,
+        _ => apple ? CupertinoIcons.arrow_down_circle : Icons.download_rounded,
       };
 
   String _statusOf(DownloadEpisode episode) {
@@ -460,17 +505,26 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
     void retry() => _controller.retryDownload(
         bangumiId: id, pluginName: plugin, episodeNumber: number);
     void pause() => _controller.pauseDownload(id, plugin, number);
+    final apple = usesAppleDesign(context);
     final (tooltip, icon, onPressed) = switch (episode.status) {
       DownloadStatus.downloading || DownloadStatus.resolving => (
           '暂停',
-          Icons.pause_rounded,
+          apple ? CupertinoIcons.pause_fill : Icons.pause_rounded,
           pause
         ),
-      DownloadStatus.paused => ('继续', Icons.play_arrow_rounded, retry),
-      DownloadStatus.failed => ('重试', Icons.refresh_rounded, retry),
+      DownloadStatus.paused => (
+          '继续',
+          apple ? CupertinoIcons.play_fill : Icons.play_arrow_rounded,
+          retry
+        ),
+      DownloadStatus.failed => (
+          '重试',
+          apple ? CupertinoIcons.arrow_clockwise : Icons.refresh_rounded,
+          retry
+        ),
       DownloadStatus.pending => (
           '优先下载',
-          Icons.vertical_align_top_rounded,
+          apple ? CupertinoIcons.arrow_up_circle : Icons.vertical_align_top_rounded,
           () => _controller.priorityDownload(
               bangumiId: id, pluginName: plugin, episodeNumber: number)
         ),

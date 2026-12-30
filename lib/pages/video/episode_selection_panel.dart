@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
 
@@ -13,6 +14,7 @@ import 'package:kazumi/modules/roads/road_module.dart';
 import 'package:kazumi/pages/video/episode_range_strip.dart';
 import 'package:kazumi/pages/video/episode_road_picker.dart';
 import 'package:kazumi/pages/video/player_panel_layout.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/episode_url.dart';
 
 enum _EpisodeViewMode { grid, list }
@@ -330,7 +332,9 @@ class EpisodeSelectionPanelState extends State<EpisodeSelectionPanel>
                           if (widget.roads.length > 1) ...[
                             const SizedBox(height: 12),
                             SplitListSelectorCard(
-                              leading: const Icon(Icons.alt_route_rounded),
+                              leading: Icon(usesAppleDesign(context)
+                                  ? CupertinoIcons.arrow_branch
+                                  : Icons.alt_route_rounded),
                               title: _roadName(_visibleRoad),
                               titleMaxLines: 1,
                               subtitle: '播放线路 · 共 ${widget.roads.length} 条',
@@ -391,11 +395,13 @@ class EpisodeSelectionPanelState extends State<EpisodeSelectionPanel>
                     ),
                   ),
                   if (count == 0)
-                    const SliverFillRemaining(
+                    SliverFillRemaining(
                       hasScrollBody: false,
                       child: GeneralEmptyState(
                         compact: true,
-                        icon: Icons.video_library_outlined,
+                        icon: usesAppleDesign(context)
+                            ? CupertinoIcons.tv
+                            : Icons.video_library_outlined,
                         title: '这条线路暂无剧集',
                       ),
                     )
@@ -587,6 +593,7 @@ class _EpisodeUtilityBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final apple = usesAppleDesign(context);
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final compact = availableWidth < 324 || textScale > 1.3;
 
@@ -620,7 +627,8 @@ class _EpisodeUtilityBar extends StatelessWidget {
               backgroundColor: colors.surfaceContainer,
               foregroundColor: colors.onSurfaceVariant,
             ),
-            icon: const Icon(Icons.my_location_rounded, size: 20),
+            icon: Icon(apple ? CupertinoIcons.location_fill : Icons.my_location_rounded,
+                size: 20),
           ),
           if (onViewModeChanged != null) ...[
             const SizedBox(width: 6),
@@ -639,9 +647,13 @@ class _EpisodeUtilityBar extends StatelessWidget {
                 foregroundColor: colors.onSurfaceVariant,
               ),
               icon: Icon(
-                viewMode == _EpisodeViewMode.grid
-                    ? Icons.view_list_rounded
-                    : Icons.grid_view_rounded,
+                apple
+                    ? (viewMode == _EpisodeViewMode.grid
+                        ? CupertinoIcons.list_bullet
+                        : CupertinoIcons.square_grid_2x2)
+                    : (viewMode == _EpisodeViewMode.grid
+                        ? Icons.view_list_rounded
+                        : Icons.grid_view_rounded),
                 size: 20,
               ),
             ),
@@ -656,7 +668,8 @@ class _EpisodeUtilityBar extends StatelessWidget {
                 backgroundColor: colors.surfaceContainer,
                 foregroundColor: colors.onSurfaceVariant,
               ),
-              icon: const Icon(Icons.download_rounded, size: 20),
+              icon: Icon(apple ? CupertinoIcons.arrow_down_to_line : Icons.download_rounded,
+                  size: 20),
             ),
           ],
         ],
@@ -764,7 +777,7 @@ class _EpisodeGridTile extends StatelessWidget {
                   Positioned(
                     top: 6,
                     right: selected ? 11 : 7,
-                    child: _buildCornerIcon(status, colors),
+                    child: _buildCornerIcon(context, status, colors),
                   ),
                 if (status == DownloadStatus.downloading)
                   Positioned(
@@ -796,8 +809,8 @@ class _EpisodeGridTile extends StatelessWidget {
     );
   }
 
-  Widget _buildCornerIcon(int status, ColorScheme colors) {
-    final (icon, color) = _downloadStatusIcon(status, colors);
+  Widget _buildCornerIcon(BuildContext context, int status, ColorScheme colors) {
+    final (icon, color) = _downloadStatusIcon(context, status, colors);
     return Icon(icon, size: 12, color: selected ? colors.onPrimary : color);
   }
 }
@@ -831,7 +844,7 @@ class _EpisodeDownloadTrailing extends StatelessWidget {
         ),
       );
     }
-    final (icon, color) = _downloadStatusIcon(status, colors);
+    final (icon, color) = _downloadStatusIcon(context, status, colors);
     return Icon(icon, size: 18, color: SplitListRow.contentColorOf(context, color));
   }
 }
@@ -839,22 +852,24 @@ class _EpisodeDownloadTrailing extends StatelessWidget {
 int _downloadPercent(DownloadEpisode? download) =>
     ((download?.progressPercent ?? 0).clamp(0, 1) * 100).round();
 
-(IconData, Color) _downloadStatusIcon(int status, ColorScheme colors) {
+(IconData, Color) _downloadStatusIcon(
+    BuildContext context, int status, ColorScheme colors) {
+  final apple = usesAppleDesign(context);
   return switch (status) {
     DownloadStatus.completed => (
-        Icons.download_done_rounded,
+        apple ? CupertinoIcons.check_mark : Icons.download_done_rounded,
         colors.primary,
       ),
     DownloadStatus.failed => (
-        Icons.error_outline_rounded,
+        apple ? CupertinoIcons.exclamationmark_circle : Icons.error_outline_rounded,
         colors.error,
       ),
     DownloadStatus.paused => (
-        Icons.pause_circle_outline_rounded,
+        apple ? CupertinoIcons.pause_circle : Icons.pause_circle_outline_rounded,
         colors.onSurfaceVariant,
       ),
     _ => (
-        Icons.schedule_rounded,
+        apple ? CupertinoIcons.clock : Icons.schedule_rounded,
         colors.onSurfaceVariant,
       ),
   };

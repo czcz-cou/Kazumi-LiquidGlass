@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
@@ -5,6 +6,8 @@ import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/pages/history/history_list_query.dart';
+import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 class HistoryListView extends StatefulWidget {
   const HistoryListView({
@@ -117,45 +120,20 @@ class _HistoryListViewState extends State<HistoryListView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextField(
-                            controller: _searchController,
-                            focusNode: _searchFocus,
-                            textInputAction: TextInputAction.search,
-                            decoration: InputDecoration(
-                              hintText: '搜索番剧、别名或来源',
-                              prefixIcon: const Icon(Icons.search_rounded),
-                              suffixIcon: _query.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: '清除搜索',
-                                      onPressed: _clearSearch,
-                                      icon: const Icon(Icons.close_rounded),
-                                    ),
-                              filled: true,
-                              fillColor: colors.surfaceContainerHigh,
-                              constraints: const BoxConstraints(minHeight: 56),
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 16),
-                              border: searchBorder,
-                              enabledBorder: searchBorder,
-                              focusedBorder: searchBorder.copyWith(
-                                borderSide:
-                                    BorderSide(color: colors.primary, width: 2),
-                              ),
-                            ),
-                            onChanged: (value) =>
-                                _updateFilters(() => _query = value),
-                            onSubmitted: (_) => _searchFocus.unfocus(),
-                          ),
+                          _searchField(context, colors, searchBorder),
                           const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final source in HistorySourceFilter.values)
-                                _filter(source),
-                            ],
-                          ),
+                          if (usesAppleDesign(context))
+                            _appleFilterStrip(context)
+                          else
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final source
+                                    in HistorySourceFilter.values)
+                                  _filter(source),
+                              ],
+                            ),
                           const SizedBox(height: 20),
                           Semantics(
                             liveRegion: true,
@@ -191,6 +169,104 @@ class _HistoryListViewState extends State<HistoryListView> {
             ),
           );
         }),
+      ),
+    );
+  }
+
+  Widget _searchField(
+    BuildContext context,
+    ColorScheme colors,
+    OutlineInputBorder searchBorder,
+  ) {
+    if (usesAppleDesign(context)) {
+      final design = KazumiDesignTokens.of(context);
+      return SizedBox(
+        height: 44,
+        child: CupertinoSearchTextField(
+          controller: _searchController,
+          focusNode: _searchFocus,
+          placeholder: '搜索番剧、别名或来源',
+          style: TextStyle(fontSize: 17, color: colors.onSurface),
+          placeholderStyle:
+              TextStyle(fontSize: 17, color: design.tertiaryLabel),
+          backgroundColor: design.tertiaryFill,
+          borderRadius: BorderRadius.circular(12),
+          itemColor: design.secondaryLabel,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          onChanged: (value) => _updateFilters(() => _query = value),
+          onSubmitted: (_) => _searchFocus.unfocus(),
+          onSuffixTap: () {
+            _clearSearch();
+            _searchFocus.unfocus();
+          },
+        ),
+      );
+    }
+    return TextField(
+      controller: _searchController,
+      focusNode: _searchFocus,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: '搜索番剧、别名或来源',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: '清除搜索',
+                onPressed: _clearSearch,
+                icon: const Icon(Icons.close_rounded),
+              ),
+        filled: true,
+        fillColor: colors.surfaceContainerHigh,
+        constraints: const BoxConstraints(minHeight: 56),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        border: searchBorder,
+        enabledBorder: searchBorder,
+        focusedBorder: searchBorder.copyWith(
+          borderSide: BorderSide(color: colors.primary, width: 2),
+        ),
+      ),
+      onChanged: (value) => _updateFilters(() => _query = value),
+      onSubmitted: (_) => _searchFocus.unfocus(),
+    );
+  }
+
+  /// Native iOS segmented filter (全部 / 在线 / 缓存).
+  Widget _appleFilterStrip(BuildContext context) {
+    final theme = Theme.of(context);
+    final design = KazumiDesignTokens.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    return SizedBox(
+      width: double.infinity,
+      child: CupertinoSlidingSegmentedControl<HistorySourceFilter>(
+        groupValue: _source,
+        backgroundColor:
+            dark ? const Color(0x3D787880) : const Color(0x1F787880),
+        thumbColor: dark ? const Color(0xFF636366) : const Color(0xFFFFFFFF),
+        padding: const EdgeInsets.all(2),
+        onValueChanged: (value) {
+          if (value == null || value == _source) return;
+          KazumiHaptics.play(KazumiHaptic.selection);
+          _updateFilters(() => _source = value);
+        },
+        children: {
+          for (final source in HistorySourceFilter.values)
+            source: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                source.label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight:
+                      _source == source ? FontWeight.w600 : FontWeight.w500,
+                  color: _source == source
+                      ? colors.onSurface
+                      : design.secondaryLabel,
+                ),
+              ),
+            ),
+        },
       ),
     );
   }

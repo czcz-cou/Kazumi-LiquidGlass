@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
@@ -10,7 +11,9 @@ import 'package:kazumi/modules/download/download_module.dart';
 import 'package:kazumi/modules/roads/road_module.dart';
 import 'package:kazumi/pages/download/download_controller.dart';
 import 'package:kazumi/pages/video/video_controller.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/episode_url.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 class DownloadEpisodeSheet extends StatefulWidget {
   final int road;
@@ -153,49 +156,7 @@ class _DownloadEpisodeSheetState extends State<DownloadEpisodeSheet> {
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                 child: SafeArea(
                   top: false,
-                  child: Row(
-                    children: [
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                        ),
-                        onPressed: selectableEpisodes.isEmpty
-                            ? null
-                            : () {
-                                setState(() {
-                                  _selectedEpisodes.clear();
-                                  if (!allSelected) {
-                                    _selectedEpisodes
-                                        .addAll(selectableEpisodes);
-                                  }
-                                });
-                              },
-                        // Reserve the widest label to keep the action width stable.
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            const Opacity(opacity: 0, child: Text('取消全选')),
-                            Text(allSelected ? '取消全选' : '全选'),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 24),
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
-                          ),
-                          onPressed: _selectedEpisodes.isEmpty
-                              ? null
-                              : () => _startBatchDownload(context),
-                          icon: const Icon(Icons.download_rounded),
-                          label: Text(_selectedEpisodes.isEmpty
-                              ? '选择集数'
-                              : '下载 ${_selectedEpisodes.length} 集'),
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: _buildActionBar(context, selectableEpisodes, allSelected),
                 ),
               ),
             ],
@@ -203,6 +164,112 @@ class _DownloadEpisodeSheetState extends State<DownloadEpisodeSheet> {
         },
       );
     });
+  }
+
+  void _toggleSelectAll(List<int> selectableEpisodes, bool allSelected) {
+    if (selectableEpisodes.isEmpty) return;
+    KazumiHaptics.play(KazumiHaptic.selection);
+    setState(() {
+      _selectedEpisodes.clear();
+      if (!allSelected) _selectedEpisodes.addAll(selectableEpisodes);
+    });
+  }
+
+  /// Selection row: iOS renders a plain tinted "全选/取消全选" text button next
+  /// to a capsule primary button; Material keeps the tonal/filled pair.
+  Widget _buildActionBar(
+    BuildContext context,
+    List<int> selectableEpisodes,
+    bool allSelected,
+  ) {
+    final label =
+        _selectedEpisodes.isEmpty ? '选择集数' : '下载 ${_selectedEpisodes.length} 集';
+    if (usesAppleDesign(context)) {
+      final pressSelectAll = selectableEpisodes.isEmpty
+          ? null
+          : () => _toggleSelectAll(selectableEpisodes, allSelected);
+      final pressStart = _selectedEpisodes.isEmpty
+          ? null
+          : () => _startBatchDownload(context);
+      return Row(
+        children: [
+          CupertinoButton(
+            minimumSize: const Size(44, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            onPressed: pressSelectAll,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                const Opacity(opacity: 0, child: Text('取消全选')),
+                Text(
+                  allSelected ? '取消全选' : '全选',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: CupertinoButton.filled(
+              minimumSize: const Size.fromHeight(48),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              borderRadius: BorderRadius.circular(24),
+              onPressed: pressStart,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(CupertinoIcons.arrow_down_circle_fill, size: 20),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 48),
+          ),
+          onPressed: selectableEpisodes.isEmpty
+              ? null
+              : () => _toggleSelectAll(selectableEpisodes, allSelected),
+          // Reserve the widest label to keep the action width stable.
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              const Opacity(opacity: 0, child: Text('取消全选')),
+              Text(allSelected ? '取消全选' : '全选'),
+            ],
+          ),
+        ),
+        const SizedBox(width: 24),
+        Expanded(
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: _selectedEpisodes.isEmpty
+                ? null
+                : () => _startBatchDownload(context),
+            icon: const Icon(Icons.download_rounded),
+            label: Text(label),
+          ),
+        ),
+      ],
+    );
   }
 
   void _startBatchDownload(BuildContext context) {
@@ -253,30 +320,47 @@ class _EpisodeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final backgroundColor = isDownloaded
-        ? colorScheme.surfaceContainerLow
-        : isSelected
-            ? colorScheme.secondaryContainer
-            : colorScheme.surfaceContainerLow;
+    final design = KazumiDesignTokens.of(context);
+    final apple = design.apple;
+    final backgroundColor = apple
+        ? isDownloaded
+            ? design.quaternaryFill
+            : isSelected
+                ? colorScheme.primary.withValues(alpha: 0.16)
+                : design.tertiaryFill
+        : isDownloaded
+            ? colorScheme.surfaceContainerLow
+            : isSelected
+                ? colorScheme.secondaryContainer
+                : colorScheme.surfaceContainerLow;
     final foregroundColor = isDownloaded
-        ? colorScheme.outline
+        ? (apple ? design.tertiaryLabel : colorScheme.outline)
         : isSelected
-            ? colorScheme.onSecondaryContainer
+            ? (apple ? colorScheme.primary : colorScheme.onSecondaryContainer)
             : colorScheme.onSurface;
+    final radius = BorderRadius.circular(isSelected ? (apple ? 22 : 28) : 14);
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 250),
       curve: Curves.easeInOutCubic,
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(isSelected ? 28 : 16),
+        borderRadius: radius,
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(isSelected ? 28 : 16),
-          onTap: onTap,
+          borderRadius: radius,
+          overlayColor: KazumiDesignTokens.rowOverlay(context),
+          onTap: onTap == null
+              ? null
+              : () {
+                  KazumiHaptics.play(KazumiHaptic.selection);
+                  onTap!();
+                },
           child: Stack(
             children: [
               Center(
@@ -299,9 +383,9 @@ class _EpisodeTile extends StatelessWidget {
                   top: 4,
                   right: 4,
                   child: Icon(
-                    Icons.download_done_rounded,
+                    apple ? CupertinoIcons.check_mark : Icons.download_done_rounded,
                     size: 14,
-                    color: colorScheme.outline,
+                    color: apple ? design.tertiaryLabel : colorScheme.outline,
                   ),
                 )
               else
@@ -313,9 +397,13 @@ class _EpisodeTile extends StatelessWidget {
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeInOutCubic,
                     child: Icon(
-                      Icons.check_circle_rounded,
+                      apple
+                          ? CupertinoIcons.check_mark_circled_solid
+                          : Icons.check_circle_rounded,
                       size: 14,
-                      color: colorScheme.onSecondaryContainer,
+                      color: apple
+                          ? colorScheme.primary
+                          : colorScheme.onSecondaryContainer,
                     ),
                   ),
                 ),

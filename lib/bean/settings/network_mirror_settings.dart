@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
@@ -6,6 +7,7 @@ import 'package:kazumi/services/network/bangumi_acceleration.dart';
 import 'package:kazumi/services/network/image_acceleration.dart';
 import 'package:kazumi/services/network/rules_mirror.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class NetworkMirrorSettings extends StatefulWidget {
   const NetworkMirrorSettings({super.key});
@@ -78,33 +80,88 @@ Future<bool> selectAccelerationMode<T extends AccelerationMode>(
   required List<T> modes,
   required SettingKey<String> setting,
 }) async {
-  final selected = await KazumiDialog.show<T>(
-    context: context,
-    builder: (context) => SimpleDialog(
-      title: Text(title),
-      children: [
-        RadioGroup<T>(
-          groupValue: current,
-          onChanged: (value) => Navigator.of(context).pop(value),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final mode in modes)
-                RadioListTile<T>(
-                  value: mode,
-                  title: Text(mode.label),
-                  subtitle: Text(
-                    mode.description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+  final T? selected;
+  if (usesAppleDesign(context)) {
+    // iOS action sheet with a checkmark on the active mode.
+    selected = await showCupertinoModalPopup<T>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text(title),
+        actions: [
+          for (final mode in modes)
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(sheetContext).pop(mode),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (mode == current) ...[
+                        const Icon(CupertinoIcons.checkmark, size: 18),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        mode.label,
+                        style: TextStyle(
+                          fontWeight: mode == current
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-            ],
-          ),
+                  if (mode.description.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        mode.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  } else {
+    selected = await KazumiDialog.show<T>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(title),
+        children: [
+          RadioGroup<T>(
+            groupValue: current,
+            onChanged: (value) => Navigator.of(context).pop(value),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final mode in modes)
+                  RadioListTile<T>(
+                    value: mode,
+                    title: Text(mode.label),
+                    subtitle: Text(
+                      mode.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
   if (selected == null || selected == current) return false;
   await GStorage.putSetting(setting, selected.name);
   return true;

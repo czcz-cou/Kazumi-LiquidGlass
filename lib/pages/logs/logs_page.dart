@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -10,6 +11,7 @@ import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/error_widget.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class LogsPage extends StatefulWidget {
   const LogsPage({super.key});
@@ -177,6 +179,7 @@ class _LogsPageState extends State<LogsPage> {
   }
 
   Widget _buildContent() {
+    final apple = usesAppleDesign(context);
     if (_isLoading) {
       return const SliverFillRemaining(
         hasScrollBody: false,
@@ -190,17 +193,17 @@ class _LogsPageState extends State<LogsPage> {
         child: GeneralErrorWidget(
           title: '无法读取日志',
           errMsg: '请稍后重新加载。',
-          icon: Icons.receipt_long_rounded,
+          icon: apple ? CupertinoIcons.doc_text : Icons.receipt_long_rounded,
           onRetry: _loadLogs,
         ),
       );
     }
 
     if (_logLines.isEmpty) {
-      return const SliverFillRemaining(
+      return SliverFillRemaining(
         hasScrollBody: false,
         child: GeneralEmptyState(
-          icon: Icons.receipt_long_rounded,
+          icon: apple ? CupertinoIcons.doc_text : Icons.receipt_long_rounded,
           title: '还没有日志记录',
         ),
       );
@@ -222,6 +225,7 @@ class _LogsPageState extends State<LogsPage> {
   }
 
   Widget _buildFloatingButtons() {
+    final apple = usesAppleDesign(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
@@ -229,14 +233,14 @@ class _LogsPageState extends State<LogsPage> {
           heroTag: null,
           onPressed: _clearLogs,
           tooltip: '清空日志',
-          child: const Icon(Icons.clear_all),
+          child: Icon(apple ? CupertinoIcons.trash : Icons.clear_all),
         ),
         const SizedBox(width: 15),
         FloatingActionButton(
           heroTag: null,
           onPressed: _copyLogs,
           tooltip: '复制日志',
-          child: const Icon(Icons.copy),
+          child: Icon(apple ? CupertinoIcons.doc_on_doc : Icons.copy),
         ),
       ],
     );

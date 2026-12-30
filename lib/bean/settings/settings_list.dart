@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/painting.dart' show RoundedSuperellipseBorder;
 
 import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
@@ -33,7 +32,9 @@ class SettingsListPage extends StatelessWidget {
         SettingsLargeAppBar(title: title, subtitle: subtitle, actions: [
           if (onReset != null)
             IconButton(
-              icon: const Icon(Icons.settings_backup_restore_rounded),
+              icon: Icon(design.apple
+                  ? CupertinoIcons.arrow_counterclockwise
+                  : Icons.settings_backup_restore_rounded),
               tooltip: '恢复默认',
               onPressed: onReset,
             ),
@@ -373,21 +374,34 @@ class SettingsSliderTile extends StatelessWidget {
                 _TileValue(child: Text(valueLabel)),
               ],
             ),
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackShape: const _EndStopTrackShape(),
-                tickMarkShape: SliderTickMarkShape.noTickMark,
+            if (KazumiDesignTokens.of(context).apple)
+              SizedBox(
+                height: 32,
+                child: CupertinoSlider(
+                  value: value.clamp(min, max),
+                  min: min,
+                  max: max,
+                  divisions: divisions,
+                  activeColor: Theme.of(context).colorScheme.primary,
+                  onChanged: onChanged,
+                ),
+              )
+            else
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackShape: const _EndStopTrackShape(),
+                  tickMarkShape: SliderTickMarkShape.noTickMark,
+                ),
+                child: Slider(
+                  value: value,
+                  min: min,
+                  max: max,
+                  divisions: divisions,
+                  showValueIndicator: ShowValueIndicator.never,
+                  padding: EdgeInsets.zero,
+                  onChanged: onChanged,
+                ),
               ),
-              child: Slider(
-                value: value,
-                min: min,
-                max: max,
-                divisions: divisions,
-                showValueIndicator: ShowValueIndicator.never,
-                padding: EdgeInsets.zero,
-                onChanged: onChanged,
-              ),
-            ),
           ],
         ),
       );
@@ -505,10 +519,25 @@ class SettingsTile<T> extends StatelessWidget {
               ],
               if (_kind == _TileKind.radio) ...[
                 const SizedBox(width: 12),
-                SizedBox.square(
-                  dimension: 20,
-                  child: Radio<T>(value: radioValue as T, enabled: enabled),
-                ),
+                if (KazumiDesignTokens.of(context).apple)
+                  // iOS grouped lists mark the selection with a tinted checkmark
+                  // instead of a Material radio ring.
+                  SizedBox.square(
+                    dimension: 20,
+                    child: RadioGroup.maybeOf<T>(context)?.groupValue ==
+                            radioValue
+                        ? Icon(
+                            CupertinoIcons.checkmark,
+                            size: 20,
+                            color: Theme.of(context).colorScheme.primary,
+                          )
+                        : null,
+                  )
+                else
+                  SizedBox.square(
+                    dimension: 20,
+                    child: Radio<T>(value: radioValue as T, enabled: enabled),
+                  ),
               ],
             ],
           ),

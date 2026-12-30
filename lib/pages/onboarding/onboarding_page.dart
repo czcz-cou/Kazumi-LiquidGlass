@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/pages/my/my_controller.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/pages/onboarding/steps/disclaimer_step.dart';
 import 'package:kazumi/pages/onboarding/steps/mirror_settings_step.dart';
 import 'package:kazumi/pages/onboarding/steps/plugin_shop_step.dart';
@@ -136,19 +139,58 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Widget _buildBottomBar(BuildContext context) {
     final theme = Theme.of(context);
-    return LayoutBuilder(builder: (context, constraints) {
-      final stacked = constraints.maxWidth < 320 ||
-          MediaQuery.textScalerOf(context).scale(16) > 24;
-      final secondary = TextButton(
+    final apple = usesAppleDesign(context);
+    final secondaryLabel = _currentIndex == 0 ? '退出' : '上一步';
+    final secondaryAction =
+        _currentIndex == 0 ? AppExit.quit : () => _navigate(forward: false);
+
+    final Widget secondary;
+    final Widget primary;
+    if (apple) {
+      secondary = CupertinoButton(
+        minSize: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        onPressed: secondaryAction,
+        child: Text(
+          secondaryLabel,
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      );
+      primary = CupertinoButton.filled(
+        minSize: 50,
+        borderRadius: BorderRadius.circular(28),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+        onPressed: () => _navigate(forward: true),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _primaryLabel,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: CupertinoColors.white,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              _isLastStep
+                  ? CupertinoIcons.checkmark
+                  : CupertinoIcons.chevron_right,
+              size: 20,
+            ),
+          ],
+        ),
+      );
+    } else {
+      secondary = TextButton(
         style: TextButton.styleFrom(
           minimumSize: const Size(88, 56),
           foregroundColor: theme.colorScheme.onSurfaceVariant,
         ),
-        onPressed:
-            _currentIndex == 0 ? AppExit.quit : () => _navigate(forward: false),
-        child: Text(_currentIndex == 0 ? '退出' : '上一步'),
+        onPressed: secondaryAction,
+        child: Text(secondaryLabel),
       );
-      final primary = FilledButton.icon(
+      primary = FilledButton.icon(
         style: FilledButton.styleFrom(
           minimumSize: const Size(176, 56),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -161,6 +203,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
             _isLastStep ? Icons.check_rounded : Icons.arrow_forward_rounded),
         label: Text(_primaryLabel),
       );
+    }
+    return LayoutBuilder(builder: (context, constraints) {
+      final stacked = constraints.maxWidth < 320 ||
+          MediaQuery.textScalerOf(context).scale(16) > 24;
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: stacked
@@ -229,23 +275,21 @@ class _SkipRulesDialog extends StatelessWidget {
   const _SkipRulesDialog();
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        scrollable: true,
-        constraints: const BoxConstraints(maxWidth: 560),
-        icon: const Icon(Icons.warning_amber_rounded),
-        title: const Text('暂不添加规则？'),
-        content: const Text(
-          '没有规则时无法搜索和播放番剧。之后也可以在「设置 → 规则」中添加。',
-        ),
+  Widget build(BuildContext context) => KazumiAlertDialog(
+        icon: usesAppleDesign(context)
+            ? CupertinoIcons.exclamationmark_triangle
+            : Icons.warning_amber_rounded,
+        title: '暂不添加规则？',
+        message: '没有规则时无法搜索和播放番剧。之后也可以在「设置 → 规则」中添加。',
         actions: [
-          TextButton(
+          KazumiAlertAction(
+            label: '仍然继续',
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('仍然继续'),
           ),
-          FilledButton(
-            autofocus: true,
+          KazumiAlertAction(
+            label: '返回添加',
+            isDefault: true,
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('返回添加'),
           ),
         ],
       );
@@ -264,6 +308,50 @@ class _OnboardingProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final apple = usesAppleDesign(context);
+    final indicator = apple
+        ? Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < labels.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 250),
+                  curve: Curves.easeInOutCubicEmphasized,
+                  height: 8,
+                  width: 8,
+                  decoration: BoxDecoration(
+                    color: i <= currentIndex
+                        ? colors.primary
+                        : colors.surfaceContainerHighest,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
+            ],
+          )
+        : Row(children: [
+            for (var i = 0; i < labels.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
+                child: AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 250),
+                  curve: Curves.easeInOutCubicEmphasized,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i <= currentIndex
+                        ? colors.primary
+                        : colors.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ],
+          ]);
     return Semantics(
       label:
           '第 ${currentIndex + 1} 步，共 ${labels.length} 步，${labels[currentIndex]}',
@@ -284,26 +372,7 @@ class _OnboardingProgress extends StatelessWidget {
                         ?.copyWith(color: colors.onSurfaceVariant)),
               ]),
               const SizedBox(height: 12),
-              Row(children: [
-                for (var i = 0; i < labels.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                    child: AnimatedContainer(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 250),
-                      curve: Curves.easeInOutCubicEmphasized,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: i <= currentIndex
-                            ? colors.primary
-                            : colors.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                ],
-              ]),
+              indicator,
             ],
           ),
         ),

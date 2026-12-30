@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -12,7 +13,12 @@ import 'package:kazumi/bean/widget/tonal_card.dart';
 import 'package:kazumi/pages/player/player_controller.dart';
 import 'package:kazumi/services/player/syncplay_endpoint.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
+
+IconData _adaptiveIcon(
+        BuildContext context, IconData material, IconData cupertino) =>
+    usesAppleDesign(context) ? cupertino : material;
 
 // Close each step before opening the next to avoid stacked modal routes.
 enum _SyncPlayDestination { create, join, server }
@@ -117,7 +123,8 @@ class _SyncPlaySheetScaffold extends StatelessWidget {
                       IconButton(
                         onPressed: () => Navigator.of(context).pop(),
                         tooltip: '关闭',
-                        icon: const Icon(Icons.close_rounded),
+                        icon: Icon(_adaptiveIcon(
+                            context, Icons.close_rounded, CupertinoIcons.xmark)),
                       ),
                     ],
                   )
@@ -183,7 +190,8 @@ class _SyncPlayHomeSheet extends StatelessWidget {
                   backgroundColor: colorScheme.errorContainer,
                   foregroundColor: colorScheme.onErrorContainer,
                 ),
-                icon: const Icon(Icons.logout_rounded),
+                icon: Icon(_adaptiveIcon(context, Icons.logout_rounded,
+                    CupertinoIcons.square_arrow_right)),
                 label: Text(connecting ? '取消连接' : '断开连接'),
               )
             : null,
@@ -252,6 +260,7 @@ class _SyncPlayHomeSheet extends StatelessWidget {
             Expanded(
                 child: _ChoiceCard(
               icon: Icons.add_circle_outline_rounded,
+              cupertinoIcon: CupertinoIcons.plus_circle,
               title: '创建房间',
               onTap: () =>
                   Navigator.of(context).pop(_SyncPlayDestination.create),
@@ -260,6 +269,7 @@ class _SyncPlayHomeSheet extends StatelessWidget {
             Expanded(
                 child: _ChoiceCard(
               icon: Icons.login_rounded,
+              cupertinoIcon: CupertinoIcons.person,
               title: '加入房间',
               onTap: () => Navigator.of(context).pop(_SyncPlayDestination.join),
             )),
@@ -270,7 +280,8 @@ class _SyncPlayHomeSheet extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(horizontal: 8),
           title: const Text('同步服务器'),
           subtitle: Text(_readEndPoint(), overflow: TextOverflow.ellipsis),
-          trailing: const Icon(Icons.chevron_right_rounded),
+          trailing: Icon(_adaptiveIcon(
+              context, Icons.chevron_right_rounded, CupertinoIcons.chevron_right)),
           onTap: () => Navigator.of(context).pop(_SyncPlayDestination.server),
         ),
       ],
@@ -357,9 +368,14 @@ class _SyncPlayHomeSheet extends StatelessWidget {
 }
 
 class _ChoiceCard extends StatelessWidget {
-  const _ChoiceCard(
-      {required this.icon, required this.title, required this.onTap});
+  const _ChoiceCard({
+    required this.icon,
+    this.cupertinoIcon,
+    required this.title,
+    required this.onTap,
+  });
   final IconData icon;
+  final IconData? cupertinoIcon;
   final String title;
   final VoidCallback onTap;
 
@@ -369,12 +385,19 @@ class _ChoiceCard extends StatelessWidget {
     return TonalCard(
       child: InkWell(
         onTap: onTap,
+        overlayColor: KazumiDesignTokens.rowOverlay(context),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: theme.colorScheme.primary, size: 28),
+              Icon(
+                cupertinoIcon == null
+                    ? icon
+                    : _adaptiveIcon(context, icon, cupertinoIcon!),
+                color: theme.colorScheme.primary,
+                size: 28,
+              ),
               const SizedBox(height: 20),
               Text(title, style: theme.textTheme.titleMedium),
             ],
@@ -466,8 +489,13 @@ class _SyncPlayRoomSheetState extends State<_SyncPlayRoomSheet> {
       showCancel: true,
       primaryAction: FilledButton.icon(
         onPressed: _submit,
-        icon: Icon(
-            isCreate ? Icons.play_circle_outline_rounded : Icons.login_rounded),
+        icon: Icon(_adaptiveIcon(
+          context,
+          isCreate ? Icons.play_circle_outline_rounded : Icons.login_rounded,
+          isCreate
+              ? CupertinoIcons.play_circle
+              : CupertinoIcons.person,
+        )),
         label: Text(isCreate ? '创建并加入' : '加入房间'),
       ),
       bodyBuilder: (context, compact) {
@@ -481,7 +509,8 @@ class _SyncPlayRoomSheetState extends State<_SyncPlayRoomSheet> {
                         setState(() => _createdRoom = _generateRoomNumber()),
                     tooltip: '重新生成',
                     color: Theme.of(context).colorScheme.onSurface,
-                    icon: const Icon(Icons.refresh_rounded),
+                    icon: Icon(_adaptiveIcon(
+                        context, Icons.refresh_rounded, CupertinoIcons.arrow_clockwise)),
                   ),
                   _CopyButton(value: _createdRoom),
                 ],
@@ -671,7 +700,11 @@ class _SyncPlayServerSheetState extends State<_SyncPlayServerSheet> {
       statesController: SplitListRow.statesOf(context),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18),
       leading: Icon(
-        isCustom ? Icons.edit_outlined : Icons.public_rounded,
+        _adaptiveIcon(
+          context,
+          isCustom ? Icons.edit_outlined : Icons.public_rounded,
+          isCustom ? CupertinoIcons.pencil : CupertinoIcons.globe,
+        ),
         color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
       ),
       title: Text(
@@ -682,7 +715,9 @@ class _SyncPlayServerSheetState extends State<_SyncPlayServerSheet> {
         ),
       ),
       trailing: selected
-          ? Icon(Icons.check_rounded, color: colorScheme.primary)
+          ? Icon(_adaptiveIcon(
+              context, Icons.check_rounded, CupertinoIcons.checkmark),
+              color: colorScheme.primary)
           : null,
       onTap: () => setState(() {
         _selectedEndPoint = endPoint;
@@ -784,7 +819,11 @@ class _CopyButtonState extends State<_CopyButton> {
       onPressed: _copy,
       tooltip: _copied ? '已复制' : '复制',
       color: Theme.of(context).colorScheme.onSurface,
-      icon: Icon(_copied ? Icons.check_rounded : Icons.copy_rounded),
+      icon: Icon(_adaptiveIcon(
+        context,
+        _copied ? Icons.check_rounded : Icons.copy_rounded,
+        _copied ? CupertinoIcons.checkmark : CupertinoIcons.doc_on_doc,
+      )),
     );
   }
 }

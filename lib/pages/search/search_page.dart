@@ -296,7 +296,11 @@ class _SearchPageState extends State<SearchPage> {
           tooltip: '返回',
           style: _touchTarget,
           onPressed: () => Navigator.maybePop(context),
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: Icon(
+            usesAppleDesign(context)
+                ? CupertinoIcons.back
+                : Icons.arrow_back_rounded,
+          ),
         ),
         trailing: [
           if (_input.text.isNotEmpty || _hasSearched)
@@ -308,13 +312,21 @@ class _SearchPageState extends State<SearchPage> {
                 _inputFocus.requestFocus();
                 reopenKeyboard();
               },
-              icon: const Icon(Icons.close_rounded),
+              icon: Icon(
+                usesAppleDesign(context)
+                    ? CupertinoIcons.clear
+                    : Icons.close_rounded,
+              ),
             ),
           IconButton(
             tooltip: '以图搜番',
             style: _touchTarget,
             onPressed: _imageSearch,
-            icon: const Icon(Icons.image_search_rounded),
+            icon: Icon(
+              usesAppleDesign(context)
+                  ? CupertinoIcons.viewfinder
+                  : Icons.image_search_rounded,
+            ),
           ),
         ],
         onTap: reopenKeyboard,

@@ -1,9 +1,11 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
 import 'package:kazumi/bean/dialog/destructive_confirm_dialog.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/pages/collect/collect_controller.dart';
@@ -13,6 +15,7 @@ import 'package:kazumi/pages/history/history_record_tile.dart';
 import 'package:kazumi/services/player/history_playback_service.dart';
 import 'package:kazumi/services/plugin/rule_engine_models.dart'
     show RuleCancelToken;
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 
 class HistoryPage extends StatefulWidget {
@@ -76,6 +79,97 @@ class _HistoryPageState extends State<HistoryPage> {
     }
   }
 
+  /// Toolbar actions: plain tinted text / glyph buttons on iOS (glass capsules
+  /// when Liquid Glass is active), the Material tonal buttons elsewhere.
+  List<Widget> _appBarActions(BuildContext context) {
+    if (!usesAppleDesign(context)) {
+      return [
+        _editing
+            ? FilledButton.tonal(
+                onPressed:
+                    _clearing ? null : () => setState(() => _editing = false),
+                child: const Text('完成'),
+              )
+            : IconButton.filledTonal(
+                tooltip: '管理历史记录',
+                onPressed: () => setState(() => _editing = true),
+                icon: const Icon(Icons.edit_outlined),
+              ),
+        if (_editing)
+          IconButton(
+            tooltip: '清空全部历史记录',
+            onPressed: _clearing || _deleting.isNotEmpty ? null : _clearHistory,
+            icon: const Icon(Icons.delete_sweep_outlined),
+          ),
+      ];
+    }
+    final colors = Theme.of(context).colorScheme;
+    final glass = isLiquidGlassEnabled(context);
+    final toggleDone = _clearing ? null : () => setState(() => _editing = false);
+    void startEditing() => setState(() => _editing = true);
+    final clear = _clearing || _deleting.isNotEmpty ? null : _clearHistory;
+    if (glass) {
+      return [
+        if (_editing) ...[
+          LiquidGlassCapsuleButton(
+            tooltip: '完成',
+            label: '完成',
+            icon: Icons.check_rounded,
+            sfSymbol: 'checkmark',
+            width: 86,
+            height: 40,
+            iconSize: 14,
+            onPressed: toggleDone,
+          ),
+          const SizedBox(width: 8),
+          LiquidGlassCapsuleButton(
+            tooltip: '清空全部历史记录',
+            icon: CupertinoIcons.delete,
+            sfSymbol: 'trash',
+            width: 40,
+            height: 40,
+            iconSize: 16,
+            onPressed: clear,
+          ),
+        ] else
+          LiquidGlassCapsuleButton(
+            tooltip: '管理历史记录',
+            icon: CupertinoIcons.pencil,
+            sfSymbol: 'square.and.pencil',
+            width: 40,
+            height: 40,
+            iconSize: 16,
+            onPressed: startEditing,
+          ),
+      ];
+    }
+    return [
+      if (_editing) ...[
+        CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(44, 44),
+          onPressed: toggleDone,
+          child: const Text(
+            '完成',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          ),
+        ),
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size.square(44),
+          onPressed: clear,
+          child: Icon(CupertinoIcons.trash, size: 22, color: colors.primary),
+        ),
+      ] else
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size.square(44),
+          onPressed: startEditing,
+          child: Icon(CupertinoIcons.pencil, size: 22, color: colors.primary),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return Observer(builder: (context) {
@@ -95,31 +189,14 @@ class _HistoryPageState extends State<HistoryPage> {
                     .headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w700)),
             actions: [
-              if (entries.isNotEmpty) ...[
+              if (entries.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: _editing
-                      ? FilledButton.tonal(
-                          onPressed: _clearing
-                              ? null
-                              : () => setState(() => _editing = false),
-                          child: const Text('完成'),
-                        )
-                      : IconButton.filledTonal(
-                          tooltip: '管理历史记录',
-                          onPressed: () => setState(() => _editing = true),
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                ),
-                if (_editing)
-                  IconButton(
-                    tooltip: '清空全部历史记录',
-                    onPressed: _clearing || _deleting.isNotEmpty
-                        ? null
-                        : _clearHistory,
-                    icon: const Icon(Icons.delete_sweep_outlined),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: _appBarActions(context),
                   ),
-              ],
+                ),
             ],
           ),
           body: SafeArea(

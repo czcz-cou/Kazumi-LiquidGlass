@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/widget/bangumi_mirror_error_widget.dart';
@@ -14,6 +15,7 @@ import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/services/platform/desktop_window_config.dart';
 import 'package:kazumi/bean/appbar/drag_to_move_bar.dart' as dtb;
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 
 class PopularPage extends StatefulWidget {
@@ -132,7 +134,9 @@ class _PopularPageState extends State<PopularPage> {
                   duration: const Duration(milliseconds: 350),
                   curve: Curves.easeOut,
                 ),
-                icon: Icons.arrow_upward_rounded,
+                icon: usesAppleDesign(context)
+                    ? CupertinoIcons.arrow_up
+                    : Icons.arrow_upward_rounded,
                 sfSymbol: 'arrow.up',
                 width: 48,
                 height: 48,
@@ -143,7 +147,11 @@ class _PopularPageState extends State<PopularPage> {
               onPressed: () => scrollController.animateTo(0,
                   duration: const Duration(milliseconds: 350),
                   curve: Curves.easeOut),
-              child: const Icon(Icons.arrow_upward),
+              child: Icon(
+                usesAppleDesign(context)
+                    ? CupertinoIcons.arrow_up
+                    : Icons.arrow_upward,
+              ),
             ),
     );
   }
@@ -249,6 +257,8 @@ class _PopularPageState extends State<PopularPage> {
                               builder: (context, toggle) => InkWell(
                                 borderRadius: BorderRadius.circular(20),
                                 onTap: toggle,
+                                overlayColor:
+                                    KazumiDesignTokens.rowOverlay(context),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -266,7 +276,11 @@ class _PopularPageState extends State<PopularPage> {
                                       ),
                                     ),
                                     const SizedBox(width: 4),
-                                    const Icon(Icons.expand_more_rounded),
+                                    Icon(
+                                      usesAppleDesign(context)
+                                          ? CupertinoIcons.chevron_down
+                                          : Icons.expand_more_rounded,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -286,6 +300,7 @@ class _PopularPageState extends State<PopularPage> {
   }
 
   List<Widget> buildActions() {
+    final apple = usesAppleDesign(context);
     if (isLiquidGlassEnabled(context)) {
       return <Widget>[
         if (MediaQuery.of(context).orientation == Orientation.portrait) ...[
@@ -293,7 +308,7 @@ class _PopularPageState extends State<PopularPage> {
             child: LiquidGlassCapsuleButton(
               tooltip: '搜索',
               onPressed: () => context.pushNamed('/search/'),
-              icon: Icons.search,
+              icon: apple ? CupertinoIcons.search : Icons.search,
               sfSymbol: 'magnifyingglass',
               width: 40,
               height: 40,
@@ -306,7 +321,7 @@ class _PopularPageState extends State<PopularPage> {
           child: LiquidGlassCapsuleButton(
             tooltip: '历史记录',
             onPressed: () => context.pushNamed('/settings/history/'),
-            icon: Icons.history,
+            icon: apple ? CupertinoIcons.clock : Icons.history,
             sfSymbol: 'clock.arrow.circlepath',
             width: 40,
             height: 40,
@@ -321,18 +336,18 @@ class _PopularPageState extends State<PopularPage> {
         IconButton(
           tooltip: '搜索',
           onPressed: () => context.pushNamed('/search/'),
-          icon: const Icon(Icons.search),
+          icon: Icon(apple ? CupertinoIcons.search : Icons.search),
         ),
       IconButton(
         tooltip: '历史记录',
         onPressed: () => context.pushNamed('/settings/history/'),
-        icon: const Icon(Icons.history),
+        icon: Icon(apple ? CupertinoIcons.clock : Icons.history),
       ),
       if (isDesktop() && !DesktopWindowConfig.showWindowButton)
         IconButton(
           tooltip: '退出',
           onPressed: () => windowManager.close(),
-          icon: const Icon(Icons.close),
+          icon: Icon(apple ? CupertinoIcons.xmark : Icons.close),
         ),
       if (isDesktop()) const SizedBox(width: 8),
     ];

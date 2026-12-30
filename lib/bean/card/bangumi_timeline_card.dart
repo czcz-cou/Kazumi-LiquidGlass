@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class BangumiTimelineCard extends StatelessWidget {
   const BangumiTimelineCard({
@@ -80,6 +82,7 @@ class BangumiTimelineCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          overlayColor: KazumiDesignTokens.rowOverlay(context),
           child: SizedBox(
             height:
                 heightFor(MediaQuery.textScalerOf(context), compact: compact),
@@ -153,8 +156,12 @@ class BangumiTimelineCard extends StatelessWidget {
                 if (showRating) const SizedBox(width: 8),
                 Tooltip(
                   message: '正在追',
-                  child: Icon(Icons.bookmark_rounded,
-                      size: 20, color: colors.primary),
+                  child: Icon(
+                      usesAppleDesign(context)
+                          ? CupertinoIcons.bookmark_fill
+                          : Icons.bookmark_rounded,
+                      size: 20,
+                      color: colors.primary),
                 ),
               ],
             ],

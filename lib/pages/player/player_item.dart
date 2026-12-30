@@ -24,6 +24,8 @@ import 'package:kazumi/pages/video/video_controller.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
+import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/pages/player/video_details_sheet.dart';
 import 'package:screen_brightness_platform_interface/screen_brightness_platform_interface.dart';
 import 'package:kazumi/pages/history/history_controller.dart';
@@ -865,16 +867,17 @@ class _PlayerItemState extends State<PlayerItem>
 
       if (androidVideoRenderer == 'mediacodec_embed') {
         await KazumiDialog.show(builder: (context) {
-          return AlertDialog(
-            title: const Text('兼容性提示'),
+          return KazumiAlertDialog(
+            title: '兼容性提示',
             content: const Text('MediaCodec 渲染器不支持超分辨率功能。\n\n'
                 '如需使用超分辨率，请在播放设置中将视频渲染器切换为 gpu 或 gpu-next。'),
             actions: [
-              TextButton(
+              KazumiAlertAction(
+                label: '确定',
+                isDefault: true,
                 onPressed: () {
                   KazumiDialog.dismiss(context: context);
                 },
-                child: const Text('确定'),
               ),
             ],
           );
@@ -1374,7 +1377,7 @@ class _PlayerItemState extends State<PlayerItem>
                             videoPageController.loading)
                         ? const Positioned.fill(
                             child: Center(
-                              child: CircularProgressIndicator(),
+                              child: LoadingIndicator(size: 48),
                             ),
                           )
                         : Container(),

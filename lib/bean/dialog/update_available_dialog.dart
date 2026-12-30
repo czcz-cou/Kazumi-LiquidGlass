@@ -1,11 +1,15 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog.dart';
 import 'package:kazumi/bean/settings/settings_dropdown_tile.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
+import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/bean/widget/tonal_card.dart';
 import 'package:kazumi/services/update/auto_updater.dart';
 import 'package:kazumi/services/update/update_download_source.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/date_time.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -45,6 +49,12 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
 
   @override
   Widget build(BuildContext context) {
+    return usesAppleDesign(context)
+        ? _buildAppleDialog(context)
+        : _buildMaterialDialog(context);
+  }
+
+  Widget _buildMaterialDialog(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final downloadInApp = _type.downloadsInApp;
@@ -116,6 +126,132 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
           text: downloadInApp ? '更新' : '前往下载',
         ),
       ],
+    );
+  }
+
+  Widget _buildAppleDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    final design = KazumiDesignTokens.of(context);
+    final info = widget.updateInfo;
+    final downloadInApp = _type.downloadsInApp;
+    // The fallback action already opens the release page.
+    final showReleasePage = downloadInApp && info.releaseNotes.isNotEmpty;
+    final message = [
+      info.version,
+      if (info.publishedAt.isNotEmpty) formatDate(info.publishedAt),
+    ].join(' · ');
+
+    return KazumiAlertDialog(
+      icon: Icons.system_update_alt_rounded,
+      title: '发现新版本',
+      message: message,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildReleaseNotes(context),
+          if (downloadInApp) ...[
+            const SizedBox(height: 16),
+            _buildDownloadOptions(),
+            if (_type.installsInPlace)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '下载完成后，Kazumi 将自动更新并重新启动。',
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: design.secondaryLabel),
+                ),
+              ),
+          ],
+          if (widget.onDisableAutoUpdateChanged != null) ...[
+            const SizedBox(height: 8),
+            _buildAppleDisableRow(),
+          ],
+          if (showReleasePage) ...[
+            const SizedBox(height: 8),
+            _buildAppleReleaseNotesLink(context),
+          ],
+        ],
+      ),
+      actions: [
+        KazumiAlertAction(
+          label: '稍后',
+          onPressed: () => KazumiDialog.dismiss(context: context),
+        ),
+        KazumiAlertAction(
+          label: downloadInApp ? '更新' : '前往下载',
+          isDefault: true,
+          onPressed: () => KazumiDialog.dismiss(
+            context: context,
+            popWith: (type: _type, source: _source),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAppleDisableRow() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return SplitListGroup(
+      children: [
+        InkWell(
+          onTap: () => setState(
+              () => _disableAutoUpdate = !_disableAutoUpdate),
+          overlayColor: KazumiDesignTokens.rowOverlay(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Row(
+              children: [
+                CupertinoCheckbox(
+                  value: _disableAutoUpdate,
+                  activeColor: colors.primary,
+                  checkColor: colors.onPrimary,
+                  onChanged: (value) {
+                    setState(() => _disableAutoUpdate = value ?? false);
+                    widget.onDisableAutoUpdateChanged!(_disableAutoUpdate);
+                  },
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    '不再自动检查',
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(color: colors.onSurface),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAppleReleaseNotesLink(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Align(
+      alignment: Alignment.center,
+      child: CupertinoButton(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        onPressed: () => launchUrl(
+          Uri.parse(widget.updateInfo.releaseNotes),
+          mode: LaunchMode.externalApplication,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '更新日志',
+              style: TextStyle(color: colors.primary, fontSize: 15),
+            ),
+            const SizedBox(width: 4),
+            Icon(CupertinoIcons.arrow_up_right, size: 14, color: colors.primary),
+          ],
+        ),
+      ),
     );
   }
 

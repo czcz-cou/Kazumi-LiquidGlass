@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -15,11 +16,13 @@ import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/widget/connected_button_group.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/error_widget.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/search/image_search_module.dart';
 import 'package:kazumi/pages/search/search_controller.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 part 'image_search_widgets.dart';
 
@@ -209,9 +212,11 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
   void _showHelp() {
     KazumiDialog.show<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.image_search_rounded),
-        title: const Text('让截图更容易被找到'),
+      builder: (context) => KazumiAlertDialog(
+        icon: usesAppleDesign(context)
+            ? CupertinoIcons.viewfinder
+            : Icons.image_search_rounded,
+        title: '让截图更容易被找到',
         content: const SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -225,13 +230,15 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
           ),
         ),
         actions: [
-          TextButton(
+          KazumiAlertAction(
+            label: '访问 trace.moe',
             onPressed: () => _openExternal(Uri.parse('https://trace.moe')),
-            child: const Text('访问 trace.moe'),
           ),
-          FilledButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('知道了')),
+          KazumiAlertAction(
+            label: '知道了',
+            isDefault: true,
+            onPressed: () => Navigator.pop(context),
+          ),
         ],
       ),
     );
@@ -248,7 +255,11 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
           IconButton(
               onPressed: _showHelp,
               tooltip: '搜图小贴士',
-              icon: const Icon(Icons.help_outline_rounded)),
+              icon: Icon(
+                usesAppleDesign(context)
+                    ? CupertinoIcons.question_circle
+                    : Icons.help_outline_rounded,
+              )),
         ],
       ),
       body: SafeArea(
@@ -415,30 +426,7 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
             useUrl: _useUrl, enabled: !busy, onChanged: _changeSource),
         const SizedBox(height: 16),
         if (_useUrl) ...[
-          TextField(
-            controller: _urlController,
-            focusNode: _urlFocus,
-            readOnly: busy,
-            keyboardType: TextInputType.url,
-            textInputAction: TextInputAction.search,
-            autocorrect: false,
-            enableSuggestions: false,
-            onSubmitted: (_) => _search(),
-            onTapOutside: (_) => _urlFocus.unfocus(),
-            decoration: InputDecoration(
-              labelText: '图片链接',
-              hintText: 'https://…',
-              filled: true,
-              fillColor: colors.surfaceContainerLow,
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-              suffixIcon: IconButton(
-                onPressed: busy ? null : _pasteUrl,
-                tooltip: '粘贴图片链接',
-                icon: const Icon(Icons.content_paste_rounded),
-              ),
-            ),
-          ),
+          _urlField(colors, busy),
           const SizedBox(height: 8),
           Text('使用可直接访问的 HTTP 或 HTTPS 图片地址',
               style: type.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
@@ -486,7 +474,11 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
                 TextButton.icon(
                     onPressed: busy ? null : _pickImage,
                     label: const Text('更换截图'),
-                    icon: const Icon(Icons.swap_horiz_rounded, size: 20)),
+                    icon: Icon(
+                      usesAppleDesign(context)
+                          ? CupertinoIcons.arrow_left_right
+                          : Icons.swap_horiz_rounded,
+                      size: 20)),
               ],
             )
           else
@@ -516,6 +508,63 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
     );
   }
 
+  Widget _urlField(ColorScheme colors, bool busy) {
+    final design = KazumiDesignTokens.of(context);
+    if (usesAppleDesign(context)) {
+      return CupertinoTextField(
+        controller: _urlController,
+        focusNode: _urlFocus,
+        readOnly: busy,
+        keyboardType: TextInputType.url,
+        textInputAction: TextInputAction.search,
+        autocorrect: false,
+        enableSuggestions: false,
+        placeholder: 'https://…',
+        placeholderStyle: TextStyle(color: design.tertiaryLabel),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: design.tertiaryFill,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        onSubmitted: (_) => _search(),
+        onTapOutside: (_) => _urlFocus.unfocus(),
+        suffix: CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size.square(36),
+          onPressed: busy ? null : _pasteUrl,
+          child: Icon(
+            usesAppleDesign(context)
+                ? CupertinoIcons.doc_on_clipboard
+                : Icons.content_paste_rounded,
+          ),
+        ),
+      );
+    }
+    return TextField(
+      controller: _urlController,
+      focusNode: _urlFocus,
+      readOnly: busy,
+      keyboardType: TextInputType.url,
+      textInputAction: TextInputAction.search,
+      autocorrect: false,
+      enableSuggestions: false,
+      onSubmitted: (_) => _search(),
+      onTapOutside: (_) => _urlFocus.unfocus(),
+      decoration: InputDecoration(
+        labelText: '图片链接',
+        hintText: 'https://…',
+        filled: true,
+        fillColor: colors.surfaceContainerLow,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        suffixIcon: IconButton(
+          onPressed: busy ? null : _pasteUrl,
+          tooltip: '粘贴图片链接',
+          icon: const Icon(Icons.content_paste_rounded),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPrimaryAction(bool searching) {
     final colors = Theme.of(context).colorScheme;
     final type = Theme.of(context).textTheme;
@@ -537,9 +586,15 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
       ),
       icon: searching || _isPicking
           ? LoadingIndicator(size: 24, color: colors.onSurfaceVariant)
-          : Icon(_hasImage
-              ? Icons.image_search_rounded
-              : Icons.add_photo_alternate_outlined),
+          : Icon(
+              usesAppleDesign(context)
+                  ? (_hasImage
+                      ? CupertinoIcons.viewfinder
+                      : CupertinoIcons.photo)
+                  : (_hasImage
+                      ? Icons.image_search_rounded
+                      : Icons.add_photo_alternate_outlined),
+            ),
       label: Text(searching
           ? '正在识别'
           : _isPicking

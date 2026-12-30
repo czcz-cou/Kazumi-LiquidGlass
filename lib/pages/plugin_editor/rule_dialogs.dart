@@ -1,14 +1,16 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kazumi/bean/dialog/destructive_confirm_dialog.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
-import 'package:kazumi/bean/widget/loading_indicator.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/plugins/plugins.dart';
 import 'package:kazumi/plugins/plugins_controller.dart';
 import 'package:kazumi/request/config/api_endpoints.dart';
 import 'package:kazumi/services/plugin/plugin_import_parser.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/encoding.dart';
 
 Future<bool> confirmRuleDeletion(BuildContext context, Set<String> names) =>
@@ -36,7 +38,9 @@ Future<void> showRuleShareDialog(BuildContext context, Plugin plugin) async {
     context: context,
     builder: (context) => _RuleDialog(
       title: '分享规则',
-      icon: Icons.ios_share_rounded,
+      icon: usesAppleDesign(context)
+          ? CupertinoIcons.square_arrow_up
+          : Icons.ios_share_rounded,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -62,12 +66,12 @@ Future<void> showRuleShareDialog(BuildContext context, Plugin plugin) async {
         ],
       ),
       actions: [
-        TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('关闭')),
-        FilledButton.icon(
-          icon: const Icon(Icons.copy_rounded, size: 18),
-          label: const Text('复制链接'),
+        KazumiAlertAction(
+            label: '关闭',
+            onPressed: () => Navigator.of(context).pop()),
+        KazumiAlertAction(
+          label: '复制链接',
+          isDefault: true,
           onPressed: () async {
             try {
               await Clipboard.setData(ClipboardData(text: link));
@@ -76,7 +80,8 @@ Future<void> showRuleShareDialog(BuildContext context, Plugin plugin) async {
               KazumiDialog.showToast(message: '规则链接已复制');
             } catch (_) {
               if (context.mounted) {
-                KazumiDialog.showToast(context: context, message: '复制失败，请重试');
+                KazumiDialog.showToast(
+                    context: context, message: '复制失败，请重试');
               }
             }
           },
@@ -154,39 +159,38 @@ class _RuleImportDialogState extends State<_RuleImportDialog> {
         canPop: !_saving,
         child: _RuleDialog(
           title: '导入规则',
-          icon: Icons.content_paste_go_rounded,
+          icon: usesAppleDesign(context)
+              ? CupertinoIcons.doc_plaintext
+              : Icons.content_paste_go_rounded,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text('支持多条 kazumi:// 链接、单条 JSON 或 JSON 数组。同名规则会被替换。'),
               const SizedBox(height: 20),
-              TextField(
+              _RuleTextField(
                 controller: _text,
                 enabled: !_saving,
                 minLines: 4,
                 maxLines: 8,
+                label: '规则内容',
+                hint: '在这里粘贴规则链接或 JSON',
+                errorText: _error,
+                errorMaxLines: 4,
                 onChanged: (_) => setState(() => _error = null),
-                decoration: _inputDecoration(context,
-                        label: '规则内容', hint: '在这里粘贴规则链接或 JSON')
-                    .copyWith(
-                        alignLabelWithHint: true,
-                        errorText: _error,
-                        errorMaxLines: 4),
               ),
             ],
           ),
           actions: [
-            TextButton(
+            KazumiAlertAction(
+              label: '取消',
               onPressed: _saving ? null : () => Navigator.of(context).pop(),
-              child: const Text('取消'),
             ),
-            FilledButton.icon(
-              onPressed: _saving || _text.text.trim().isEmpty ? null : _import,
-              icon: _saving
-                  ? const LoadingIndicator(size: 20)
-                  : const Icon(Icons.download_rounded, size: 18),
-              label: Text(_saving ? '正在导入' : '导入规则'),
+            KazumiAlertAction(
+              label: _saving ? '正在导入' : '导入规则',
+              isDefault: true,
+              enabled: !_saving && _text.text.trim().isNotEmpty,
+              onPressed: _import,
             ),
           ],
         ),
@@ -243,36 +247,40 @@ class _RuleRepositoryDialogState extends State<_RuleRepositoryDialog> {
   @override
   Widget build(BuildContext context) => _RuleDialog(
         title: '规则仓库地址',
-        icon: Icons.link_rounded,
+        icon: usesAppleDesign(context)
+            ? CupertinoIcons.link
+            : Icons.link_rounded,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text('仅添加信任的仓库，第三方规则可以访问任意网站并执行脚本。'),
             const SizedBox(height: 20),
-            TextField(
+            _RuleTextField(
               controller: _text,
               autofocus: true,
               keyboardType: TextInputType.url,
+              label: '仓库地址',
+              hint: ApiEndpoints.pluginShop,
+              helperText: '填写 index.json 所在目录，留空使用默认仓库',
+              errorText: _error,
+              errorMaxLines: 2,
               onChanged: (_) {
                 if (_error != null) setState(() => _error = null);
               },
               onSubmitted: (_) => _save(),
-              decoration: _inputDecoration(context,
-                      label: '仓库地址', hint: ApiEndpoints.pluginShop)
-                  .copyWith(
-                      helperText: '填写 index.json 所在目录，留空使用默认仓库',
-                      errorText: _error,
-                      errorMaxLines: 2),
             ),
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+          KazumiAlertAction(
+              label: '取消',
+              onPressed: () => Navigator.of(context).pop()),
+          KazumiAlertAction(
+              label: '保存',
+              isDefault: true,
+              onPressed: _save,
           ),
-          FilledButton(onPressed: _save, child: const Text('保存')),
         ],
       );
 }
@@ -288,24 +296,112 @@ class _RuleDialog extends StatelessWidget {
   final String title;
   final IconData icon;
   final Widget content;
-  final List<Widget> actions;
+  final List<KazumiAlertAction> actions;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return AlertDialog(
-      backgroundColor: colors.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      constraints: const BoxConstraints(maxWidth: 560),
-      insetPadding: const EdgeInsets.all(24),
-      scrollable: true,
-      icon: Icon(icon, color: colors.secondary, size: 32),
-      title: Text(title),
-      content: SizedBox(width: 480, child: content),
-      actionsPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-      actionsOverflowButtonSpacing: 8,
+    return KazumiAlertDialog(
+      icon: icon,
+      title: title,
+      content: content,
       actions: actions,
     );
+  }
+}
+
+class _RuleTextField extends StatelessWidget {
+  const _RuleTextField({
+    required this.controller,
+    required this.label,
+    required this.hint,
+    this.minLines,
+    this.maxLines,
+    this.autofocus = false,
+    this.enabled = true,
+    this.keyboardType,
+    this.errorText,
+    this.errorMaxLines,
+    this.helperText,
+    this.onChanged,
+    this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final int? minLines;
+  final int? maxLines;
+  final bool autofocus;
+  final bool enabled;
+  final TextInputType? keyboardType;
+  final String? errorText;
+  final int? errorMaxLines;
+  final String? helperText;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final design = KazumiDesignTokens.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final textField = design.apple
+        ? CupertinoTextField(
+            controller: controller,
+            enabled: enabled,
+            minLines: minLines,
+            maxLines: maxLines,
+            autofocus: autofocus,
+            keyboardType: keyboardType,
+            placeholder: hint,
+            placeholderStyle: TextStyle(color: design.tertiaryLabel),
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: design.tertiaryFill,
+              borderRadius: BorderRadius.circular(16),
+            ),
+          )
+        : TextField(
+            controller: controller,
+            enabled: enabled,
+            minLines: minLines,
+            maxLines: maxLines,
+            autofocus: autofocus,
+            keyboardType: keyboardType,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            decoration: _inputDecoration(context, label: label, hint: hint)
+                .copyWith(
+              alignLabelWithHint: true,
+              errorText: errorText,
+              errorMaxLines: errorMaxLines,
+              helperText: helperText,
+            ),
+          );
+    if (design.apple) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          textField,
+          if (helperText != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, left: 4),
+              child: Text(helperText!,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.onSurfaceVariant)),
+            ),
+          if (errorText != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, left: 4),
+              child: Text(errorText!,
+                  maxLines: errorMaxLines,
+                  style: TextStyle(color: colors.error, fontSize: 13)),
+            ),
+        ],
+      );
+    }
+    return textField;
   }
 }
 

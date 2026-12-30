@@ -301,7 +301,13 @@ class _SearchResultTile extends StatelessWidget {
                 Row(
                   children: [
                     if (showRating && item.ratingScore > 0) ...[
-                      Icon(Icons.star_rounded, size: 18, color: colors.primary),
+                      Icon(
+                        usesAppleDesign(context)
+                            ? CupertinoIcons.star_fill
+                            : Icons.star_rounded,
+                        size: 18,
+                        color: colors.primary,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         item.ratingScore.toStringAsFixed(1),

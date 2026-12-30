@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/card/network_img_layer.dart';
@@ -7,6 +8,7 @@ import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/image_preview.dart';
 import 'package:kazumi/bean/widget/tonal_card.dart';
 import 'package:kazumi/modules/character/character_full_item.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class CharacterInfoView extends StatelessWidget {
   const CharacterInfoView({
@@ -183,9 +185,11 @@ class CharacterInfoView extends StatelessWidget {
                 character.unstructuredInfo.isEmpty &&
                 character.summary.isEmpty) ...[
               const SizedBox(height: 24),
-              const TonalCard(
+              TonalCard(
                 child: GeneralEmptyState(
-                  icon: Icons.person_outline_rounded,
+                  icon: usesAppleDesign(context)
+                      ? CupertinoIcons.person
+                      : Icons.person_outline_rounded,
                   title: '暂无人物资料',
                   compact: true,
                 ),
@@ -229,11 +233,13 @@ class _CharacterPortrait extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     if (imageUrl.isEmpty) {
-      return const TonalCard(
+      return TonalCard(
         child: SizedBox(
           height: 160,
           child: GeneralEmptyState(
-            icon: Icons.person_outline_rounded,
+            icon: usesAppleDesign(context)
+                ? CupertinoIcons.person
+                : Icons.person_outline_rounded,
             title: '暂无人物图片',
             compact: true,
           ),
@@ -250,6 +256,7 @@ class _CharacterPortrait extends StatelessWidget {
         borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          overlayColor: KazumiDesignTokens.rowOverlay(context),
           onTap: () => ImageViewer.show(
             context,
             imageUrls: [imageUrl],
@@ -275,8 +282,12 @@ class _CharacterPortrait extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.zoom_in_rounded,
-                          size: 20, color: colors.primary),
+                      Icon(
+                          usesAppleDesign(context)
+                              ? CupertinoIcons.zoom_in
+                              : Icons.zoom_in_rounded,
+                          size: 20,
+                          color: colors.primary),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text('查看原图',

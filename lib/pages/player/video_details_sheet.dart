@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -10,6 +11,7 @@ import 'package:kazumi/bean/widget/content_section.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/tonal_card.dart';
 import 'package:kazumi/pages/player/player_controller.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 void showVideoDetailsSheet(
   BuildContext context, {
@@ -199,7 +201,9 @@ class _VideoDetailsSheetState extends State<_VideoDetailsSheet>
           ? null
           : IconButton(
               tooltip: '复制$label',
-              icon: const Icon(Icons.content_copy_rounded, size: 18),
+              icon: Icon(usesAppleDesign(context)
+                  ? CupertinoIcons.doc_on_doc
+                  : Icons.content_copy_rounded, size: 18),
               onPressed: () => _copyToClipboard(context, value),
             ),
       onTap: value.isEmpty ? null : () => _copyToClipboard(context, value),
@@ -243,7 +247,9 @@ class _VideoDetailsSheetState extends State<_VideoDetailsSheet>
               onPressed: logs.isEmpty
                   ? null
                   : () => _copyToClipboard(context, logs.join('\n')),
-              icon: const Icon(Icons.content_copy_rounded, size: 18),
+              icon: Icon(usesAppleDesign(context)
+                  ? CupertinoIcons.doc_on_doc
+                  : Icons.content_copy_rounded, size: 18),
               label: const Text('复制全部'),
             ),
           ]),
@@ -282,6 +288,7 @@ class _VideoDetailsSheetState extends State<_VideoDetailsSheet>
 
     return InkWell(
       onTap: () => _copyToClipboard(context, entry.raw),
+      overlayColor: KazumiDesignTokens.rowOverlay(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         child: Text.rich(
