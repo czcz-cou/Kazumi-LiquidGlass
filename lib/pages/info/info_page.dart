@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
@@ -25,6 +26,7 @@ import 'package:kazumi/plugins/plugins_controller.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/services/platform/desktop_window_config.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 
 class InfoPage extends StatefulWidget {
@@ -349,6 +351,8 @@ class _InfoPageState extends State<InfoPage>
   Widget build(BuildContext context) {
     final showWindowButton = DesktopWindowConfig.showWindowButton;
     final topOffset = Platform.isMacOS && showWindowButton ? 22.0 : 0.0;
+    final apple = usesAppleDesign(context);
+    final tabsHeight = apple ? 52.0 : kTextTabBarHeight;
     return Scaffold(
       body: NestedScrollView(
         headerSliverBuilder: (BuildContext context, bool innerBoxIsScrolled) {
@@ -360,7 +364,8 @@ class _InfoPageState extends State<InfoPage>
                   child: dtb.DragToMoveArea(
                     child: Container(
                       width: double.infinity,
-                      alignment: Alignment.centerLeft,
+                      alignment:
+                          apple ? Alignment.center : Alignment.centerLeft,
                       child: Text(
                         infoController.bangumiItem.nameCn == ''
                             ? infoController.bangumiItem.name
@@ -414,10 +419,10 @@ class _InfoPageState extends State<InfoPage>
                 ],
                 toolbarHeight: kToolbarHeight + topOffset,
                 stretch: true,
-                centerTitle: false,
+                centerTitle: apple,
                 expandedHeight:
-                    308 + kTextTabBarHeight + kToolbarHeight + topOffset,
-                collapsedHeight: kTextTabBarHeight +
+                    308 + tabsHeight + kToolbarHeight + topOffset,
+                collapsedHeight: tabsHeight +
                     kToolbarHeight +
                     MediaQuery.paddingOf(context).top +
                     topOffset,
@@ -430,7 +435,7 @@ class _InfoPageState extends State<InfoPage>
                       children: [
                         if (!showBangumiInfoSkeleton)
                           Positioned.fill(
-                            bottom: kTextTabBarHeight,
+                            bottom: tabsHeight,
                             child: IgnorePointer(
                               child: _InfoHeaderBackground(
                                 imageUrl: infoController
@@ -461,14 +466,27 @@ class _InfoPageState extends State<InfoPage>
                     );
                   }),
                 ),
-                forceElevated: innerBoxIsScrolled,
-                bottom: TabBar(
-                  controller: infoTabController,
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.center,
-                  dividerHeight: 0,
-                  tabs: _infoTabs.map((name) => Tab(text: name)).toList(),
-                ),
+                forceElevated: apple ? false : innerBoxIsScrolled,
+                bottom: apple
+                    ? PreferredSize(
+                        preferredSize: const Size.fromHeight(52),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                          child: _AppleInfoTabBar(
+                            controller: infoTabController,
+                            tabs: _infoTabs,
+                          ),
+                        ),
+                      )
+                    : TabBar(
+                        controller: infoTabController,
+                        isScrollable: true,
+                        tabAlignment: TabAlignment.center,
+                        dividerHeight: 0,
+                        tabs: _infoTabs
+                            .map((name) => Tab(text: name))
+                            .toList(),
+                      ),
               ),
             ),
           ];
@@ -520,6 +538,65 @@ class _InfoPageState extends State<InfoPage>
               label: const Text('开始观看'),
               icon: const Icon(Icons.play_arrow_rounded),
             ),
+    );
+  }
+}
+
+class _AppleInfoTabBar extends StatelessWidget {
+  const _AppleInfoTabBar({
+    required this.controller,
+    required this.tabs,
+  });
+
+  final TabController controller;
+  final List<String> tabs;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final design = KazumiDesignTokens.of(context);
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final selected =
+            controller.index.clamp(0, tabs.length - 1).toInt();
+        final control = CupertinoSlidingSegmentedControl<int>(
+          groupValue: selected,
+          backgroundColor: design.tertiaryFill,
+          thumbColor: theme.colorScheme.surface,
+          padding: const EdgeInsets.all(2),
+          children: {
+            for (var i = 0; i < tabs.length; i++)
+              i: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Text(
+                  tabs[i],
+                  maxLines: 1,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontSize: 13,
+                    fontWeight:
+                        i == selected ? FontWeight.w600 : FontWeight.w500,
+                    color: i == selected
+                        ? theme.colorScheme.onSurface
+                        : design.secondaryLabel,
+                  ),
+                ),
+              ),
+          },
+          onValueChanged: (value) {
+            if (value != null && value != controller.index) {
+              controller.animateTo(value);
+            }
+          },
+        );
+        return Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: control,
+          ),
+        );
+      },
     );
   }
 }

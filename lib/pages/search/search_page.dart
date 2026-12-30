@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
@@ -15,6 +16,7 @@ import 'package:kazumi/bean/widget/bangumi_mirror_error_widget.dart';
 import 'package:kazumi/bean/widget/connected_button_group.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/embedded_native_control_area.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
@@ -24,6 +26,7 @@ import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/pages/search/search_controller.dart';
 import 'package:kazumi/services/platform/desktop_window_config.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
 import 'package:kazumi/utils/date_time.dart';
 import 'package:kazumi/utils/device.dart';
@@ -189,7 +192,90 @@ class _SearchPageState extends State<SearchPage> {
     if (confirmed) await _controller.clearSearchHistory();
   }
 
+  Widget _appleSearchAction({
+    required String tooltip,
+    required IconData icon,
+    required String sfSymbol,
+    required VoidCallback onPressed,
+  }) {
+    if (isLiquidGlassEnabled(context)) {
+      return LiquidGlassCapsuleButton(
+        tooltip: tooltip,
+        icon: icon,
+        sfSymbol: sfSymbol,
+        width: 40,
+        height: 40,
+        iconSize: 19,
+        onPressed: onPressed,
+      );
+    }
+    final colors = Theme.of(context).colorScheme;
+    return CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size.square(44),
+      onPressed: onPressed,
+      child: Icon(icon, size: 24, color: colors.primary),
+    );
+  }
+
+  Widget _buildAppleSearchField(bool raised) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final design = KazumiDesignTokens.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([_input, _scrolledUnder]),
+      builder: (context, _) => Row(
+        children: [
+          _appleSearchAction(
+            tooltip: '返回',
+            icon: CupertinoIcons.back,
+            sfSymbol: 'chevron.backward',
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SizedBox(
+              height: 44,
+              child: CupertinoSearchTextField(
+                controller: _input,
+                focusNode: _inputFocus,
+                autofocus: widget.initialQuery.isEmpty,
+                placeholder: '搜索番剧',
+                style: TextStyle(fontSize: 17, color: colors.onSurface),
+                placeholderStyle: TextStyle(
+                  fontSize: 17,
+                  color: design.tertiaryLabel,
+                ),
+                backgroundColor: raised && _scrolledUnder.value
+                    ? colors.surfaceContainer
+                    : design.tertiaryFill,
+                borderRadius: BorderRadius.circular(12),
+                itemColor: design.secondaryLabel,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                onTap: reopenKeyboard,
+                onSubmitted: (_) => _search(_typedFilters()),
+                onSuffixTap: () {
+                  _reset();
+                  _inputFocus.requestFocus();
+                  reopenKeyboard();
+                },
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _appleSearchAction(
+            tooltip: '以图搜番',
+            icon: CupertinoIcons.photo_on_rectangle,
+            sfSymbol: 'photo.on.rectangle',
+            onPressed: _imageSearch,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _searchField({required bool raised}) {
+    if (usesAppleDesign(context)) return _buildAppleSearchField(raised);
     final colors = Theme.of(context).colorScheme;
     return ListenableBuilder(
       listenable: Listenable.merge([_input, _scrolledUnder]),
@@ -262,7 +348,9 @@ class _SearchPageState extends State<SearchPage> {
       ),
       SliverList.separated(
         itemCount: histories.length,
-        separatorBuilder: (_, _) => const SizedBox(height: splitListRowGap),
+        separatorBuilder: (_, _) => SizedBox(
+          height: usesAppleDesign(context) ? 0 : splitListRowGap,
+        ),
         itemBuilder: (context, index) => SplitListRow(
           key: ValueKey(histories[index].key),
           first: index == 0,
@@ -304,13 +392,7 @@ class _SearchPageState extends State<SearchPage> {
         ),
       ),
       if (items.isNotEmpty)
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 200),
-          builder: (_, opacity, grid) =>
-              SliverOpacity(opacity: opacity, sliver: grid),
-          child: _SearchResultGrid(items: items, width: width),
-        )
+        _SearchResultGrid(items: items, width: width)
       else
         SliverFillRemaining(
           hasScrollBody: false,

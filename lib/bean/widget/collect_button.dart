@@ -1,9 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/pages/collect/collect_controller.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/haptics.dart';
 
 class CollectButton extends StatefulWidget {
@@ -63,11 +66,86 @@ class _CollectButtonState extends State<CollectButton> {
     setState(() {});
   }
 
+  Future<void> _showApplePicker(
+    BuildContext context,
+    CollectType current,
+  ) async {
+    widget.onOpen?.call();
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: const Text('追番状态'),
+        actions: [
+          for (final type in CollectType.values)
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                _selectType(type);
+              },
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (type == current) ...[
+                    const Icon(CupertinoIcons.checkmark, size: 18),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(_labelFor(type)),
+                ],
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
+        ),
+      ),
+    );
+    if (mounted) widget.onClose?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final collectType = CollectType.fromValue(
       _collectController.getCollectType(widget.bangumiItem),
     );
+    if (usesAppleDesign(context)) {
+      final label = _labelFor(collectType);
+      final icon = _iconFor(collectType);
+      final glass = isLiquidGlassEnabled(context);
+      if (widget._isExtended) {
+        if (glass) {
+          return LiquidGlassCapsuleButton(
+            tooltip: label,
+            prominent: collectType != CollectType.none,
+            label: label,
+            icon: icon,
+            onPressed: () => _showApplePicker(context, collectType),
+          );
+        }
+        return FilledButton.icon(
+          onPressed: () => _showApplePicker(context, collectType),
+          icon: Icon(icon),
+          label: Text(label),
+        );
+      }
+      if (glass) {
+        return LiquidGlassCapsuleButton(
+          tooltip: label,
+          icon: icon,
+          width: 40,
+          height: 40,
+          iconSize: 19,
+          onPressed: () => _showApplePicker(context, collectType),
+        );
+      }
+      return IconButton(
+        onPressed: () => _showApplePicker(context, collectType),
+        tooltip: label,
+        icon: Icon(icon, color: widget.color),
+      );
+    }
     return KazumiMenuButton(
       onClose: widget.onClose,
       onOpen: widget.onOpen,

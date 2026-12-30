@@ -2,12 +2,15 @@ import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kazumi/bean/dialog/dialog.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/services/logging/logger.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 import 'package:saver_gallery/saver_gallery.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -102,8 +105,71 @@ class _InfoActionsMenuState extends State<InfoActionsMenu> {
     }
   }
 
+  Future<void> _showAppleActions(BuildContext context) async {
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text(
+          _title.trim().isEmpty ? '更多操作' : _title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          CupertinoActionSheetAction(
+            onPressed: _savingCover
+                ? () {}
+                : () {
+                    Navigator.of(sheetContext).pop();
+                    _saveCover();
+                  },
+            child: Text(_savingCover ? '保存中…' : '保存封面'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: _title.trim().isEmpty
+                ? () {}
+                : () {
+                    Navigator.of(sheetContext).pop();
+                    _copyTitle();
+                  },
+            child: const Text('复制标题'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              _openExternally();
+            },
+            child: const Text('外部打开'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (usesAppleDesign(context)) {
+      if (isLiquidGlassEnabled(context)) {
+        return LiquidGlassCapsuleButton(
+          tooltip: '更多操作',
+          icon: CupertinoIcons.ellipsis,
+          sfSymbol: 'ellipsis',
+          width: 40,
+          height: 40,
+          iconSize: 20,
+          onPressed: () => _showAppleActions(context),
+        );
+      }
+      return IconButton(
+        tooltip: '更多操作',
+        icon: const Icon(CupertinoIcons.ellipsis),
+        onPressed: () => _showAppleActions(context),
+      );
+    }
     return KazumiMenuButton(
       menuChildren: [
         KazumiMenuItem(
