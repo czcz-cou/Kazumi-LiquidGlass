@@ -397,7 +397,9 @@ class _InfoPageState extends State<InfoPage>
                           onPressed: () {
                             context.maybePop();
                           },
-                          icon: const Icon(Icons.arrow_back),
+                          icon: Icon(apple
+                              ? CupertinoIcons.back
+                              : Icons.arrow_back),
                         ),
                 ),
                 actions: [
@@ -536,7 +538,9 @@ class _InfoPageState extends State<InfoPage>
               tooltip: '开始观看',
               onPressed: _startWatching,
               label: const Text('开始观看'),
-              icon: const Icon(Icons.play_arrow_rounded),
+              icon: Icon(apple
+                  ? CupertinoIcons.play_fill
+                  : Icons.play_arrow_rounded),
             ),
     );
   }

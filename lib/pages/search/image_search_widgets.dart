@@ -9,17 +9,20 @@ class _ImageSourceSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final apple = usesAppleDesign(context);
     return ConnectedButtonGroup<bool>(
       segments: [
         for (final url in [false, true])
           ButtonSegment(
             value: url,
             label: Text(url ? '图片链接' : '本地图片'),
-            icon: Icon(url == useUrl
-                ? Icons.check_rounded
-                : url
-                    ? Icons.link_rounded
-                    : Icons.photo_library_outlined),
+            icon: Icon(
+              url == useUrl
+                  ? (apple ? CupertinoIcons.checkmark : Icons.check_rounded)
+                  : url
+                      ? (apple ? CupertinoIcons.link : Icons.link_rounded)
+                      : (apple ? CupertinoIcons.photo : Icons.photo_library_outlined),
+            ),
           ),
       ],
       selected: useUrl,
@@ -35,7 +38,9 @@ class _ImageSearchEmblem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return StateIconBadge(
-      icon: Icons.image_search_rounded,
+      icon: usesAppleDesign(context)
+          ? CupertinoIcons.viewfinder
+          : Icons.image_search_rounded,
       size: size,
       iconSize: size * .44,
       backgroundColor: colors.primaryContainer,
@@ -52,7 +57,13 @@ class _ScreenshotTip extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final type = Theme.of(context).textTheme;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(Icons.aspect_ratio_rounded, size: 24, color: colors.primary),
+      Icon(
+        usesAppleDesign(context)
+            ? CupertinoIcons.crop
+            : Icons.aspect_ratio_rounded,
+        size: 24,
+        color: colors.primary,
+      ),
       const SizedBox(width: 12),
       Expanded(
           child:
@@ -91,13 +102,17 @@ class _ImageSearchResults extends StatelessWidget {
         return GeneralErrorWidget(
           title: '这次识别未完成',
           errMsg: error,
-          icon: Icons.wifi_off_rounded,
+          icon: usesAppleDesign(context)
+              ? CupertinoIcons.wifi_slash
+              : Icons.wifi_off_rounded,
           onRetry: onRetry,
           retryText: '重新识别',
         );
       }
-      return const GeneralEmptyState(
-        icon: Icons.image_search_rounded,
+      return GeneralEmptyState(
+        icon: usesAppleDesign(context)
+            ? CupertinoIcons.viewfinder
+            : Icons.image_search_rounded,
         title: '没有找到匹配画面',
       );
     }
@@ -167,6 +182,7 @@ class _BestMatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final type = Theme.of(context).textTheme;
+    final apple = usesAppleDesign(context);
     final similarity = result.similarity;
     final lowSimilarity =
         similarity == null || !similarity.isFinite || similarity < .87;
@@ -176,8 +192,11 @@ class _BestMatch extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: 8, runSpacing: 8, children: [
           _Metadata(
-              icon: Icons.movie_outlined, label: _episode(result.episode)),
-          _Metadata(icon: Icons.schedule_rounded, label: _timeRange(result)),
+              icon: apple ? CupertinoIcons.film : Icons.movie_outlined,
+              label: _episode(result.episode)),
+          _Metadata(
+              icon: apple ? CupertinoIcons.clock : Icons.schedule_rounded,
+              label: _timeRange(result)),
         ]),
         if (lowSimilarity) ...[
           const SizedBox(height: 12),
@@ -189,7 +208,10 @@ class _BestMatch extends StatelessWidget {
           FilledButton.icon(
             onPressed: () => onSelect(_title(result)),
             style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-            icon: const Icon(Icons.search_rounded, size: 20),
+            icon: Icon(
+              apple ? CupertinoIcons.search : Icons.search_rounded,
+              size: 20,
+            ),
             label: const Text('搜索这部番'),
           ),
           if (video != null)
@@ -200,7 +222,10 @@ class _BestMatch extends StatelessWidget {
                 side: BorderSide(color: colors.onSurface.withValues(alpha: .5)),
                 minimumSize: const Size(0, 48),
               ),
-              icon: const Icon(Icons.play_arrow_rounded, size: 20),
+              icon: Icon(
+                apple ? CupertinoIcons.play_fill : Icons.play_arrow_rounded,
+                size: 20,
+              ),
               label: const Text('预览片段'),
             ),
         ]),
@@ -323,8 +348,13 @@ class _OtherMatch extends StatelessWidget {
                                   ?.copyWith(color: colors.onSurfaceVariant)),
                         ])),
                     const SizedBox(width: 8),
-                    Icon(Icons.arrow_outward_rounded,
-                        size: 20, color: colors.onSurfaceVariant),
+                    Icon(
+                      usesAppleDesign(context)
+                          ? CupertinoIcons.arrow_up_right_square
+                          : Icons.arrow_outward_rounded,
+                      size: 20,
+                      color: colors.onSurfaceVariant,
+                    ),
                   ])),
         ),
       ),
@@ -364,8 +394,13 @@ class _TraceFrame extends StatelessWidget {
     final source = result.image;
     final colors = Theme.of(context).colorScheme;
     final placeholder = Center(
-        child: Icon(Icons.movie_outlined,
-            size: 40, color: colors.onSurfaceVariant));
+        child: Icon(
+          usesAppleDesign(context)
+              ? CupertinoIcons.film
+              : Icons.movie_outlined,
+          size: 40,
+          color: colors.onSurfaceVariant,
+        ));
     return AspectRatio(
         aspectRatio: 16 / 9,
         child: ColoredBox(

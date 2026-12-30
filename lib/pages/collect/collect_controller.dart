@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/collect/collect_module.dart';
 import 'package:kazumi/modules/collect/collect_rating.dart';
@@ -122,29 +123,26 @@ abstract class _CollectController with Store {
 
     return KazumiDialog.show<_BangumiDeleteSyncAction>(
       clickMaskDismiss: true,
-      builder: (context) => AlertDialog(
-        title: const Text('Bangumi 不支持删除收藏'),
-        content: const Text(
-          '因为安全考虑，Bangumi 未提供删除接口，您可以选择把本地和远端标记为“抛弃”，或者选择仅删除本地收藏并打开网页后手动删除 Bangumi 数据。',
-        ),
+      builder: (context) => KazumiAlertDialog(
+        title: 'Bangumi 不支持删除收藏',
+        message:
+            '因为安全考虑，Bangumi 未提供删除接口，您可以选择把本地和远端标记为“抛弃”，或者选择仅删除本地收藏并打开网页后手动删除 Bangumi 数据。',
         actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop(_BangumiDeleteSyncAction.cancel);
-            },
-            child: const Text('取消'),
+          KazumiAlertAction(
+            label: '取消',
+            onPressed: () =>
+                Navigator.of(context).pop(_BangumiDeleteSyncAction.cancel),
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop(_BangumiDeleteSyncAction.openWeb);
-            },
-            child: const Text('打开网页'),
+          KazumiAlertAction(
+            label: '打开网页',
+            onPressed: () =>
+                Navigator.of(context).pop(_BangumiDeleteSyncAction.openWeb),
           ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(context).pop(_BangumiDeleteSyncAction.markAbandoned);
-            },
-            child: const Text('标记为抛弃'),
+          KazumiAlertAction(
+            label: '标记为抛弃',
+            isDefault: true,
+            onPressed: () =>
+                Navigator.of(context).pop(_BangumiDeleteSyncAction.markAbandoned),
           ),
         ],
       ),

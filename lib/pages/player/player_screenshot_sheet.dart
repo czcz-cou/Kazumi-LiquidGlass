@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +15,12 @@ import 'package:kazumi/pages/player/player_screenshot_image.dart';
 import 'package:kazumi/services/player/screenshot_candidate.dart';
 import 'package:kazumi/services/player/screenshot_export_service.dart';
 import 'package:kazumi/services/player/screenshot_image_cache.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:mobx/mobx.dart' as mobx;
+
+IconData _adaptiveIcon(
+        BuildContext context, IconData material, IconData cupertino) =>
+    usesAppleDesign(context) ? cupertino : material;
 
 Future<void> showPlayerScreenshotSheet(
   BuildContext context, {
@@ -224,6 +230,41 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
     _showNotice();
   }
 
+  Future<void> _openManageSheet(BuildContext context) async {
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        actions: [
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: (!collection.busy && collection.selectedCount > 0)
+                ? () {
+                    Navigator.of(sheetContext).pop();
+                    _removeSelected();
+                  }
+                : () {},
+            child: const Text('移除所选'),
+          ),
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: collection.busy
+                ? () {}
+                : () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_clearCandidates());
+                  },
+            child: const Text('清空候选'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
+        ),
+      ),
+    );
+  }
+
   Future<void> _clearCandidates() async {
     if (collection.busy || collection.candidates.isEmpty) return;
     final confirmed = await showDestructiveConfirmDialog(
@@ -428,7 +469,8 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
       IconButton(
         tooltip: '上一张',
         onPressed: _index > 0 ? () => _step(-1) : null,
-        icon: const Icon(Icons.chevron_left_rounded),
+        icon: Icon(_adaptiveIcon(
+            context, Icons.chevron_left_rounded, CupertinoIcons.chevron_left)),
       ),
       Text(
         '${_index + 1} / ${collection.candidates.length}',
@@ -439,7 +481,8 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
         onPressed: _index < collection.candidates.length - 1
             ? () => _step(1)
             : null,
-        icon: const Icon(Icons.chevron_right_rounded),
+        icon: Icon(_adaptiveIcon(
+            context, Icons.chevron_right_rounded, CupertinoIcons.chevron_right)),
       ),
     ],
   );
@@ -482,42 +525,56 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
           ),
         ),
         if (current != null)
-          KazumiMenuButton(
-            animated: true,
-            enabled: !collection.busy,
-            builder: (context, toggle) => IconButton(
-              tooltip: '管理截图',
-              icon: const Icon(Icons.more_vert_rounded),
-              onPressed: toggle,
-            ),
-            menuChildren: [
-              KazumiMenuItem(
-                label: '移除所选',
-                onPressed: !collection.busy && collection.selectedCount > 0
-                    ? _removeSelected
-                    : null,
+          Builder(builder: (context) {
+            if (usesAppleDesign(context)) {
+              return IconButton(
+                tooltip: '管理截图',
+                onPressed: () => _openManageSheet(context),
+                icon: const Icon(CupertinoIcons.ellipsis),
+              );
+            }
+            return KazumiMenuButton(
+              animated: true,
+              enabled: !collection.busy,
+              builder: (context, toggle) => IconButton(
+                tooltip: '管理截图',
+                icon: const Icon(Icons.more_vert_rounded),
+                onPressed: toggle,
               ),
-              KazumiMenuItem(
-                label: '清空候选',
-                onPressed: collection.busy
-                    ? null
-                    : () => unawaited(_clearCandidates()),
-              ),
-            ],
-          ),
+              menuChildren: [
+                KazumiMenuItem(
+                  label: '移除所选',
+                  onPressed: !collection.busy && collection.selectedCount > 0
+                      ? _removeSelected
+                      : null,
+                ),
+                KazumiMenuItem(
+                  label: '清空候选',
+                  onPressed: collection.busy
+                      ? null
+                      : () => unawaited(_clearCandidates()),
+                ),
+              ],
+            );
+          }),
         if (current != null)
           IconButton(
             tooltip: _zoomed ? '还原大小' : '放大查看',
             onPressed: _toggleZoom,
             icon: Icon(
-              _zoomed ? Icons.zoom_out_rounded : Icons.zoom_in_rounded,
+              _adaptiveIcon(
+                context,
+                _zoomed ? Icons.zoom_out_rounded : Icons.zoom_in_rounded,
+                _zoomed ? CupertinoIcons.zoom_out : CupertinoIcons.zoom_in,
+              ),
             ),
           ),
         Observer(
           builder: (context) => IconButton(
             tooltip: '返回播放',
             onPressed: collection.saving ? null : _close,
-            icon: const Icon(Icons.close_rounded),
+            icon: Icon(_adaptiveIcon(
+                context, Icons.close_rounded, CupertinoIcons.xmark)),
           ),
         ),
       ],
@@ -610,9 +667,15 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
           style: _toggleStyle(selected: selected),
           onPressed: collection.saving ? null : _toggle,
           icon: Icon(
-            selected
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
+            _adaptiveIcon(
+              context,
+              selected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              selected
+                  ? CupertinoIcons.checkmark_circle_fill
+                  : CupertinoIcons.circle,
+            ),
             size: 20,
           ),
           label: Text(selected ? '已选中' : '选择这张'),
@@ -664,7 +727,8 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
                 tooltip: '关闭提示',
                 color: colors.onInverseSurface,
                 onPressed: () => setState(() => _notice = null),
-                icon: const Icon(Icons.close_rounded, size: 20),
+                icon: Icon(_adaptiveIcon(
+                    context, Icons.close_rounded, CupertinoIcons.xmark), size: 20),
               ),
             ],
           ),
@@ -695,7 +759,8 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.save_alt_rounded, size: 20),
+              : Icon(_adaptiveIcon(context, Icons.save_alt_rounded,
+                  CupertinoIcons.square_arrow_down), size: 20),
           label: Text(
             collection.saving
                 ? '${collection.saveCompleted}/${collection.saveTotal}'
@@ -1025,7 +1090,8 @@ class _FrameThumbnail extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.all(2),
                             child: Icon(
-                              Icons.check_rounded,
+                              _adaptiveIcon(
+                                  context, Icons.check_rounded, CupertinoIcons.checkmark),
                               size: 14,
                               color: colors.onPrimary,
                             ),

@@ -1,15 +1,20 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/play_pause_icon.dart';
 import 'package:kazumi/bean/widget/two_pane_layout.dart';
 import 'package:kazumi/modules/download/download_module.dart';
 import 'package:kazumi/pages/download/download_controller.dart';
 import 'package:kazumi/pages/download/download_detail_page.dart';
 import 'package:kazumi/pages/download/download_widgets.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/format.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 class DownloadPage extends StatefulWidget {
   const DownloadPage({
@@ -91,13 +96,7 @@ class _DownloadPageState extends State<DownloadPage> {
     final showToggleAll = unfinished.length > 1;
     return Scaffold(
       floatingActionButton: showToggleAll
-          ? FloatingActionButton.extended(
-              onPressed: summary.isActive
-                  ? _controller.pauseAllDownloads
-                  : () => _resumeAll(unfinished),
-              icon: PlayPauseIcon(playing: summary.isActive, iconSize: 24),
-              label: Text(summary.isActive ? '全部暂停' : '全部继续'),
-            )
+          ? _toggleAllButton(context, summary, unfinished)
           : null,
       body: CustomScrollView(
         slivers: [
@@ -110,7 +109,11 @@ class _DownloadPageState extends State<DownloadPage> {
                 tooltip: '下载设置',
                 onPressed: () =>
                     context.pushNamed('/settings/download-settings'),
-                icon: const Icon(Icons.settings_rounded),
+                icon: Icon(
+                  usesAppleDesign(context)
+                      ? CupertinoIcons.gear
+                      : Icons.settings_rounded,
+                ),
               ),
             ],
           ),
@@ -131,6 +134,79 @@ class _DownloadPageState extends State<DownloadPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// iOS uses a floating capsule CTA (Liquid Glass when available) instead of
+  /// the Material extended FAB.
+  Widget _toggleAllButton(
+    BuildContext context,
+    DownloadSummary summary,
+    List<DownloadRecord> unfinished,
+  ) {
+    final onPressed = summary.isActive
+        ? _controller.pauseAllDownloads
+        : () => _resumeAll(unfinished);
+    if (!usesAppleDesign(context)) {
+      return FloatingActionButton.extended(
+        onPressed: onPressed,
+        icon: PlayPauseIcon(playing: summary.isActive, iconSize: 24),
+        label: Text(summary.isActive ? '全部暂停' : '全部继续'),
+      );
+    }
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final label = summary.isActive ? '全部暂停' : '全部继续';
+    if (isLiquidGlassEnabled(context)) {
+      return LiquidGlassCapsuleButton(
+        tooltip: label,
+        label: label,
+        icon: summary.isActive ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        sfSymbol: summary.isActive ? 'pause.fill' : 'play.fill',
+        width: 136,
+        height: 50,
+        iconSize: 18,
+        prominent: true,
+        onPressed: onPressed,
+      );
+    }
+    return IosPressFeedback(
+      onTap: () {
+        KazumiHaptics.play(KazumiHaptic.light);
+        onPressed();
+      },
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: colors.primary,
+          shape: const StadiumBorder(),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 50),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  summary.isActive
+                      ? CupertinoIcons.pause_fill
+                      : CupertinoIcons.play_fill,
+                  size: 18,
+                  color: colors.onPrimary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.onPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

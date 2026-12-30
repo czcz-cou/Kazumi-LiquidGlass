@@ -1,5 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/pages/onboarding/onboarding_step_layout.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class UpdateSourceStep extends StatelessWidget {
   const UpdateSourceStep({
@@ -34,6 +37,7 @@ class UpdateSourceStep extends StatelessWidget {
                 value: true,
                 selected: useGithubUpdate,
                 recommended: true,
+                onTap: () => onChanged(true),
               ),
               const SizedBox(height: 12),
               _OptionCard(
@@ -42,6 +46,7 @@ class UpdateSourceStep extends StatelessWidget {
                 description: '由 F-Droid 商店管理更新，应用内不再自动检查。',
                 value: false,
                 selected: !useGithubUpdate,
+                onTap: () => onChanged(false),
               ),
               const OnboardingHint(text: '可在「设置 → 更新」中调整。'),
             ],
@@ -57,6 +62,7 @@ class _OptionCard extends StatelessWidget {
     required this.description,
     required this.value,
     required this.selected,
+    required this.onTap,
     this.recommended = false,
   });
 
@@ -65,6 +71,7 @@ class _OptionCard extends StatelessWidget {
   final String description;
   final bool value;
   final bool selected;
+  final VoidCallback onTap;
   final bool recommended;
 
   @override
@@ -73,6 +80,77 @@ class _OptionCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final foreground =
         selected ? colors.onSecondaryContainer : colors.onSurface;
+    final apple = usesAppleDesign(context);
+    final titleWrap = Wrap(
+      spacing: 10,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(title,
+            style: theme.textTheme.titleLarge?.copyWith(
+                color: foreground, fontWeight: FontWeight.w700)),
+        if (recommended)
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: ShapeDecoration(
+                color: colors.tertiaryContainer,
+                shape: const StadiumBorder()),
+            child: Text('推荐',
+                style: theme.textTheme.labelMedium
+                    ?.copyWith(color: colors.onTertiaryContainer)),
+          ),
+      ],
+    );
+    final subtitle = Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(description,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: selected ? foreground : colors.onSurfaceVariant,
+            height: 1.5,
+          )),
+    );
+    if (apple) {
+      return AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        curve: Curves.easeInOutCubicEmphasized,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: selected
+              ? colors.secondaryContainer
+              : colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? colors.secondary : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: IosPressFeedback(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 28, color: foreground),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [titleWrap, subtitle],
+                  ),
+                ),
+                if (selected)
+                  Icon(CupertinoIcons.checkmark,
+                      color: colors.secondary, size: 22),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -96,35 +174,8 @@ class _OptionCard extends StatelessWidget {
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           secondary: Icon(icon, size: 28, color: foreground),
-          title: Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(title,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                      color: foreground, fontWeight: FontWeight.w700)),
-              if (recommended)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: ShapeDecoration(
-                      color: colors.tertiaryContainer,
-                      shape: const StadiumBorder()),
-                  child: Text('推荐',
-                      style: theme.textTheme.labelMedium
-                          ?.copyWith(color: colors.onTertiaryContainer)),
-                ),
-            ],
-          ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(description,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: selected ? foreground : colors.onSurfaceVariant,
-                  height: 1.5,
-                )),
-          ),
+          title: titleWrap,
+          subtitle: subtitle,
         ),
       ),
     );

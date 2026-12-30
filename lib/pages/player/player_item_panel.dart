@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:canvas_danmaku/models/danmaku_content_item.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/bean/widget/play_pause_icon.dart';
 import 'package:kazumi/pages/player/player_adjustment_hud.dart';
@@ -22,6 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:kazumi/services/player/remote.dart';
 import 'package:kazumi/bean/appbar/drag_to_move_bar.dart' as dtb;
 import 'package:kazumi/pages/settings/danmaku/danmaku_settings_sheet.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
 import 'package:kazumi/utils/device.dart';
 import 'package:kazumi/services/player/timed_shutdown_service.dart';
@@ -29,6 +32,20 @@ import 'package:kazumi/utils/format.dart';
 import 'package:kazumi/pages/player/player_transport_bar.dart';
 import 'package:kazumi/pages/player/player_screenshot_controls.dart';
 import 'package:kazumi/pages/player/player_progress_bar.dart';
+
+/// One selectable panel action, shared by the Material popup menu and the
+/// Apple action sheet so both branches keep the same label/selection/handler.
+class _PanelAction {
+  const _PanelAction({
+    required this.label,
+    required this.onPressed,
+    this.selected,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool? selected;
+}
 
 class PlayerItemPanel extends StatefulWidget {
   const PlayerItemPanel({
@@ -197,6 +214,11 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
     }
   }
 
+  /// Resolves to the Apple SF Symbol analogue on Apple platforms, keeping the
+  /// Material icon everywhere else.
+  IconData _adaptiveIcon(IconData material, IconData cupertino) =>
+      usesAppleDesign(context) ? cupertino : material;
+
   /// Only undoes a pause this editor created, and only when nothing else owns
   /// playback: no destination sheet, no app in the background (desktop window
   /// switches report inactive), and no dialog on top.
@@ -221,31 +243,97 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
     );
   }
 
+  void _handleDanmakuTapOutside(PointerDownEvent event) {
+    // Only a primary press dismisses the composer and resumes.
+    if ((event.buttons & kPrimaryButton) == 0) {
+      ContextMenuController.removeAny();
+      return;
+    }
+    textFieldFocus.unfocus();
+    widget.keyboardFocus.requestFocus();
+  }
+
   Widget get _danmakuTextField {
     return Observer(builder: (context) {
-      return PlayerPanelHoldFocusRegion(
-          acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
-          child: Container(
-            constraints: isDesktop()
-                ? const BoxConstraints(maxWidth: 500, maxHeight: 33)
-                : const BoxConstraints(maxHeight: 33),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: TextField(
+      final apple = usesAppleDesign(context);
+      final danmakuOn = playerController.danmaku.danmakuOn;
+      final fontSize = (isDesktop() ? 15 : 13).toDouble();
+      final hintText = danmakuOn ? '发个友善的弹幕见证当下' : '已关闭弹幕';
+      final sendLabelStyle = TextStyle(
+        fontSize: fontSize,
+        color: danmakuOn
+            ? Theme.of(context).colorScheme.onPrimaryContainer
+            : Colors.white60,
+      );
+      final Widget sendButton = apple
+          ? CupertinoButton(
+              padding: EdgeInsets.symmetric(horizontal: isDesktop() ? 12 : 14),
+              minimumSize: const Size(0, 33),
+              color: danmakuOn
+                  ? Theme.of(context).colorScheme.primaryContainer
+                  : Colors.white24,
+              borderRadius: BorderRadius.circular(20),
+              onPressed: danmakuOn
+                  ? () {
+                      unawaited(_submitDanmakuText(textController.text));
+                    }
+                  : null,
+              child: Text('发送', style: sendLabelStyle),
+            )
+          : TextButton(
+              onPressed: danmakuOn
+                  ? () {
+                      unawaited(_submitDanmakuText(textController.text));
+                    }
+                  : null,
+              style: TextButton.styleFrom(
+                foregroundColor: sendLabelStyle.color,
+                backgroundColor: danmakuOn
+                    ? Theme.of(context).colorScheme.primaryContainer
+                    : Theme.of(context).disabledColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius:
+                      BorderRadius.circular(isDesktop() ? 8 : 20),
+                ),
+              ),
+              child: const Text('发送'),
+            );
+      final Widget field = apple
+          ? CupertinoTextField(
+              focusNode: textFieldFocus,
+              style: TextStyle(fontSize: fontSize, color: Colors.white),
+              controller: textController,
+              enabled: danmakuOn,
+              placeholder: hintText,
+              placeholderStyle:
+                  TextStyle(fontSize: fontSize, color: Colors.white60),
+              padding: EdgeInsets.symmetric(
+                  vertical: 8, horizontal: isDesktop() ? 8 : 12),
+              decoration: BoxDecoration(
+                color: Colors.white38,
+                borderRadius:
+                    BorderRadius.all(Radius.circular(isDesktop() ? 8 : 20)),
+              ),
+              suffix: sendButton,
+              onSubmitted: (msg) {
+                unawaited(_submitDanmakuText(msg));
+              },
+              onTapOutside: _handleDanmakuTapOutside,
+            )
+          : TextField(
               focusNode: textFieldFocus,
               style: TextStyle(
-                  fontSize: isDesktop() ? 15 : 13, color: Colors.white),
+                  fontSize: fontSize, color: Colors.white),
               controller: textController,
               textAlignVertical: TextAlignVertical.center,
               decoration: InputDecoration(
-                enabled: playerController.danmaku.danmakuOn,
+                enabled: danmakuOn,
                 filled: true,
                 fillColor: Colors.white38,
                 floatingLabelBehavior: FloatingLabelBehavior.never,
-                hintText: playerController.danmaku.danmakuOn
-                    ? '发个友善的弹幕见证当下'
-                    : '已关闭弹幕',
-                hintStyle: TextStyle(
-                    fontSize: isDesktop() ? 15 : 13, color: Colors.white60),
+                hintText: hintText,
+                hintStyle:
+                    TextStyle(fontSize: fontSize, color: Colors.white60),
                 alignLabelWithHint: true,
                 contentPadding: EdgeInsets.symmetric(
                     vertical: 8, horizontal: isDesktop() ? 8 : 12),
@@ -257,78 +345,82 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
                 suffixIconConstraints: const BoxConstraints(minWidth: 0),
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextButton(
-                      onPressed: () {
-                        unawaited(_submitDanmakuText(textController.text));
-                      },
-                      style: TextButton.styleFrom(
-                        foregroundColor: playerController.danmaku.danmakuOn
-                            ? Theme.of(context).colorScheme.onPrimaryContainer
-                            : Colors.white60,
-                        backgroundColor: playerController.danmaku.danmakuOn
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : Theme.of(context).disabledColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(isDesktop() ? 8 : 20),
-                        ),
-                      ),
-                      child: const Text('发送'),
-                    ),
-                  ],
+                  children: [sendButton],
                 ),
               ),
               onSubmitted: (msg) {
                 unawaited(_submitDanmakuText(msg));
               },
-              onTapOutside: (event) {
-                // Only a primary press dismisses the composer and resumes.
-                if ((event.buttons & kPrimaryButton) == 0) {
-                  ContextMenuController.removeAny();
-                  return;
-                }
-                textFieldFocus.unfocus();
-                widget.keyboardFocus.requestFocus();
-              },
-            ),
+              onTapOutside: _handleDanmakuTapOutside,
+            );
+      return PlayerPanelHoldFocusRegion(
+          acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
+          child: Container(
+            constraints: isDesktop()
+                ? const BoxConstraints(maxWidth: 500, maxHeight: 33)
+                : const BoxConstraints(maxHeight: 33),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: field,
           ));
     });
   }
 
+  void _applyForwardTime(String input) {
+    if (input.isNotEmpty) {
+      playerController.setButtonForwardTime(int.parse(input));
+    }
+  }
+
   void _showForwardChange() {
-    KazumiDialog.show(builder: (context) {
+    KazumiDialog.show(builder: (dialogContext) {
       var input = '';
-      return AlertDialog(
-        title: const Text('跳过秒数'),
-        content: TextField(
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-          ],
-          decoration: InputDecoration(
-            floatingLabelBehavior: FloatingLabelBehavior.never,
-            labelText: playerController.playback.buttonSkipTime.toString(),
-          ),
-          onChanged: (value) {
-            input = value;
-          },
+      final apple = usesAppleDesign(dialogContext);
+      final placeholder =
+          playerController.playback.buttonSkipTime.toString();
+      final Widget field = apple
+          ? CupertinoTextField(
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              placeholder: placeholder,
+              onChanged: (value) => input = value,
+              onSubmitted: (_) {
+                _applyForwardTime(input);
+                KazumiDialog.dismiss();
+              },
+            )
+          : TextField(
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              decoration: InputDecoration(
+                floatingLabelBehavior: FloatingLabelBehavior.never,
+                labelText: placeholder,
+              ),
+              onChanged: (value) {
+                input = value;
+              },
+            );
+      return KazumiAlertDialog(
+        title: '跳过秒数',
+        content: Padding(
+          padding: EdgeInsets.symmetric(vertical: apple ? 8 : 0),
+          child: field,
         ),
-        actions: <Widget>[
-          TextButton(
+        actions: [
+          KazumiAlertAction(
+            label: '取消',
             onPressed: () => KazumiDialog.dismiss(),
-            child: Text(
-              '取消',
-              style: TextStyle(color: Theme.of(context).colorScheme.outline),
-            ),
           ),
-          TextButton(
+          KazumiAlertAction(
+            label: '确定',
+            isDefault: true,
             onPressed: () {
-              if (input.isNotEmpty) {
-                playerController.setButtonForwardTime(int.parse(input));
-              }
+              _applyForwardTime(input);
               KazumiDialog.dismiss();
             },
-            child: const Text('确定'),
           ),
         ],
       );
@@ -605,7 +697,117 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
     );
   }
 
-  List<Widget> _choiceItems<T>(
+  void _castRemote() {
+    // Renderers fetch the URL themselves: they cannot reach
+    // a file on this device or send the rule's Referer.
+    if (playerController.isLocalPlayback) {
+      KazumiDialog.showToast(message: '暂不支持离线视频');
+      return;
+    }
+    if (playerController.referer.isNotEmpty) {
+      KazumiDialog.showToast(message: '暂不支持该规则');
+      return;
+    }
+    final needRestart = playerController.playback.playing;
+    playerController.pause();
+    RemotePlay()
+        .castVideo(playerController.videoUrl,
+            title: playerController.mediaTitle)
+        .whenComplete(() {
+      if (mounted && needRestart) {
+        playerController.play();
+      }
+    });
+  }
+
+  List<_PanelAction> get _timerActions => [
+        _PanelAction(
+          label: '不开启',
+          selected: !TimedShutdownService().isActive,
+          onPressed: TimedShutdownService().cancel,
+        ),
+        for (final int minutes in [15, 30, 60])
+          _PanelAction(
+            label: '$minutes 分钟',
+            selected: TimedShutdownService().setMinutes == minutes,
+            onPressed: () {
+              TimedShutdownService().start(minutes,
+                  onExpired: widget.pauseForTimedShutdown);
+              KazumiDialog.showToast(
+                message:
+                    '已设置 ${TimedShutdownService().formatMinutesToDisplay(minutes)} 后定时关闭',
+              );
+            },
+          ),
+        _PanelAction(
+          label: '自定义',
+          onPressed: () {
+            TimedShutdownService.showCustomTimerDialog(
+              onExpired: widget.pauseForTimedShutdown,
+            );
+          },
+        ),
+      ];
+
+  List<_PanelAction> _mainMenuActions(bool compact) {
+    final actions = <_PanelAction>[];
+    if (compact) {
+      actions.add(_PanelAction(
+        label: '视频比例',
+        onPressed: () =>
+            _openAppleActionSheet(context, _aspectRatioItems, title: '视频比例'),
+      ));
+      actions.add(_PanelAction(
+        label: '倍速',
+        onPressed: () =>
+            _openAppleActionSheet(context, _speedItems, title: '倍速'),
+      ));
+      actions.add(_PanelAction(
+        label: '超分辨率',
+        onPressed: widget.showSuperResolutionDialog,
+      ));
+      actions.add(_PanelAction(
+        label: '一起看',
+        onPressed: widget.showSyncPlayPanel,
+      ));
+    }
+    actions.add(_PanelAction(
+      label: '弹幕切换',
+      onPressed: widget.showDanmakuSwitch,
+    ));
+    if (compact) {
+      actions.add(_PanelAction(
+        label: '弹幕设置',
+        onPressed: _showDanmakuSettings,
+      ));
+    }
+    actions.add(_PanelAction(
+      label: '视频详情',
+      onPressed: widget.showVideoInfo,
+    ));
+    actions.add(_PanelAction(
+      label: '远程投屏',
+      onPressed: _castRemote,
+    ));
+    actions.add(_PanelAction(
+      label: '外部播放',
+      onPressed: playerController.launchExternalPlayer,
+    ));
+    actions.add(_PanelAction(
+      label: '定时关闭',
+      onPressed: () =>
+          _openAppleActionSheet(context, _timerActions, title: '定时关闭'),
+    ));
+    if (!compact) {
+      actions.add(_PanelAction(
+        label: '一起看',
+        onPressed: widget.showSyncPlayPanel,
+      ));
+    }
+    return actions;
+  }
+
+  List<_PanelAction> _panelActions<T>(
     Iterable<T> values, {
     required String Function(T) label,
     required bool Function(T) selected,
@@ -613,39 +815,100 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
   }) =>
       [
         for (final value in values)
-          KazumiMenuItem(
+          _PanelAction(
             onPressed: () => onSelected(value),
             label: label(value),
             selected: selected(value),
           ),
       ];
 
-  List<Widget> get _aspectRatioItems => _choiceItems(
+  List<Widget> _choiceMenuChildren(List<_PanelAction> actions) => [
+        for (final action in actions)
+          KazumiMenuItem(
+            onPressed: action.onPressed,
+            label: action.label,
+            selected: action.selected,
+          ),
+      ];
+
+  List<_PanelAction> get _aspectRatioItems => _panelActions(
         PlayerAspectRatio.values,
         label: (value) => value.label,
         selected: (value) => value == playerController.panel.aspectRatioMode,
         onSelected: (value) => playerController.panel.aspectRatioMode = value,
       );
 
-  List<Widget> get _speedItems => _choiceItems(
+  List<_PanelAction> get _speedItems => _panelActions(
         defaultPlaySpeedList,
         label: (value) => '${value}x',
         selected: (value) => value == playerController.playback.playerSpeed,
         onSelected: widget.setPlaybackSpeed,
       );
 
+  Future<void> _openAppleActionSheet(
+    BuildContext context,
+    List<_PanelAction> actions, {
+    String? title,
+  }) async {
+    widget.onMenuVisibilityChanged(true);
+    final hold = widget.acquirePlayerPanelHold();
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: title == null ? null : Text(title),
+        actions: [
+          for (final action in actions)
+            CupertinoActionSheetAction(
+              onPressed: action.onPressed == null
+                  ? () {}
+                  : () {
+                      Navigator.of(sheetContext).pop();
+                      action.onPressed!();
+                    },
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (action.selected == true) ...[
+                    const Icon(CupertinoIcons.checkmark, size: 18),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(action.label),
+                ],
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
+        ),
+      ),
+    );
+    hold.release();
+    widget.onMenuVisibilityChanged(false);
+  }
+
   Widget _menuButton(
           {required Widget child,
-          required List<Widget> items,
-          String? tooltip}) =>
-      PlayerPanelHoldMenuAnchor(
-        acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
-        onVisibilityChanged: widget.onMenuVisibilityChanged,
-        builder: (context, toggle) => tooltip == null
-            ? TextButton(onPressed: toggle, child: child)
-            : IconButton(onPressed: toggle, icon: child, tooltip: tooltip),
-        menuChildren: items,
+          required List<_PanelAction> items,
+          String? tooltip}) {
+    if (usesAppleDesign(context)) {
+      return IconButton(
+        onPressed: () => _openAppleActionSheet(context, items),
+        icon: child,
+        tooltip: tooltip,
       );
+    }
+    return PlayerPanelHoldMenuAnchor(
+      acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
+      onVisibilityChanged: widget.onMenuVisibilityChanged,
+      builder: (context, toggle) => tooltip == null
+          ? TextButton(onPressed: toggle, child: child)
+          : IconButton(onPressed: toggle, icon: child, tooltip: tooltip),
+      menuChildren: _choiceMenuChildren(items),
+    );
+  }
 
   Widget get _danmakuSettingsButton => IconButton(
         onPressed: _showDanmakuSettings,
@@ -715,7 +978,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
         if (widget.onToggleSidePanel != null)
           IconButton(
             color: Colors.white,
-            icon: const Icon(Icons.menu_open_rounded),
+            icon: Icon(_adaptiveIcon(
+                Icons.menu_open_rounded, CupertinoIcons.sidebar_right)),
             tooltip: '选集面板',
             onPressed: widget.onToggleSidePanel,
           ),
@@ -748,7 +1012,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
             ),
             nextEpisode: IconButton(
               color: Colors.white,
-              icon: const Icon(Icons.skip_next_rounded),
+              icon: Icon(_adaptiveIcon(
+                  Icons.skip_next_rounded, CupertinoIcons.forward_end_fill)),
               tooltip: '下一集',
               onPressed: widget.onNextEpisode,
             ),
@@ -791,9 +1056,14 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
     }
     return IconButton(
       color: Colors.white,
-      icon: Icon(videoPageController.isFullscreen
-          ? Icons.fullscreen_exit_rounded
-          : Icons.fullscreen_rounded),
+      icon: Icon(_adaptiveIcon(
+        videoPageController.isFullscreen
+            ? Icons.fullscreen_exit_rounded
+            : Icons.fullscreen_rounded,
+        videoPageController.isFullscreen
+            ? CupertinoIcons.fullscreen_exit
+            : CupertinoIcons.fullscreen,
+      )),
       tooltip: videoPageController.isFullscreen ? '退出全屏' : '全屏',
       onPressed: widget.handleFullscreen,
     );
@@ -817,7 +1087,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
             children: [
               IconButton(
                 color: Colors.white,
-                icon: const Icon(Icons.arrow_back_rounded),
+                icon: Icon(_adaptiveIcon(
+                    Icons.arrow_back_rounded, CupertinoIcons.back)),
                 tooltip: '返回',
                 onPressed: widget.onBackPressed,
               ),
@@ -875,110 +1146,76 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
                 acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
                 bangumiItem: videoPageController.bangumiItem,
               ),
-              PlayerPanelHoldMenuAnchor(
-                acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
-                onVisibilityChanged: widget.onMenuVisibilityChanged,
-                builder: (context, toggle) {
+              Builder(builder: (context) {
+                if (usesAppleDesign(context)) {
                   return IconButton(
-                    onPressed: toggle,
+                    onPressed: () =>
+                        _openAppleActionSheet(context, _mainMenuActions(compact)),
                     tooltip: '更多选项',
                     icon: const Icon(
-                      Icons.more_vert,
+                      CupertinoIcons.ellipsis,
                       color: Colors.white,
                     ),
                   );
-                },
-                menuChildren: [
-                  if (compact) ...[
-                    SubmenuButton(
-                        menuChildren: _aspectRatioItems,
-                        child: const Text('视频比例')),
-                    SubmenuButton(
-                        menuChildren: _speedItems, child: const Text('倍速')),
-                    KazumiMenuItem(
-                      onPressed: widget.showSuperResolutionDialog,
-                      label: '超分辨率',
-                    ),
-                    _syncPlayMenuItem,
-                  ],
-                  KazumiMenuItem(
-                    onPressed: widget.showDanmakuSwitch,
-                    label: '弹幕切换',
-                  ),
-                  if (compact) _danmakuSettingsMenuItem,
-                  KazumiMenuItem(
-                    onPressed: widget.showVideoInfo,
-                    label: '视频详情',
-                  ),
-                  KazumiMenuItem(
-                    onPressed: () {
-                      // Renderers fetch the URL themselves: they cannot reach
-                      // a file on this device or send the rule's Referer.
-                      if (playerController.isLocalPlayback) {
-                        KazumiDialog.showToast(message: '暂不支持离线视频');
-                        return;
-                      }
-                      if (playerController.referer.isNotEmpty) {
-                        KazumiDialog.showToast(message: '暂不支持该规则');
-                        return;
-                      }
-                      final needRestart = playerController.playback.playing;
-                      playerController.pause();
-                      RemotePlay()
-                          .castVideo(playerController.videoUrl,
-                              title: playerController.mediaTitle)
-                          .whenComplete(() {
-                        if (mounted && needRestart) {
-                          playerController.play();
-                        }
-                      });
-                    },
-                    label: '远程投屏',
-                  ),
-                  KazumiMenuItem(
-                    onPressed: playerController.launchExternalPlayer,
-                    label: '外部播放',
-                  ),
-                  SubmenuButton(
-                    menuChildren: [
-                      KazumiMenuItem(
-                        onPressed: TimedShutdownService().cancel,
-                        label: '不开启',
-                        selected: !TimedShutdownService().isActive,
+                }
+                return PlayerPanelHoldMenuAnchor(
+                  acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
+                  onVisibilityChanged: widget.onMenuVisibilityChanged,
+                  builder: (context, toggle) {
+                    return IconButton(
+                      onPressed: toggle,
+                      tooltip: '更多选项',
+                      icon: const Icon(
+                        Icons.more_vert,
+                        color: Colors.white,
                       ),
-                      for (final int minutes in [15, 30, 60])
-                        KazumiMenuItem(
-                          onPressed: () {
-                            TimedShutdownService().start(minutes,
-                                onExpired: widget.pauseForTimedShutdown);
-                            KazumiDialog.showToast(
-                                message:
-                                    '已设置 ${TimedShutdownService().formatMinutesToDisplay(minutes)} 后定时关闭');
-                          },
-                          label: '$minutes 分钟',
-                          selected:
-                              TimedShutdownService().setMinutes == minutes,
-                        ),
+                    );
+                  },
+                  menuChildren: [
+                    if (compact) ...[
+                      SubmenuButton(
+                          menuChildren: _choiceMenuChildren(_aspectRatioItems),
+                          child: const Text('视频比例')),
+                      SubmenuButton(
+                          menuChildren: _choiceMenuChildren(_speedItems),
+                          child: const Text('倍速')),
                       KazumiMenuItem(
-                        onPressed: () {
-                          TimedShutdownService.showCustomTimerDialog(
-                            onExpired: widget.pauseForTimedShutdown,
-                          );
-                        },
-                        label: '自定义',
+                        onPressed: widget.showSuperResolutionDialog,
+                        label: '超分辨率',
                       ),
+                      _syncPlayMenuItem,
                     ],
-                    child: Observer(
-                      builder: (context) => Text(
-                        TimedShutdownService().remainingSeconds > 0
-                            ? "定时关闭 (${TimedShutdownService().formatRemainingTime()})"
-                            : "定时关闭",
+                    KazumiMenuItem(
+                      onPressed: widget.showDanmakuSwitch,
+                      label: '弹幕切换',
+                    ),
+                    if (compact) _danmakuSettingsMenuItem,
+                    KazumiMenuItem(
+                      onPressed: widget.showVideoInfo,
+                      label: '视频详情',
+                    ),
+                    KazumiMenuItem(
+                      onPressed: _castRemote,
+                      label: '远程投屏',
+                    ),
+                    KazumiMenuItem(
+                      onPressed: playerController.launchExternalPlayer,
+                      label: '外部播放',
+                    ),
+                    SubmenuButton(
+                      menuChildren: _choiceMenuChildren(_timerActions),
+                      child: Observer(
+                        builder: (context) => Text(
+                          TimedShutdownService().remainingSeconds > 0
+                              ? "定时关闭 (${TimedShutdownService().formatRemainingTime()})"
+                              : "定时关闭",
+                        ),
                       ),
                     ),
-                  ),
-                  if (!compact) _syncPlayMenuItem,
-                ],
-              ),
+                    if (!compact) _syncPlayMenuItem,
+                  ],
+                );
+              }),
             ],
           ),
         ),
@@ -1000,8 +1237,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
             const Spacer(),
             if (!playerController.panel.lockPanel)
               IconButton(
-                icon: const Icon(
-                  Icons.photo_camera_outlined,
+                icon: Icon(
+                  _adaptiveIcon(Icons.photo_camera_outlined, CupertinoIcons.camera),
                   color: Colors.white,
                 ),
                 tooltip: '截图',
@@ -1009,9 +1246,14 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
               ),
             IconButton(
               icon: Icon(
-                playerController.panel.lockPanel
-                    ? Icons.lock_outline
-                    : Icons.lock_open,
+                _adaptiveIcon(
+                  playerController.panel.lockPanel
+                      ? Icons.lock_outline
+                      : Icons.lock_open,
+                  playerController.panel.lockPanel
+                      ? CupertinoIcons.lock
+                      : CupertinoIcons.lock_open,
+                ),
                 color: Colors.white,
               ),
               tooltip: playerController.panel.lockPanel ? '解锁面板' : '锁定面板',

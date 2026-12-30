@@ -33,6 +33,9 @@ class _TimelineOptionsButton extends StatelessWidget {
     );
     final summary = '${sort.label}，'
         '${filterCount > 0 ? '已启用 $filterCount 项筛选' : '未启用筛选'}';
+    final tuneIcon = usesAppleDesign(context)
+        ? CupertinoIcons.slider_horizontal_3
+        : Icons.tune_rounded;
     if (isLiquidGlassEnabled(context)) {
       final glassLabel = compact
           ? null
@@ -41,7 +44,7 @@ class _TimelineOptionsButton extends StatelessWidget {
         child: LiquidGlassCapsuleButton(
           tooltip: '$_timelineOptionsTitle：$summary',
           onPressed: onPressed,
-          icon: Icons.tune_rounded,
+          icon: tuneIcon,
           sfSymbol: 'slider.horizontal.3',
           label: glassLabel,
           width: compact ? 40 : (filterCount > 0 ? 136 : 118),
@@ -53,7 +56,7 @@ class _TimelineOptionsButton extends StatelessWidget {
     final icon = Badge(
       isLabelVisible: filterCount > 0,
       label: Text('$filterCount'),
-      child: const Icon(Icons.tune_rounded, size: 20),
+      child: Icon(tuneIcon, size: 20),
     );
     return Semantics(
       label: _timelineOptionsTitle,
@@ -75,6 +78,80 @@ class _TimelineOptionsButton extends StatelessWidget {
                 icon: icon,
                 label: Text(sort.label, maxLines: 1),
               ),
+      ),
+    );
+  }
+}
+
+/// iOS 观感的排序胶囊：浅灰轨道底，选中时染成系统蓝浅底。
+class _TimelineSortPill extends StatelessWidget {
+  const _TimelineSortPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final design = KazumiDesignTokens.of(context);
+    final colors = theme.colorScheme;
+    final background = selected ? colors.primaryContainer : design.secondaryFill;
+    final foreground =
+        selected ? colors.onPrimaryContainer : colors.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          overlayColor: KazumiDesignTokens.rowOverlay(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text(
+              label,
+              style: TextStyle(color: foreground),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// iOS 观感的开关行：标题居左，自适应开关居右。
+class _TimelineSwitchRow extends StatelessWidget {
+  const _TimelineSwitchRow({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SplitListRow(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Row(
+          children: [
+            Expanded(child: Text(title)),
+            Switch.adaptive(
+              value: value,
+              onChanged: onChanged,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -107,11 +184,17 @@ class _TimelineOptionsSheet extends StatelessWidget {
                     runSpacing: 8,
                     children: [
                       for (final option in TimelineSort.values)
-                        ChoiceChip(
-                          label: Text(option.label),
-                          selected: controller.sort == option,
-                          onSelected: (_) => controller.changeSort(option),
-                        ),
+                        usesAppleDesign(context)
+                            ? _TimelineSortPill(
+                                label: option.label,
+                                selected: controller.sort == option,
+                                onTap: () => controller.changeSort(option),
+                              )
+                            : ChoiceChip(
+                                label: Text(option.label),
+                                selected: controller.sort == option,
+                                onSelected: (_) => controller.changeSort(option),
+                              ),
                     ],
                   ),
                 ),
@@ -136,14 +219,21 @@ class _TimelineOptionsSheet extends StatelessWidget {
                         controller.setOnlyShowWatchingBangumis,
                       ),
                     ])
-                      Builder(
-                        builder: (context) => SwitchListTile(
-                          statesController: SplitListRow.statesOf(context),
-                          title: Text(title),
-                          value: value,
-                          onChanged: onChanged,
-                        ),
-                      ),
+                      usesAppleDesign(context)
+                          ? _TimelineSwitchRow(
+                              title: title,
+                              value: value,
+                              onChanged: onChanged,
+                            )
+                          : Builder(
+                              builder: (context) => SwitchListTile(
+                                statesController:
+                                    SplitListRow.statesOf(context),
+                                title: Text(title),
+                                value: value,
+                                onChanged: onChanged,
+                              ),
+                            ),
                   ],
                 ),
               ],

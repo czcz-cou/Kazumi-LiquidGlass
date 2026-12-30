@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
 
 import 'package:kazumi/pages/video/player_panel_layout.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 typedef EpisodeRange = ({int start, int end});
 
@@ -184,6 +185,49 @@ class _RangePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final apple = usesAppleDesign(context);
+    final fgColor =
+        selected ? colors.onSecondaryContainer : colors.onSurfaceVariant;
+    final bgColor = selected ? colors.secondaryContainer : colors.surfaceContainer;
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      color: fgColor,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+    if (apple) {
+      return Center(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          overlayColor: KazumiDesignTokens.rowOverlay(context),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showDot) ...[
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: colors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(label, style: labelStyle),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Center(
       child: ChoiceChip(
@@ -200,13 +244,7 @@ class _RangePill extends StatelessWidget {
         shape: selected
             ? const StadiumBorder()
             : RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        labelStyle: theme.textTheme.labelMedium?.copyWith(
-          color: selected
-              ? colors.onSecondaryContainer
-              : colors.onSurfaceVariant,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+        labelStyle: labelStyle,
         label: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

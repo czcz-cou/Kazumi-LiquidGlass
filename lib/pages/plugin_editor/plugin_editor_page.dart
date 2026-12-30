@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
@@ -19,6 +20,7 @@ import 'package:kazumi/plugins/plugins.dart';
 import 'package:kazumi/plugins/plugins_controller.dart';
 import 'package:kazumi/request/config/api_endpoints.dart';
 import 'package:kazumi/services/plugin/api_rule_engine.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 abstract final class _RuleEditorText {
   static const createRule = '新建规则';
@@ -447,6 +449,17 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
     (icon: Icons.tune_rounded, title: '高级'),
   ];
 
+  static IconData _adaptiveSectionIcon(BuildContext context, IconData fallback) {
+    if (!usesAppleDesign(context)) return fallback;
+    return switch (fallback) {
+      Icons.badge_rounded => CupertinoIcons.info,
+      Icons.search_rounded => CupertinoIcons.search,
+      Icons.video_library_rounded => CupertinoIcons.film,
+      Icons.tune_rounded => CupertinoIcons.slider_horizontal_3,
+      _ => fallback,
+    };
+  }
+
   String _summaryOf(int section) => switch (section) {
         0 => ruleHostOf(baseURLController.text),
         1 => [
@@ -486,7 +499,9 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
                 IconButton(
                   tooltip: _RuleEditorText.testRule,
                   onPressed: _saving ? null : _testRule,
-                  icon: const Icon(Icons.play_arrow_rounded),
+                  icon: Icon(usesAppleDesign(context)
+                      ? CupertinoIcons.play
+                      : Icons.play_arrow_rounded),
                 ),
             ],
           );
@@ -546,7 +561,9 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
           onPressed: _saving ? null : _save,
           child: _saving
               ? LoadingIndicator(size: 32, color: colors.onPrimary)
-              : const Icon(Icons.check_rounded),
+              : Icon(usesAppleDesign(context)
+                  ? CupertinoIcons.checkmark
+                  : Icons.check_rounded),
         ),
       ]),
     );
@@ -554,6 +571,7 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
 
   Widget _buildSectionList() {
     final colors = Theme.of(context).colorScheme;
+    final apple = usesAppleDesign(context);
     final style = StateActionButton.styleOf(context, medium: true);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -568,17 +586,39 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
             child: Semantics(
               selected: _section == index,
               child: Builder(
-                builder: (context) => ListTile(
-                  minTileHeight: 72,
-                  leading: Icon(section.icon,
-                      color: SplitListRow.contentColorOf(
-                          context, colors.onSurfaceVariant)),
-                  title: Text(section.title),
-                  subtitle: _summaryOf(index).isEmpty
-                      ? null
-                      : Text(_summaryOf(index),
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
+                builder: (context) => apple
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        child: Row(spacing: 16, children: [
+                          Icon(_adaptiveSectionIcon(context, section.icon),
+                              color: SplitListRow.contentColorOf(
+                                  context, colors.onSurfaceVariant)),
+                          Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 4,
+                                children: [
+                                  Text(section.title),
+                                  if (_summaryOf(index).isNotEmpty)
+                                    Text(_summaryOf(index),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis),
+                                ]),
+                          ),
+                        ]),
+                      )
+                    : ListTile(
+                        minTileHeight: 72,
+                        leading: Icon(section.icon,
+                            color: SplitListRow.contentColorOf(
+                                context, colors.onSurfaceVariant)),
+                        title: Text(section.title),
+                        subtitle: _summaryOf(index).isEmpty
+                            ? null
+                            : Text(_summaryOf(index),
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
               ),
             ),
           ),
@@ -592,7 +632,9 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
             onPressed: _saving ? null : _save,
             icon: _saving
                 ? const LoadingIndicator(size: 24)
-                : const Icon(Icons.check_rounded),
+                : Icon(usesAppleDesign(context)
+                    ? CupertinoIcons.checkmark
+                    : Icons.check_rounded),
             label: Text(_saving ? '保存中' : _RuleEditorText.save),
           ),
         ),
@@ -603,7 +645,9 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
             style: style,
             statesController: states,
             onPressed: _saving ? null : _testRule,
-            icon: const Icon(Icons.play_arrow_rounded),
+            icon: Icon(usesAppleDesign(context)
+                ? CupertinoIcons.play
+                : Icons.play_arrow_rounded),
             label: const Text(_RuleEditorText.testRule),
           ),
         ),

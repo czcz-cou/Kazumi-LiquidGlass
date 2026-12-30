@@ -1,9 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/modules/history/history_module.dart';
+import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 class HistoryRecordTile extends StatelessWidget {
   const HistoryRecordTile({
@@ -29,6 +32,14 @@ class HistoryRecordTile extends StatelessWidget {
   final bool editing;
   final bool busy;
 
+  String get _title => history.bangumiItem.nameCn.isEmpty
+      ? history.bangumiItem.name
+      : history.bangumiItem.nameCn;
+
+  String get _episode => history.lastWatchEpisodeName.isEmpty
+      ? '第 ${history.lastWatchEpisode} 话'
+      : history.lastWatchEpisodeName;
+
   String get _position {
     final progress = history.progresses[history.lastWatchEpisode]?.progress;
     if (progress == null || progress.inSeconds <= 0) return '';
@@ -44,12 +55,10 @@ class HistoryRecordTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final title = history.bangumiItem.nameCn.isEmpty
-        ? history.bangumiItem.name
-        : history.bangumiItem.nameCn;
-    final episode = history.lastWatchEpisodeName.isEmpty
-        ? '第 ${history.lastWatchEpisode} 话'
-        : history.lastWatchEpisodeName;
+    final design = KazumiDesignTokens.of(context);
+    final apple = usesAppleDesign(context);
+    final title = _title;
+    final episode = _episode;
     final source = HistoryEntryKind.normalize(history.entryKind) ==
             HistoryEntryKind.offline
         ? '缓存'
@@ -72,13 +81,18 @@ class HistoryRecordTile extends StatelessWidget {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 24),
         decoration: BoxDecoration(
-            color: colors.errorContainer, borderRadius: borderRadius),
-        child:
-            Icon(Icons.delete_outline_rounded, color: colors.onErrorContainer),
+          color: apple ? colors.error : colors.errorContainer,
+          borderRadius: borderRadius,
+        ),
+        child: Icon(
+          apple ? CupertinoIcons.delete : Icons.delete_outline_rounded,
+          color: apple ? colors.onError : colors.onErrorContainer,
+        ),
       ),
       child: Material(
-        color: colors.surfaceContainerLow,
-        borderRadius: borderRadius,
+        color: apple ? design.cardBackground : colors.surfaceContainerLow,
+        shape: apple ? RoundedSuperellipseBorder(borderRadius: borderRadius) : null,
+        borderRadius: apple ? null : borderRadius,
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
@@ -94,7 +108,10 @@ class HistoryRecordTile extends StatelessWidget {
                   history.adapterName,
                   time
                 ].where((text) => text.isNotEmpty).join('，'),
-                child: InkWell(onTap: editing || busy ? null : onPlay),
+                child: InkWell(
+                  onTap: editing || busy ? null : onPlay,
+                  overlayColor: KazumiDesignTokens.rowOverlay(context),
+                ),
               ),
             ),
             Padding(
@@ -111,14 +128,14 @@ class HistoryRecordTile extends StatelessWidget {
                     Text(title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700)),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: apple ? FontWeight.w600 : FontWeight.w700)),
                     const SizedBox(height: 6),
                     Text(episode,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium
-                            ?.copyWith(color: colors.onSurfaceVariant)),
+                            ?.copyWith(color: design.secondaryLabel)),
                     if (position.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(position,
@@ -136,7 +153,7 @@ class HistoryRecordTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall
-                          ?.copyWith(color: colors.onSurfaceVariant),
+                          ?.copyWith(color: design.secondaryLabel),
                     ),
                   ],
                 );
@@ -157,8 +174,12 @@ class HistoryRecordTile extends StatelessWidget {
                                       width: coverWidth,
                                       height: coverWidth * 1.4,
                                       color: colors.surfaceContainerHighest,
-                                      child: Icon(Icons.movie_outlined,
-                                          color: colors.onSurfaceVariant),
+                                      child: Icon(
+                                        apple
+                                            ? CupertinoIcons.film
+                                            : Icons.movie_outlined,
+                                        color: design.secondaryLabel,
+                                      ),
                                     )
                                   : NetworkImgLayer(
                                       src: image,
@@ -194,8 +215,64 @@ class HistoryRecordTile extends StatelessWidget {
     );
   }
 
+  Future<void> _showAppleActions(BuildContext context) async {
+    KazumiHaptics.play(KazumiHaptic.light);
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text(
+          _title.trim().isEmpty ? '更多操作' : _title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              onDetails();
+            },
+            child: const Text('番剧详情'),
+          ),
+          for (final type in CollectType.values)
+            CupertinoActionSheetAction(
+              onPressed: () {
+                if (onChangeCollect == null) return;
+                Navigator.of(sheetContext).pop();
+                onChangeCollect!(type);
+              },
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (collectType == type) ...[
+                    const Icon(CupertinoIcons.checkmark, size: 18),
+                    const SizedBox(width: 6),
+                  ],
+                  Text('追番状态：${type.label}'),
+                ],
+              ),
+            ),
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              onDelete();
+            },
+            child: const Text('删除记录'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
+        ),
+      ),
+    );
+  }
+
   Widget _actions(BuildContext context, {required bool wide}) {
     final colors = Theme.of(context).colorScheme;
+    final apple = usesAppleDesign(context);
     if (busy) {
       return const SizedBox(
         width: 48,
@@ -208,11 +285,13 @@ class HistoryRecordTile extends StatelessWidget {
         tooltip: '删除记录',
         style: IconButton.styleFrom(
           minimumSize: const Size(48, 48),
-          backgroundColor: colors.errorContainer,
-          foregroundColor: colors.onErrorContainer,
+          backgroundColor:
+              apple ? colors.error.withValues(alpha: 0.14) : colors.errorContainer,
+          foregroundColor: apple ? colors.error : colors.onErrorContainer,
         ),
         onPressed: onDelete,
-        icon: const Icon(Icons.delete_outline_rounded),
+        icon: Icon(
+            apple ? CupertinoIcons.delete : Icons.delete_outline_rounded),
       );
     }
 
@@ -225,9 +304,17 @@ class HistoryRecordTile extends StatelessWidget {
           foregroundColor: colors.onPrimaryContainer,
         ),
         onPressed: onPlay,
-        icon: const Icon(Icons.play_arrow_rounded),
+        icon: Icon(apple ? CupertinoIcons.play_fill : Icons.play_arrow_rounded),
       ),
-      KazumiMenuButton(
+      if (apple)
+        IconButton(
+          tooltip: '更多操作',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: () => _showAppleActions(context),
+          icon: const Icon(CupertinoIcons.ellipsis_circle),
+        )
+      else
+        KazumiMenuButton(
         menuChildren: [
           KazumiMenuItem(
             onPressed: onDetails,

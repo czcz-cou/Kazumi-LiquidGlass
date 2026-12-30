@@ -1,8 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/plugins/anti_crawler_config.dart';
 import 'package:kazumi/plugins/api_rule_config.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/keyboard.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
 
@@ -135,30 +137,65 @@ class RuleSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
         valueListenable: controller,
-        builder: (context, value, _) => SearchBar(
-          controller: controller,
-          autoFocus: true,
-          hintText: hint,
-          elevation: const WidgetStatePropertyAll(0),
-          constraints: const BoxConstraints(minHeight: 48, maxWidth: 720),
-          padding: const WidgetStatePropertyAll(
-              EdgeInsetsDirectional.only(start: 16, end: 4)),
-          textInputAction: TextInputAction.search,
-          onTap: reopenKeyboard,
-          onChanged: onChanged,
-          leading: const Icon(Icons.search_rounded),
-          trailing: [
-            IconButton(
-              tooltip: value.text.isEmpty ? '退出搜索' : '清除搜索',
-              onPressed: value.text.isEmpty
-                  ? onClose
-                  : () {
-                      controller.clear();
-                      onChanged('');
-                    },
-              icon: const Icon(Icons.close_rounded),
+        builder: (context, value, _) {
+          final apple = usesAppleDesign(context);
+          final design = KazumiDesignTokens.of(context);
+          final clearButton = IconButton(
+            tooltip: value.text.isEmpty ? '退出搜索' : '清除搜索',
+            onPressed: value.text.isEmpty
+                ? onClose
+                : () {
+                    controller.clear();
+                    onChanged('');
+                  },
+            icon: Icon(
+              value.text.isEmpty
+                  ? CupertinoIcons.xmark
+                  : CupertinoIcons.clear,
+              size: 18,
             ),
-          ],
-        ),
+          );
+          if (apple) {
+            return Row(
+              children: [
+                Expanded(
+                  child: CupertinoSearchTextField(
+                    controller: controller,
+                    placeholder: hint,
+                    autofocus: true,
+                    keyboardType: TextInputType.text,
+                    onTap: reopenKeyboard,
+                    onChanged: onChanged,
+                    onSubmitted: (_) => onChanged(controller.text),
+                    prefixIcon: Icon(CupertinoIcons.search,
+                        size: 18, color: design.secondaryLabel),
+                    placeholderStyle:
+                        TextStyle(color: design.tertiaryLabel),
+                  ),
+                ),
+                if (value.text.isEmpty)
+                  IconButton(
+                    tooltip: '退出搜索',
+                    onPressed: onClose,
+                    icon: const Icon(CupertinoIcons.xmark, size: 18),
+                  ),
+              ],
+            );
+          }
+          return SearchBar(
+            controller: controller,
+            autoFocus: true,
+            hintText: hint,
+            elevation: const WidgetStatePropertyAll(0),
+            constraints: const BoxConstraints(minHeight: 48, maxWidth: 720),
+            padding: const WidgetStatePropertyAll(
+                EdgeInsetsDirectional.only(start: 16, end: 4)),
+            textInputAction: TextInputAction.search,
+            onTap: reopenKeyboard,
+            onChanged: onChanged,
+            leading: const Icon(Icons.search_rounded),
+            trailing: [clearButton],
+          );
+        },
       );
 }

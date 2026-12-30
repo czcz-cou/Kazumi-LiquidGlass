@@ -1,7 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/expressive_motion.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
+import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 class FabMenuItem {
   const FabMenuItem({
@@ -32,9 +37,73 @@ class _FabMenuState extends State<FabMenu> {
     if (open != _open) setState(() => _open = open);
   }
 
+  /// iOS turns the speed-dial into a native action sheet anchored on a
+  /// Liquid Glass capsule (or a tinted circular button when glass is off).
+  Future<void> _showAppleMenu(BuildContext context) async {
+    KazumiHaptics.play(KazumiHaptic.light);
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        actions: [
+          for (final item in widget.items)
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                item.onPressed();
+              },
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(item.icon, size: 20),
+                  const SizedBox(width: 8),
+                  Text(item.label),
+                ],
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (usesAppleDesign(context)) {
+      if (isLiquidGlassEnabled(context)) {
+        return LiquidGlassCapsuleButton(
+          tooltip: widget.tooltip,
+          icon: Icons.add_rounded,
+          sfSymbol: 'plus',
+          width: 56,
+          height: 56,
+          iconSize: 24,
+          onPressed: () => _showAppleMenu(context),
+        );
+      }
+      return Semantics(
+        button: true,
+        label: widget.tooltip,
+        child: IosPressFeedback(
+          onTap: () => _showAppleMenu(context),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.primary,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox.square(
+              dimension: 56,
+              child: Icon(Icons.add_rounded, color: colors.onPrimary, size: 28),
+            ),
+          ),
+        ),
+      );
+    }
     return PopScope(
       canPop: !_open,
       onPopInvokedWithResult: (didPop, _) {

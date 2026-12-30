@@ -1,9 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/services/network/metered_network_service.dart';
 import 'package:kazumi/services/player/low_memory_mode.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class LowMemoryModeSettingsTile extends StatelessWidget {
   const LowMemoryModeSettingsTile({super.key});
@@ -17,7 +20,7 @@ class LowMemoryModeSettingsTile extends StatelessWidget {
             ? Text(isMetered ? '已自动开启' : '已自动关闭')
             : null,
         value: Text(mode.label),
-        trailing: const Icon(Icons.arrow_drop_down_rounded),
+        trailing: _adaptiveTrailingChevron(context),
         onPressed: (_) => KazumiDialog.show<void>(
           builder: (_) => const _LowMemoryModeDialog(),
         ),
@@ -54,86 +57,96 @@ class _LowMemoryModeDialogState extends State<_LowMemoryModeDialog> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return AlertDialog(
-      title: const Text('低内存模式'),
-      scrollable: true,
-      content: SizedBox(
-        width: 440,
-        child: _ModeBuilder(builder: (context, mode, isMetered) {
-          final enabled = mode.isEnabled(isMetered: isMetered);
-          final foreground =
-              enabled ? colors.onSecondaryContainer : colors.onSurfaceVariant;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                liveRegion: true,
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: enabled
-                        ? colors.secondaryContainer
-                        : colors.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        enabled
-                            ? Icons.data_saver_on_rounded
-                            : Icons.data_usage_rounded,
-                        color: foreground,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          mode.statusDescription(isMetered),
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: foreground,
-                          ),
+    final apple = usesAppleDesign(context);
+    return KazumiAlertDialog(
+      title: '低内存模式',
+      content: _ModeBuilder(builder: (context, mode, isMetered) {
+        final enabled = mode.isEnabled(isMetered: isMetered);
+        final foreground =
+            enabled ? colors.onSecondaryContainer : colors.onSurfaceVariant;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: enabled
+                      ? colors.secondaryContainer
+                      : colors.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      enabled
+                          ? (apple
+                              ? CupertinoIcons.gauge
+                              : Icons.data_saver_on_rounded)
+                          : (apple
+                              ? CupertinoIcons.chart_bar
+                              : Icons.data_usage_rounded),
+                      color: foreground,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        mode.statusDescription(isMetered),
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: foreground,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              RadioGroup<LowMemoryMode>(
-                groupValue: mode,
-                onChanged: _selectMode,
-                child: SplitListGroup(
-                  children: [
-                    for (final option in LowMemoryMode.values)
-                      SettingsTile<LowMemoryMode>.radioTile(
-                        title: Text(option == LowMemoryMode.auto
-                            ? '${option.label}（默认）'
-                            : option.label),
-                        description: Text(option.description),
-                        radioValue: option,
-                        enabled: !_saving,
-                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(
-                '减少缓存可降低内存占用和额外流量，网络不稳定时可能更容易缓冲。'
-                '\n选择后立即生效并记住选择；跟随网络仅影响在线播放。',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: colors.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            RadioGroup<LowMemoryMode>(
+              groupValue: mode,
+              onChanged: _selectMode,
+              child: SplitListGroup(
+                children: [
+                  for (final option in LowMemoryMode.values)
+                    SettingsTile<LowMemoryMode>.radioTile(
+                      title: Text(option == LowMemoryMode.auto
+                          ? '${option.label}（默认）'
+                          : option.label),
+                      description: Text(option.description),
+                      radioValue: option,
+                      enabled: !_saving,
+                    ),
+                ],
               ),
-            ],
-          );
-        }),
-      ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '减少缓存可降低内存占用和额外流量，网络不稳定时可能更容易缓冲。'
+              '\n选择后立即生效并记住选择；跟随网络仅影响在线播放。',
+              style: textTheme.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant),
+            ),
+          ],
+        );
+      }),
       actions: [
-        TextButton(
-          onPressed: () => KazumiDialog.dismiss(context: context),
-          child: const Text('取消'),
+        KazumiAlertAction(
+          label: '取消',
+          onPressed: () => Navigator.of(context).pop(),
         ),
       ],
     );
   }
+}
+
+Widget _adaptiveTrailingChevron(BuildContext context) {
+  final apple = usesAppleDesign(context);
+  return Icon(
+    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
+    size: apple ? 16 : 24,
+    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
+  );
 }
 
 class _ModeBuilder extends StatefulWidget {

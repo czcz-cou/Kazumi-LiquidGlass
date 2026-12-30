@@ -1,9 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
 
 class _ShortcutGroup {
@@ -300,6 +303,7 @@ class _KeyCap extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final apple = usesAppleDesign(context);
 
     return Material(
       color: listening
@@ -309,6 +313,7 @@ class _KeyCap extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        overlayColor: KazumiDesignTokens.rowOverlay(context),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -324,18 +329,30 @@ class _KeyCap extends StatelessWidget {
               ),
             ),
             if (onDelete != null)
-              GestureDetector(
-                onTap: onDelete,
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 16,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
+              apple
+                  ? IosPressFeedback(
+                      onTap: onDelete,
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Icon(
+                          CupertinoIcons.clear,
+                          size: 16,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  : GestureDetector(
+                      onTap: onDelete,
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
           ],
         ),
       ),
@@ -351,6 +368,7 @@ class _AddKeyButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final apple = usesAppleDesign(context);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(8),
       side: BorderSide(color: colorScheme.outlineVariant),
@@ -365,10 +383,11 @@ class _AddKeyButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           customBorder: shape,
+          overlayColor: KazumiDesignTokens.rowOverlay(context),
           child: Padding(
             padding: const EdgeInsets.all(7),
             child: Icon(
-              Icons.add_rounded,
+              apple ? CupertinoIcons.add : Icons.add_rounded,
               size: 18,
               color: colorScheme.onSurfaceVariant,
             ),

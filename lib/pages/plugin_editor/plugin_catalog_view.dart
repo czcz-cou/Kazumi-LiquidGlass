@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/bean/settings/network_mirror_settings.dart';
 import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
@@ -211,7 +213,9 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
             IconButton(
               tooltip: '搜索规则',
               onPressed: () => setState(() => _searching = true),
-              icon: const Icon(Icons.search_rounded),
+              icon: Icon(usesAppleDesign(context)
+                  ? CupertinoIcons.search
+                  : Icons.search_rounded),
             ),
           if (_loading && total > 0)
             const SizedBox.square(
@@ -219,32 +223,82 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
               child: Center(child: LoadingIndicator(size: 24)),
             )
           else
-            KazumiMenuButton(
-              builder: (context, toggle) => IconButton(
-                tooltip: '仓库选项',
-                onPressed: toggle,
-                icon: const Icon(Icons.tune_rounded),
-              ),
-              menuChildren: [
-                KazumiMenuItem(
-                  leadingIcon: const Icon(Icons.refresh_rounded),
-                  onPressed: _loading ? null : _refresh,
-                  label: '刷新列表',
-                ),
-                KazumiMenuItem(
-                  leadingIcon: const Icon(Icons.speed_rounded),
-                  onPressed: _selectMirrorAndRefresh,
-                  label: '加速方式：${RulesMirror.current.label}',
-                ),
-                KazumiMenuItem(
-                  leadingIcon: const Icon(Icons.link_rounded),
-                  onPressed: _editRepository,
-                  label: '仓库地址',
-                ),
-              ],
-            ),
+            _buildCatalogMenuButton(),
         ],
       );
+
+  Widget _buildCatalogMenuButton() {
+    final apple = usesAppleDesign(context);
+    if (apple) {
+      return IconButton(
+        tooltip: '仓库选项',
+        onPressed: _showCatalogMenu,
+        icon: const Icon(CupertinoIcons.slider_horizontal_3),
+      );
+    }
+    return KazumiMenuButton(
+      builder: (context, toggle) => IconButton(
+        tooltip: '仓库选项',
+        onPressed: toggle,
+        icon: const Icon(Icons.tune_rounded),
+      ),
+      menuChildren: [
+        KazumiMenuItem(
+          leadingIcon: const Icon(Icons.refresh_rounded),
+          onPressed: _loading ? null : _refresh,
+          label: '刷新列表',
+        ),
+        KazumiMenuItem(
+          leadingIcon: const Icon(Icons.speed_rounded),
+          onPressed: _selectMirrorAndRefresh,
+          label: '加速方式：${RulesMirror.current.label}',
+        ),
+        KazumiMenuItem(
+          leadingIcon: const Icon(Icons.link_rounded),
+          onPressed: _editRepository,
+          label: '仓库地址',
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showCatalogMenu() async {
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        actions: [
+          CupertinoActionSheetAction(
+            onPressed: _loading
+                ? () {}
+                : () {
+                    Navigator.of(sheetContext).pop();
+                    _refresh();
+                  },
+            child: const Text('刷新列表'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              _selectMirrorAndRefresh();
+            },
+            child: Text('加速方式：${RulesMirror.current.label}'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              _editRepository();
+            },
+            child: const Text('仓库地址'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
+        ),
+      ),
+    );
+  }
 
   Widget _buildSectionHeader(String title, {Widget? trailing}) => Container(
         constraints: const BoxConstraints(minHeight: 48),
@@ -255,22 +309,64 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
         ]),
       );
 
-  Widget _buildSortButton() => KazumiMenuButton(
-        builder: (context, toggle) => TextButton.icon(
-          onPressed: toggle,
-          iconAlignment: IconAlignment.end,
-          icon: const Icon(Icons.arrow_drop_down_rounded, size: 20),
-          label: Text(_sort == _CatalogSort.name ? '名称' : '最近更新'),
+  Widget _buildSortButton() {
+    final apple = usesAppleDesign(context);
+    if (apple) {
+      return CupertinoButton(
+        minSize: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        onPressed: _showSortMenu,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_sort == _CatalogSort.name ? '名称' : '最近更新'),
+            const SizedBox(width: 4),
+            const Icon(CupertinoIcons.chevron_down, size: 16),
+          ],
         ),
-        menuChildren: [
+      );
+    }
+    return KazumiMenuButton(
+      builder: (context, toggle) => TextButton.icon(
+        onPressed: toggle,
+        iconAlignment: IconAlignment.end,
+        icon: const Icon(Icons.arrow_drop_down_rounded, size: 20),
+        label: Text(_sort == _CatalogSort.name ? '名称' : '最近更新'),
+      ),
+      menuChildren: [
+        for (final sort in _CatalogSort.values)
+          KazumiMenuItem(
+            selected: _sort == sort,
+            onPressed: () => setState(() => _sort = sort),
+            label: sort == _CatalogSort.name ? '按名称排序' : '按更新时间排序',
+          ),
+      ],
+    );
+  }
+
+  Future<void> _showSortMenu() async {
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        actions: [
           for (final sort in _CatalogSort.values)
-            KazumiMenuItem(
-              selected: _sort == sort,
-              onPressed: () => setState(() => _sort = sort),
-              label: sort == _CatalogSort.name ? '按名称排序' : '按更新时间排序',
+            CupertinoActionSheetAction(
+              isDefaultAction: _sort == sort,
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                setState(() => _sort = sort);
+              },
+              child: Text(sort == _CatalogSort.name ? '按名称排序' : '按更新时间排序'),
             ),
         ],
-      );
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
+        ),
+      ),
+    );
+  }
 
   Widget _buildItems(
       List<PluginHTTPItem> items, PluginCatalogItemStatus status) {
@@ -318,6 +414,7 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
       ];
 
   Widget _buildAction(PluginHTTPItem item, PluginCatalogItemStatus status) {
+    final apple = usesAppleDesign(context);
     if (_installing.contains(item.name)) {
       return const SizedBox.square(
         dimension: 48,
@@ -328,7 +425,8 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
     return switch (status) {
       PluginCatalogItemStatus.installed => SizedBox.square(
           dimension: 48,
-          child: Icon(Icons.check_rounded,
+          child: Icon(
+              apple ? CupertinoIcons.checkmark : Icons.check_rounded,
               semanticLabel: '已安装',
               color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
@@ -336,13 +434,13 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
           tooltip: '安装 ${item.name}',
           style: style,
           onPressed: () => _install(item, status),
-          icon: const Icon(Icons.add_rounded),
+          icon: Icon(apple ? CupertinoIcons.plus : Icons.add_rounded),
         ),
       PluginCatalogItemStatus.update => IconButton.filled(
           tooltip: '更新 ${item.name}',
           style: style,
           onPressed: () => _install(item, status),
-          icon: const Icon(Icons.sync_rounded),
+          icon: Icon(apple ? CupertinoIcons.arrow_2_circlepath : Icons.sync_rounded),
         ),
     };
   }

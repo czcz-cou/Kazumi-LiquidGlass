@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
@@ -7,6 +8,7 @@ import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/services/download/download_directory_service.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/file_system.dart';
 
 class DownloadSettingsPage extends StatefulWidget {
@@ -135,10 +137,12 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage> {
                 : _hasCustomDirectory
                     ? IconButton(
                         tooltip: '恢复默认',
-                        icon: const Icon(Icons.restore_rounded),
+                        icon: Icon(usesAppleDesign(context)
+                            ? CupertinoIcons.arrow_counterclockwise
+                            : Icons.restore_rounded),
                         onPressed: _resetDownloadDirectory,
                       )
-                    : const Icon(Icons.chevron_right_rounded),
+                    : _adaptiveTrailingChevron(context),
             onPressed: (_) => _selectDownloadDirectory(),
           ),
           SettingsTile.switchTile(
@@ -154,4 +158,13 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage> {
       ),
     ]);
   }
+}
+
+Widget _adaptiveTrailingChevron(BuildContext context) {
+  final apple = usesAppleDesign(context);
+  return Icon(
+    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
+    size: apple ? 16 : 24,
+    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
+  );
 }

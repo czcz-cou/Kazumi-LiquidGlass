@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/connected_button_group.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/pages/player/controller/player_super_resolution.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
 
 typedef SuperResolutionSelection = (SuperResolutionMode, SuperResolutionShader);
@@ -94,6 +96,49 @@ class _SuperResolutionDialogState extends State<SuperResolutionDialog> {
       ],
     );
 
+    final contentBody = SizedBox(
+      width: sideBySide ? 512 : 392,
+      child: sideBySide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 24,
+              children: [
+                Expanded(child: modeGroup),
+                Expanded(child: shaderGroup),
+              ],
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                modeGroup,
+                if (SuperResolutionShader.selectable) ...[
+                  const SizedBox(height: 20),
+                  shaderGroup,
+                ],
+              ],
+            ),
+    );
+
+    if (usesAppleDesign(context)) {
+      return KazumiAlertDialog(
+        title: '超分辨率',
+        content: contentBody,
+        actions: [
+          KazumiAlertAction(
+            label: '取消',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          KazumiAlertAction(
+            label: '应用',
+            isDefault: true,
+            onPressed: () => Navigator.of(context)
+                .pop<SuperResolutionSelection>((_mode, _shader)),
+          ),
+        ],
+      );
+    }
+
     return AlertDialog(
       constraints:
           BoxConstraints(minWidth: 280, maxWidth: sideBySide ? 560 : 440),
@@ -129,29 +174,7 @@ class _SuperResolutionDialogState extends State<SuperResolutionDialog> {
         fontWeight: FontWeight.w600,
       ),
       contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-      content: SizedBox(
-        width: sideBySide ? 512 : 392,
-        child: sideBySide
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 24,
-                children: [
-                  Expanded(child: modeGroup),
-                  Expanded(child: shaderGroup),
-                ],
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  modeGroup,
-                  if (SuperResolutionShader.selectable) ...[
-                    const SizedBox(height: 20),
-                    shaderGroup,
-                  ],
-                ],
-              ),
-      ),
+      content: contentBody,
       actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       actionsOverflowButtonSpacing: 8,
       actions: [

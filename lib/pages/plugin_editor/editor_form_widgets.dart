@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/connected_button_group.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class EditorTextField extends StatelessWidget {
   const EditorTextField({
@@ -21,6 +23,45 @@ class EditorTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final design = KazumiDesignTokens.of(context);
+    final monospace = maxLines > 1;
+    if (design.apple) {
+      final field = CupertinoTextField(
+        controller: controller,
+        minLines: 1,
+        maxLines: maxLines,
+        placeholder: hint ?? '未填写',
+        placeholderStyle: TextStyle(color: design.tertiaryLabel),
+        style: monospace
+            ? text.bodyMedium?.copyWith(fontFamily: 'monospace')
+            : text.bodyLarge,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: design.tertiaryFill,
+          borderRadius: BorderRadius.circular(12),
+        ),
+      );
+      final helperText = helper;
+      return Padding(
+        padding: EdgeInsets.only(bottom: helperText == null ? 0 : 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(label,
+                style: text.bodySmall?.copyWith(color: design.secondaryLabel)),
+            const SizedBox(height: 6),
+            field,
+            if (helperText != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, left: 4),
+                child: Text(helperText,
+                    style: text.bodySmall
+                        ?.copyWith(color: design.secondaryLabel)),
+              ),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: EdgeInsets.only(bottom: helper == null ? 0 : 12),
       child: TextField(
@@ -30,7 +71,7 @@ class EditorTextField extends StatelessWidget {
         maxLines: maxLines,
         autocorrect: false,
         enableSuggestions: false,
-        style: maxLines > 1
+        style: monospace
             ? text.bodyMedium?.copyWith(fontFamily: 'monospace')
             : text.bodyLarge,
         decoration: splitListFieldDecoration(
@@ -122,11 +163,37 @@ class EditorSwitchField extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => SwitchListTile(
-        statesController: SplitListRow.statesOf(context),
-        title: Text(title),
-        subtitle: Text(description),
-        value: value,
-        onChanged: onChanged,
+  Widget build(BuildContext context) {
+    final design = KazumiDesignTokens.of(context);
+    if (design.apple) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title),
+                  Text(description,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: design.secondaryLabel)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            CupertinoSwitch(value: value, onChanged: onChanged),
+          ],
+        ),
       );
+    }
+    return SwitchListTile(
+      statesController: SplitListRow.statesOf(context),
+      title: Text(title),
+      subtitle: Text(description),
+      value: value,
+      onChanged: onChanged,
+    );
+  }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kazumi/bean/dialog/adaptive_bottom_sheet.dart';
@@ -9,10 +10,12 @@ import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/material_bottom_sheet.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/error_widget.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/side_panel_transition.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/modules/danmaku/danmaku_episode_response.dart';
 import 'package:kazumi/modules/danmaku/danmaku_search_response.dart';
 import 'package:kazumi/pages/player/controller/player_danmaku_controller.dart';
@@ -363,22 +366,22 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
           child: ValueListenableBuilder<TextEditingValue>(
             valueListenable: _keywordController,
-            builder: (context, value, _) => TextField(
+            builder: (context, value, _) => _AdaptiveTextField(
               controller: _keywordController,
               autofocus: true,
               textInputAction: TextInputAction.search,
+              hintText: '番剧名称',
+              prefixIcon: Icon(_adaptiveIcon(
+                  context, Icons.search, CupertinoIcons.search)),
+              suffixIcon: value.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: '清空',
+                      onPressed: () => _keywordController.clear(),
+                      icon: Icon(_adaptiveIcon(
+                          context, Icons.close, CupertinoIcons.xmark), size: 18),
+                    ),
               onSubmitted: (_) => _searchAnime(),
-              decoration: InputDecoration(
-                hintText: '番剧名称',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: value.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: '清空',
-                        onPressed: () => _keywordController.clear(),
-                        icon: const Icon(Icons.close, size: 18),
-                      ),
-              ),
             ),
           ),
         ),
@@ -403,10 +406,12 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
                     runSpacing: 8,
                     children: [
                       for (final keyword in _recentKeywords)
-                        ActionChip(
-                          avatar: const Icon(Icons.history, size: 16),
-                          label: Text(keyword),
-                          onPressed: () {
+                        _AdaptiveChip(
+                          avatar: Icon(_adaptiveIcon(
+                              context, Icons.history, CupertinoIcons.clock),
+                              size: 16),
+                          label: keyword,
+                          onTap: () {
                             _keywordController.text = keyword;
                             _keywordController.selection =
                                 TextSelection.collapsed(offset: keyword.length);
@@ -488,7 +493,8 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
                   subtitle: anime.typeDescription.isEmpty
                       ? null
                       : Text(anime.typeDescription),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: Icon(_adaptiveIcon(
+                      context, Icons.chevron_right_rounded, CupertinoIcons.chevron_right)),
                 ),
               );
             },
@@ -603,7 +609,8 @@ class _SheetHeader extends StatelessWidget {
                 : IconButton(
                     tooltip: '返回',
                     onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back),
+                    icon: Icon(_adaptiveIcon(
+                        context, Icons.arrow_back, CupertinoIcons.back)),
                   ),
             onClose: onClose,
             compact: true,
@@ -690,24 +697,24 @@ class _EpisodeToolbar extends StatelessWidget {
               Expanded(
                 child: SizedBox(
                   height: 46,
-                  child: TextField(
+                  child: _AdaptiveTextField(
                     controller: searchController,
                     onChanged: onSearch,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: '标题或集号',
-                      prefixIcon: const Icon(Icons.search, size: 18),
-                      suffixIcon: searchController.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: '清空',
-                              onPressed: () {
-                                searchController.clear();
-                                onSearch('');
-                              },
-                              icon: const Icon(Icons.close, size: 18),
-                            ),
-                    ),
+                    hintText: '标题或集号',
+                    prefixIcon: Icon(_adaptiveIcon(
+                        context, Icons.search, CupertinoIcons.search), size: 18),
+                    suffixIcon: searchController.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: '清空',
+                            onPressed: () {
+                              searchController.clear();
+                              onSearch('');
+                            },
+                            icon: Icon(_adaptiveIcon(
+                                context, Icons.close, CupertinoIcons.xmark),
+                                size: 18),
+                          ),
                   ),
                 ),
               ),
@@ -716,21 +723,20 @@ class _EpisodeToolbar extends StatelessWidget {
                 SizedBox(
                   width: 126,
                   height: 46,
-                  child: TextField(
+                  child: _AdaptiveTextField(
                     controller: jumpController,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     textInputAction: TextInputAction.go,
-                    onSubmitted: (_) => onJump(),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: '集号',
-                      suffixIcon: IconButton(
-                        tooltip: '跳转',
-                        onPressed: onJump,
-                        icon: const Icon(Icons.arrow_forward, size: 18),
-                      ),
+                    hintText: '集号',
+                    suffixIcon: IconButton(
+                      tooltip: '跳转',
+                      onPressed: onJump,
+                      icon: Icon(_adaptiveIcon(
+                          context, Icons.arrow_forward, CupertinoIcons.forward),
+                          size: 18),
                     ),
+                    onSubmitted: (_) => onJump(),
                   ),
                 ),
               ],
@@ -758,13 +764,13 @@ class _EpisodeToolbar extends StatelessWidget {
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: [
-                          _SegmentChip(
+                          _AdaptiveChip(
                             label: '全部',
                             selected: segmentStart == null,
                             onTap: () => onSegment(null),
                           ),
                           for (var index = 0; index < segmentCount; index++)
-                            _SegmentChip(
+                            _AdaptiveChip(
                               label:
                                   '${index * _episodeSegmentSize + 1}-${((index + 1) * _episodeSegmentSize).clamp(0, total)}',
                               selected: segmentStart ==
@@ -791,27 +797,130 @@ class _EpisodeToolbar extends StatelessWidget {
   }
 }
 
-class _SegmentChip extends StatelessWidget {
-  const _SegmentChip({
+IconData _adaptiveIcon(
+        BuildContext context, IconData material, IconData cupertino) =>
+    usesAppleDesign(context) ? cupertino : material;
+
+class _AdaptiveTextField extends StatelessWidget {
+  const _AdaptiveTextField({
+    this.controller,
+    this.hintText,
+    this.prefixIcon,
+    this.suffixIcon,
+    this.onSubmitted,
+    this.onChanged,
+    this.keyboardType,
+    this.inputFormatters,
+    this.textInputAction,
+    this.autofocus = false,
+  });
+
+  final TextEditingController? controller;
+  final String? hintText;
+  final Widget? prefixIcon;
+  final Widget? suffixIcon;
+  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+  final TextInputAction? textInputAction;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    if (usesAppleDesign(context)) {
+      final theme = Theme.of(context);
+      return CupertinoTextField(
+        controller: controller,
+        autofocus: autofocus,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        inputFormatters: inputFormatters,
+        placeholder: hintText,
+        prefix: prefixIcon == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(left: 10), child: prefixIcon),
+        suffix: suffixIcon == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(right: 4), child: suffixIcon),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        style: TextStyle(color: theme.colorScheme.onSurface),
+        placeholderStyle:
+            TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        onSubmitted: onSubmitted,
+        onChanged: onChanged,
+      );
+    }
+    return TextField(
+      controller: controller,
+      autofocus: autofocus,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      inputFormatters: inputFormatters,
+      onSubmitted: onSubmitted,
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        hintText: hintText,
+        prefixIcon: prefixIcon,
+        suffixIcon: suffixIcon,
+      ),
+    );
+  }
+}
+
+class _AdaptiveChip extends StatelessWidget {
+  const _AdaptiveChip({
     required this.label,
-    required this.selected,
+    this.selected = false,
+    this.avatar,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
+  final Widget? avatar;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        showCheckmark: false,
-      ),
+    if (usesAppleDesign(context)) {
+      final theme = Theme.of(context);
+      final background = selected
+          ? theme.colorScheme.primary
+          : theme.colorScheme.surfaceContainerHighest;
+      final foreground = selected
+          ? theme.colorScheme.onPrimary
+          : theme.colorScheme.onSurface;
+      return IosPressFeedback(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (avatar != null) ...[avatar!, const SizedBox(width: 6)],
+              Text(label, style: TextStyle(color: foreground, fontSize: 13)),
+            ],
+          ),
+        ),
+      );
+    }
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      avatar: avatar,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
     );
   }
 }

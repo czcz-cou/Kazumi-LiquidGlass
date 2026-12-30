@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,8 @@ import 'package:kazumi/modules/collect/collect_layout.dart';
 import 'package:kazumi/modules/collect/collect_module.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/pages/collect/collect_library_query.dart';
+import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/haptics.dart';
 import 'package:kazumi/utils/keyboard.dart';
 
 part 'collect_library_card.dart';
@@ -277,8 +280,16 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
               IconButton(
                 tooltip: _searchExpanded ? '收起搜索' : '搜索收藏',
                 isSelected: _searchExpanded,
-                selectedIcon: const Icon(Icons.search_off_rounded),
-                icon: const Icon(Icons.search_rounded),
+                selectedIcon: Icon(
+                  usesAppleDesign(context)
+                      ? CupertinoIcons.xmark
+                      : Icons.search_off_rounded,
+                ),
+                icon: Icon(
+                  usesAppleDesign(context)
+                      ? CupertinoIcons.search
+                      : Icons.search_rounded,
+                ),
                 onPressed: _searchExpanded ? _closeSearch : _focusSearch,
               ),
             const SizedBox(width: 8),
@@ -312,34 +323,66 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
         ),
       );
 
-  Widget _searchBar() => Semantics(
+  Widget _searchBar() {
+    if (usesAppleDesign(context)) {
+      final design = KazumiDesignTokens.of(context);
+      final colors = Theme.of(context).colorScheme;
+      return Semantics(
         label: '搜索收藏',
-        child: SearchBar(
-          controller: _searchController,
-          focusNode: _searchFocus,
-          leading: const Icon(Icons.search_rounded, size: 22),
-          trailing: [
-            if (_query.isNotEmpty)
-              IconButton(
-                tooltip: '清除搜索',
-                onPressed: () {
-                  _searchController.clear();
-                  _search('');
-                },
-                icon: const Icon(Icons.close_rounded),
-              ),
-          ],
-          elevation: const WidgetStatePropertyAll(0),
-          backgroundColor: WidgetStatePropertyAll(
-              Theme.of(context).colorScheme.surfaceContainerLow),
-          padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: 16)),
-          constraints: const BoxConstraints(minHeight: 48),
-          onTap: reopenKeyboard,
-          onChanged: _search,
-          onSubmitted: (_) => _libraryFocus.requestFocus(),
+        child: SizedBox(
+          height: 44,
+          child: CupertinoSearchTextField(
+            controller: _searchController,
+            focusNode: _searchFocus,
+            placeholder: '搜索番剧、别名',
+            style: TextStyle(fontSize: 17, color: colors.onSurface),
+            placeholderStyle: TextStyle(
+              fontSize: 17,
+              color: design.tertiaryLabel,
+            ),
+            backgroundColor: design.tertiaryFill,
+            borderRadius: BorderRadius.circular(12),
+            itemColor: design.secondaryLabel,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            onChanged: _search,
+            onSubmitted: (_) => _libraryFocus.requestFocus(),
+            onSuffixTap: () {
+              _searchController.clear();
+              _search('');
+            },
+          ),
         ),
       );
+    }
+    return Semantics(
+      label: '搜索收藏',
+      child: SearchBar(
+        controller: _searchController,
+        focusNode: _searchFocus,
+        leading: const Icon(Icons.search_rounded, size: 22),
+        trailing: [
+          if (_query.isNotEmpty)
+            IconButton(
+              tooltip: '清除搜索',
+              onPressed: () {
+                _searchController.clear();
+                _search('');
+              },
+              icon: const Icon(Icons.close_rounded),
+            ),
+        ],
+        elevation: const WidgetStatePropertyAll(0),
+        backgroundColor: WidgetStatePropertyAll(
+            Theme.of(context).colorScheme.surfaceContainerLow),
+        padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 16)),
+        constraints: const BoxConstraints(minHeight: 48),
+        onTap: reopenKeyboard,
+        onChanged: _search,
+        onSubmitted: (_) => _libraryFocus.requestFocus(),
+      ),
+    );
+  }
 
   Widget _results(
     CollectLibraryQuery query,
@@ -510,7 +553,13 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
       };
     }
     return GeneralEmptyState(
-      icon: searching ? Icons.search_off_rounded : Icons.video_library_outlined,
+      icon: searching
+          ? (usesAppleDesign(context)
+              ? CupertinoIcons.search
+              : Icons.search_off_rounded)
+          : (usesAppleDesign(context)
+              ? CupertinoIcons.tv
+              : Icons.video_library_outlined),
       title: title,
     );
   }

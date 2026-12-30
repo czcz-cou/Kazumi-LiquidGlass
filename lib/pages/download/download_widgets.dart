@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/card/network_img_layer.dart';
@@ -11,7 +12,9 @@ import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/bean/widget/wavy_progress_indicator.dart';
 import 'package:kazumi/modules/download/download_module.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/format.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 class DownloadSummary {
   DownloadSummary(Iterable<DownloadEpisode> episodes)
@@ -239,6 +242,25 @@ class _ToggleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (usesAppleDesign(context)) {
+      return IconButton.filledTonal(
+        tooltip: active ? '暂停下载' : '继续下载',
+        style: IconButton.styleFrom(
+          fixedSize: const Size.square(44),
+          backgroundColor: active ? activeColor : colors.primaryContainer,
+          foregroundColor:
+              active ? colors.onSurfaceVariant : colors.onPrimaryContainer,
+        ),
+        onPressed: () {
+          KazumiHaptics.play(KazumiHaptic.selection);
+          onPressed();
+        },
+        icon: Icon(
+          active ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+          size: 18,
+        ),
+      );
+    }
     return SpringBuilder(
       value: active ? 1 : 0,
       spring: ExpressiveMotion.fastSpatial,

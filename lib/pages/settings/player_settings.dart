@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_dropdown_tile.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/pages/player/controller/player_aspect_ratio.dart';
 import 'package:kazumi/pages/player/controller/player_super_resolution.dart';
 import 'package:kazumi/pages/settings/low_memory_mode_settings.dart';
@@ -11,6 +13,7 @@ import 'package:kazumi/utils/constants.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/services/player/pip_utils.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 
 class PlayerSettingsPage extends StatefulWidget {
@@ -90,17 +93,18 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
 
   Future<void> resetPlayerSettings() async {
     final bool shouldReset = await KazumiDialog.show<bool>(
-          builder: (context) => AlertDialog(
-            title: const Text('恢复默认播放设置'),
-            content: const Text('播放设置、硬件解码器、视频渲染器和超分辨率设置将恢复为默认值。'),
+          builder: (context) => KazumiAlertDialog(
+            title: '恢复默认播放设置',
+            message: '播放设置、硬件解码器、视频渲染器和超分辨率设置将恢复为默认值。',
             actions: [
-              TextButton(
-                onPressed: () => KazumiDialog.dismiss(popWith: false),
-                child: Text('取消'),
+              KazumiAlertAction(
+                label: '取消',
+                onPressed: () => Navigator.of(context).pop(false),
               ),
-              TextButton(
-                onPressed: () => KazumiDialog.dismiss(popWith: true),
-                child: Text('恢复默认'),
+              KazumiAlertAction(
+                label: '恢复默认',
+                isDefault: true,
+                onPressed: () => Navigator.of(context).pop(true),
               ),
             ],
           ),
@@ -164,53 +168,27 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
 
   Future<int?> _showSkipTimeChangeDialog(
       {required String title, required String initialValue}) async {
-    return KazumiDialog.show<int>(builder: (context) {
-      String input = "";
-      return AlertDialog(
-        title: Text(title),
-        content: StatefulBuilder(
-            builder: (BuildContext context, StateSetter setState) {
-          return TextField(
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-            ],
-            decoration: InputDecoration(
-              floatingLabelBehavior: FloatingLabelBehavior.never,
-              labelText: initialValue,
-            ),
-            onChanged: (value) {
-              input = value;
-            },
-          );
-        }),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => KazumiDialog.dismiss(),
-            child: Text(
-              '取消',
-              style: TextStyle(color: Theme.of(context).colorScheme.outline),
-            ),
-          ),
-          TextButton(
-            onPressed: () async {
-              final int? newValue = int.tryParse(input);
+    final controller = TextEditingController(text: initialValue);
+    return KazumiDialog.show<int>(
+      builder: (context) => _SkipTimeAlert(
+        controller: controller,
+        title: title,
+        onConfirm: () {
+          final int? newValue = int.tryParse(controller.text.trim());
 
-              if (newValue == null) {
-                KazumiDialog.showToast(message: '请输入数字');
-                return;
-              }
+          if (newValue == null) {
+            KazumiDialog.showToast(message: '请输入数字');
+            return;
+          }
 
-              if (newValue <= 0) {
-                KazumiDialog.showToast(message: '请输入大于0的数字');
-                return;
-              }
-              KazumiDialog.dismiss(popWith: newValue);
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      );
-    });
+          if (newValue <= 0) {
+            KazumiDialog.showToast(message: '请输入大于0的数字');
+            return;
+          }
+          KazumiDialog.dismiss(popWith: newValue);
+        },
+      ),
+    );
   }
 
   double get playerControllerLayerDisappearSeconds =>
@@ -372,7 +350,7 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
               },
               title: const Text('跳过按钮时长'),
               value: Text('$playerButtonSkipTime 秒'),
-              trailing: const Icon(Icons.arrow_drop_down_rounded),
+              trailing: _adaptiveTrailingChevron(context),
             ),
             SettingsSliderTile(
               title: const Text('长按倍速'),
@@ -432,7 +410,7 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
               onPressed: (_) => _openPage('/settings/player/decoder'),
               title: const Text('硬件解码器'),
               value: Text(GStorage.getSetting(SettingsKeys.hardwareDecoder)),
-              trailing: const Icon(Icons.chevron_right_rounded),
+              trailing: _adaptiveTrailingChevron(context),
             ),
             if (Platform.isAndroid) ...[
               SettingsTile(
@@ -440,7 +418,7 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
                 title: const Text('视频渲染器'),
                 value: Text(
                     GStorage.getSetting(SettingsKeys.androidVideoRenderer)),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: _adaptiveTrailingChevron(context),
               ),
               SettingsTile.switchTile(
                 onToggle: (value) async {
@@ -462,7 +440,7 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
                       GStorage.getSetting(
                           SettingsKeys.defaultSuperResolutionMode))
                   .label),
-              trailing: const Icon(Icons.chevron_right_rounded),
+              trailing: _adaptiveTrailingChevron(context),
             ),
             const LowMemoryModeSettingsTile(),
           ],
@@ -502,4 +480,96 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
       ],
     );
   }
+}
+
+class _SkipTimeAlert extends StatefulWidget {
+  const _SkipTimeAlert({
+    required this.controller,
+    required this.title,
+    required this.onConfirm,
+  });
+
+  final TextEditingController controller;
+  final String title;
+  final VoidCallback onConfirm;
+
+  @override
+  State<_SkipTimeAlert> createState() => _SkipTimeAlertState();
+}
+
+class _SkipTimeAlertState extends State<_SkipTimeAlert> {
+  late final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.requestFocus();
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    widget.controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final design = KazumiDesignTokens.of(context);
+    final field = design.apple
+        ? CupertinoTextField(
+            controller: widget.controller,
+            focusNode: _focusNode,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            placeholder: widget.title,
+            placeholderStyle: TextStyle(color: design.tertiaryLabel),
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onSubmitted: (_) => widget.onConfirm(),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              color: design.tertiaryFill,
+              borderRadius: BorderRadius.circular(12),
+            ),
+          )
+        : TextField(
+            controller: widget.controller,
+            focusNode: _focusNode,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+            ],
+            decoration: InputDecoration(
+              floatingLabelBehavior: FloatingLabelBehavior.never,
+              labelText: widget.title,
+            ),
+            onSubmitted: (_) => widget.onConfirm(),
+          );
+    return KazumiAlertDialog(
+      title: widget.title,
+      content: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: field,
+      ),
+      actions: [
+        KazumiAlertAction(
+          label: '取消',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        KazumiAlertAction(
+          label: '确定',
+          isDefault: true,
+          onPressed: widget.onConfirm,
+        ),
+      ],
+    );
+  }
+}
+
+Widget _adaptiveTrailingChevron(BuildContext context) {
+  final apple = usesAppleDesign(context);
+  return Icon(
+    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
+    size: apple ? 16 : 24,
+    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
+  );
 }

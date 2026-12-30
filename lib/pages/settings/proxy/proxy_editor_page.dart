@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
@@ -7,6 +8,7 @@ import 'package:kazumi/services/network/proxy_utils.dart';
 import 'package:kazumi/services/network/proxy_manager.dart';
 import 'package:kazumi/request/core/dio_factory.dart';
 import 'package:kazumi/request/core/network_config.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class ProxyEditorPage extends StatefulWidget {
   const ProxyEditorPage({super.key});
@@ -120,7 +122,8 @@ class _ProxyEditorPageState extends State<ProxyEditorPage> {
       ],
       floatingActionButton: FloatingActionButton.extended(
         onPressed: saveAndTest,
-        icon: const Icon(Icons.save),
+        icon: Icon(
+            usesAppleDesign(context) ? CupertinoIcons.checkmark : Icons.save),
         label: const Text('保存并测试'),
       ),
     );
@@ -141,14 +144,55 @@ class _ProxyField extends StatelessWidget {
   final FormFieldValidator<String>? validator;
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-        controller: controller,
-        statesController: SplitListRow.statesOf(context),
+  Widget build(BuildContext context) {
+    final design = KazumiDesignTokens.of(context);
+    if (design.apple) {
+      return FormField<String>(
+        initialValue: controller.text,
         validator: validator,
-        errorBuilder: (context, message) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text(message),
-        ),
-        decoration: splitListFieldDecoration(label: label, hint: hint),
+        builder: (state) {
+          final error = state.errorText;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CupertinoTextField(
+                controller: controller,
+                placeholder: hint,
+                placeholderStyle: TextStyle(color: design.tertiaryLabel),
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.next,
+                onChanged: state.didChange,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: design.tertiaryFill,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, left: 4),
+                  child: Text(
+                    error,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       );
+    }
+    return TextFormField(
+      controller: controller,
+      statesController: SplitListRow.statesOf(context),
+      validator: validator,
+      errorBuilder: (context, message) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(message),
+      ),
+      decoration: splitListFieldDecoration(label: label, hint: hint),
+    );
+  }
 }

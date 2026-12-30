@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
@@ -17,6 +18,7 @@ import 'package:kazumi/pages/collect/collect_controller.dart';
 import 'package:kazumi/pages/collect/collect_library_view.dart';
 import 'package:kazumi/pages/collect/collect_sync_dialog.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class CollectPage extends StatefulWidget {
   const CollectPage({
@@ -106,6 +108,9 @@ class _CollectPageState extends State<CollectPage> with KazumiDialogOwner {
 
   @override
   Widget build(BuildContext context) {
+    final syncIcon = usesAppleDesign(context)
+        ? CupertinoIcons.arrow_2_circlepath
+        : Icons.sync_rounded;
     return Scaffold(
       appBar: SysAppBar(
         needTopOffset: false,
@@ -124,7 +129,7 @@ class _CollectPageState extends State<CollectPage> with KazumiDialogOwner {
                 child: LiquidGlassCapsuleButton(
                   tooltip: '同步收藏',
                   label: '同步',
-                  icon: Icons.sync_rounded,
+                  icon: syncIcon,
                   sfSymbol: 'arrow.triangle.2.circlepath',
                   width: 96,
                   height: 40,
@@ -145,7 +150,7 @@ class _CollectPageState extends State<CollectPage> with KazumiDialogOwner {
                   onPressed: _syncDialogOpen || _pendingIds.isNotEmpty
                       ? null
                       : _sync,
-                  icon: Icons.sync_rounded,
+                  icon: syncIcon,
                 ),
               ),
             ),

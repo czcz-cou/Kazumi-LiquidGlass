@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
@@ -18,6 +19,7 @@ import 'package:kazumi/pages/plugin_editor/rule_management_widgets.dart';
 import 'package:kazumi/plugins/api_rule_config.dart';
 import 'package:kazumi/plugins/plugins.dart';
 import 'package:kazumi/services/logging/logger.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/keyboard.dart';
 
 enum _TestStage { response, results, roads }
@@ -230,6 +232,35 @@ class _PluginTestPageState extends State<PluginTestPage> {
 
   Widget _buildKeywordField() {
     final colors = Theme.of(context).colorScheme;
+    final apple = usesAppleDesign(context);
+    final actionButton = isTesting
+        ? IconButton.filledTonal(
+            tooltip: '停止测试',
+            style: IconButton.styleFrom(fixedSize: const Size(64, 48)),
+            onPressed: _resetState,
+            icon: Icon(apple ? CupertinoIcons.stop : Icons.stop_rounded,
+                color: colors.onSecondaryContainer),
+          )
+        : IconButton.filled(
+            tooltip: '开始测试',
+            style: IconButton.styleFrom(fixedSize: const Size(64, 48)),
+            onPressed: _startTest,
+            icon: Icon(apple ? CupertinoIcons.play : Icons.play_arrow_rounded,
+                color: colors.onPrimary),
+          );
+    if (apple) {
+      return Row(spacing: 8, children: [
+        Expanded(
+          child: CupertinoSearchTextField(
+            controller: testKeywordController,
+            enabled: !isTesting,
+            placeholder: '番剧名称',
+            onSubmitted: (_) => _startTest(),
+          ),
+        ),
+        actionButton,
+      ]);
+    }
     return SearchBar(
       controller: testKeywordController,
       readOnly: isTesting,
@@ -243,45 +274,31 @@ class _PluginTestPageState extends State<PluginTestPage> {
       onSubmitted: (_) => _startTest(),
       leading: const Icon(Icons.search_rounded),
       // The search bar tints icons without a color.
-      trailing: [
-        isTesting
-            ? IconButton.filledTonal(
-                tooltip: '停止测试',
-                style: IconButton.styleFrom(fixedSize: const Size(64, 48)),
-                onPressed: _resetState,
-                icon: Icon(Icons.stop_rounded,
-                    color: colors.onSecondaryContainer),
-              )
-            : IconButton.filled(
-                tooltip: '开始测试',
-                style: IconButton.styleFrom(fixedSize: const Size(64, 48)),
-                onPressed: _startTest,
-                icon: Icon(Icons.play_arrow_rounded, color: colors.onPrimary),
-              ),
-      ],
+      trailing: [actionButton],
     );
   }
 
   Widget _buildStages({required bool vertical}) {
     final episodes =
         chapters?.fold(0, (count, road) => count + road.data.length) ?? 0;
+    final apple = usesAppleDesign(context);
     final tiles = [
       for (final (stage, icon, value, label) in [
         (
           _TestStage.response,
-          Icons.language_rounded,
+          apple ? CupertinoIcons.globe : Icons.language_rounded,
           _hasSearchRaw ? _compactCount(searchRaw.length) : null,
           '响应字符'
         ),
         (
           _TestStage.results,
-          Icons.format_list_bulleted_rounded,
+          apple ? CupertinoIcons.list_bullet : Icons.format_list_bulleted_rounded,
           _hasSearchRaw ? '${searchRes?.data.length ?? 0}' : null,
           '搜索结果'
         ),
         (
           _TestStage.roads,
-          Icons.video_library_rounded,
+          apple ? CupertinoIcons.film : Icons.video_library_rounded,
           chapters == null ? null : '${chapters!.length}',
           episodes > 0
               ? '线路 · $episodes 集'
@@ -380,6 +397,7 @@ class _PluginTestPageState extends State<PluginTestPage> {
       ]);
 
   Widget _buildResults() {
+    final apple = usesAppleDesign(context);
     final items = searchRes!.data;
     return SliverMainAxisGroup(slivers: [
       SliverToBoxAdapter(child: _buildDiagnostics(searchDiagnostics)),
@@ -398,7 +416,7 @@ class _PluginTestPageState extends State<PluginTestPage> {
                 trailing: IconButton(
                   onPressed: isTesting ? null : () => _toggleFragment(index),
                   isSelected: _shownFragmentIndex == index,
-                  icon: const Icon(Icons.code_rounded),
+                  icon: Icon(apple ? CupertinoIcons.command : Icons.code_rounded),
                   tooltip: _shownFragmentIndex == index ? '隐藏匹配片段' : '查看匹配片段',
                 ),
               ),
@@ -554,6 +572,7 @@ class _StageTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final apple = usesAppleDesign(context);
     final failed = status == _StageStatus.failed;
     final (background, foreground) = failed
         ? (colors.errorContainer, colors.onErrorContainer)
@@ -605,6 +624,8 @@ class _StageTile extends StatelessWidget {
         },
         child: InkWell(
           onTap: onTap,
+          overlayColor:
+              apple ? KazumiDesignTokens.rowOverlay(context) : null,
           child: Padding(
             padding: vertical
                 ? const EdgeInsets.symmetric(horizontal: 24, vertical: 20)
@@ -660,6 +681,7 @@ class _CodePanelState extends State<_CodePanel> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
+    final apple = usesAppleDesign(context);
     return Material(
       color: colors.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(16),
@@ -673,7 +695,8 @@ class _CodePanelState extends State<_CodePanel> {
               IconButton(
                 tooltip: '复制${widget.title}',
                 onPressed: _copy,
-                icon: const Icon(Icons.copy_rounded, size: 20),
+                icon: Icon(apple ? CupertinoIcons.doc_on_doc : Icons.copy_rounded,
+                    size: 20),
               ),
             ]),
           ),

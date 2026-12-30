@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -5,6 +6,30 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
+import 'package:kazumi/utils/apple_design.dart';
+
+IconData _adaptiveIcon(BuildContext context, IconData fallback) {
+  if (!usesAppleDesign(context)) return fallback;
+  return switch (fallback) {
+    Icons.code_rounded => CupertinoIcons.doc_plaintext,
+    Icons.language_rounded => CupertinoIcons.globe,
+    Icons.bug_report_rounded => CupertinoIcons.exclamationmark_circle_fill,
+    Icons.forum_rounded => CupertinoIcons.paperplane_fill,
+    Icons.handshake_outlined => CupertinoIcons.hand_raised,
+    Icons.favorite_outline_rounded => CupertinoIcons.heart,
+    Icons.description_outlined => CupertinoIcons.doc_text,
+    Icons.update_rounded => CupertinoIcons.arrow_2_circlepath,
+    Icons.people_outline_rounded => CupertinoIcons.person_2,
+    Icons.brush_rounded => CupertinoIcons.paintbrush,
+    Icons.menu_book_rounded => CupertinoIcons.book,
+    Icons.subtitles_rounded => CupertinoIcons.text_quote,
+    Icons.image_search_rounded => CupertinoIcons.photo,
+    Icons.play_circle_outline_rounded => CupertinoIcons.play_circle,
+    Icons.auto_awesome_rounded => CupertinoIcons.sparkles,
+    Icons.video_settings_rounded => CupertinoIcons.film,
+    _ => fallback,
+  };
+}
 
 void _showMessage(BuildContext context, String message) {
   KazumiDialog.showToast(context: context, message: message);
@@ -71,7 +96,7 @@ class AboutLinkTile extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         link: _url != null,
         child: SettingsCategoryTile(
-          icon: icon,
+          icon: _adaptiveIcon(context, icon),
           title: title,
           description: subtitle,
           external: _url != null,
@@ -111,6 +136,6 @@ class _CheckUpdateButtonState extends State<CheckUpdateButton> {
         onPressed: _checking ? null : _check,
         text: _checking ? '正在检查…' : '检查更新',
         reserveText: '正在检查…',
-        icon: Icons.update_rounded,
+        icon: _adaptiveIcon(context, Icons.update_rounded),
       );
 }

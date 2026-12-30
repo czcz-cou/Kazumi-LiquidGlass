@@ -1,8 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/settings/settings_list.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/pages/settings/sync/sync_settings_controller.dart';
@@ -48,8 +50,8 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
           return SyncPageScaffold(
             title: '同步',
             subtitle: _controller.status,
-            content: connected ? _buildContent() : _buildServices(),
-            supporting: connected ? _buildServices() : null,
+            content: connected ? _buildContent() : _buildServices(context),
+            supporting: connected ? _buildServices(context) : null,
             supportingTitle: '服务',
           );
         },
@@ -85,12 +87,13 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     );
   }
 
-  Widget _buildServices() {
+  Widget _buildServices(BuildContext context) {
     final hasToken = _controller.hasToken;
     final webDavUrl = _controller.webDavUrl;
     final host = Uri.tryParse(webDavUrl)?.host ?? '';
     return SplitListGroup(children: [
       _buildService(
+        context: context,
         title: 'Bangumi',
         route: '/settings/sync/bangumi',
         connected: hasToken,
@@ -104,6 +107,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
                     : '尚未验证',
       ),
       _buildService(
+        context: context,
         title: 'WebDAV',
         route: '/settings/sync/webdav',
         connected: webDavUrl.isNotEmpty,
@@ -120,6 +124,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
   }
 
   Widget _buildService({
+    required BuildContext context,
     required String title,
     required String route,
     required bool connected,
@@ -130,7 +135,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
         title: Text(title),
         description: error == null ? Text(description) : _errorText(error),
         trailing: connected
-            ? const Icon(Icons.chevron_right_rounded)
+            ? _adaptiveTrailingChevron(context)
             : StateActionButton.tonal(
                 onPressed: () => _open(route), text: '连接'),
         onPressed: (_) => _open(route),
@@ -140,4 +145,13 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
         message,
         style: TextStyle(color: Theme.of(context).colorScheme.error),
       );
+}
+
+Widget _adaptiveTrailingChevron(BuildContext context) {
+  final apple = usesAppleDesign(context);
+  return Icon(
+    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
+    size: apple ? 16 : 24,
+    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
+  );
 }

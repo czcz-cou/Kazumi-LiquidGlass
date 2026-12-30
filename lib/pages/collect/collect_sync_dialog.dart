@@ -1,10 +1,13 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/bangumi/sync_priority.dart';
 import 'package:kazumi/modules/collect/collect_sync_plan.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 enum CollectSyncStep {
   webDav('WebDAV 收藏', '合并本地与云端收藏', Icons.cloud_sync_rounded),
@@ -164,70 +167,51 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
         : const Duration(milliseconds: 200);
     final failed = _finished && _hasFailure;
     final description = _description;
+    final closeLabel =
+        widget.plan.canSync && !_finished ? '取消' : '关闭';
+    final primaryLabel = _finished
+        ? (failed ? '重新同步' : '完成')
+        : '开始同步';
     return PopScope(
       canPop: !_running,
-      child: AlertDialog(
-        constraints: const BoxConstraints(minWidth: 280, maxWidth: 440),
-        insetPadding: const EdgeInsets.all(24),
-        backgroundColor: colors.surfaceContainerHigh,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        clipBehavior: Clip.antiAlias,
-        scrollable: true,
-        iconPadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-        icon: Center(
-          child: AnimatedSwitcher(
-            duration: duration,
-            child: _running
-                ? LoadingIndicator(
-                    key: const ValueKey('syncing'),
-                    size: 64,
-                    color: colors.primary,
-                    semanticsLabel: '正在同步收藏',
-                  )
-                : StateIconBadge(
-                    key: ValueKey((_finished, failed)),
-                    icon: failed
-                        ? Icons.sync_problem_rounded
-                        : _finished
-                            ? Icons.done_all_rounded
-                            : Icons.sync_rounded,
-                    size: 64,
-                    iconSize: 32,
-                    backgroundColor: failed
-                        ? colors.errorContainer
-                        : colors.primaryContainer,
-                    foregroundColor: failed
-                        ? colors.onErrorContainer
-                        : colors.onPrimaryContainer,
-                  ),
-          ),
-        ),
-        titlePadding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-        title: Semantics(
-          liveRegion: true,
-          child: Text(_title, textAlign: TextAlign.center),
-        ),
-        titleTextStyle: theme.textTheme.headlineSmall?.copyWith(
-          color: colors.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
-        contentPadding:
-            EdgeInsets.fromLTRB(24, description == null ? 20 : 12, 24, 24),
+      child: KazumiAlertDialog(
+        message: description,
         content: SizedBox(
           width: 392,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (description != null) ...[
-                Text(description,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(color: colors.onSurfaceVariant)),
-                const SizedBox(height: 24),
-              ],
+              Center(
+                child: AnimatedSwitcher(
+                  duration: duration,
+                  child: _running
+                      ? LoadingIndicator(
+                          key: const ValueKey('syncing'),
+                          size: 64,
+                          color: colors.primary,
+                          semanticsLabel: '正在同步收藏',
+                        )
+                      : StateIconBadge(
+                          key: ValueKey((_finished, failed)),
+                          icon: failed
+                              ? Icons.sync_problem_rounded
+                              : _finished
+                                  ? Icons.done_all_rounded
+                                  : Icons.sync_rounded,
+                          size: 64,
+                          iconSize: 32,
+                          backgroundColor: failed
+                              ? colors.errorContainer
+                              : colors.primaryContainer,
+                          foregroundColor: failed
+                              ? colors.onErrorContainer
+                              : colors.onPrimaryContainer,
+                        ),
+                ),
+              ),
               if (!widget.plan.canSync) ...[
+                const SizedBox(height: 24),
                 _setupRow('WebDAV', '设置服务器，开启收藏同步', Icons.cloud_sync_rounded,
                     first: true),
                 const SizedBox(height: splitListRowGap),
@@ -251,29 +235,22 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
             ],
           ),
         ),
-        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        actionsOverflowButtonSpacing: 8,
+        title: _title,
         actions: _running
-            ? null
+            ? const []
             : [
                 if (!_finished || failed)
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(64, 48),
-                    ),
+                  KazumiAlertAction(
+                    label: closeLabel,
                     onPressed: () => Navigator.of(context).pop(),
-                    child:
-                        Text(widget.plan.canSync && !_finished ? '取消' : '关闭'),
                   ),
                 if (widget.plan.canSync)
-                  StateActionButton(
+                  KazumiAlertAction(
+                    label: primaryLabel,
+                    isDefault: true,
                     onPressed: _finished && !failed
                         ? () => Navigator.of(context).pop()
                         : _start,
-                    icon: _finished
-                        ? (failed ? Icons.refresh_rounded : Icons.check_rounded)
-                        : Icons.sync_rounded,
-                    text: _finished ? (failed ? '重新同步' : '完成') : '开始同步',
                   ),
               ],
       ),
@@ -288,7 +265,33 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
     bool last = false,
   }) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
+    if (usesAppleDesign(context)) {
+      return SplitListRow(
+        first: first,
+        last: last,
+        onTap: _openSettings,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Icon(icon, color: colors.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleSmall),
+                    Text(description, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const Icon(CupertinoIcons.chevron_right, size: 20),
+            ],
+          ),
+        ),
+      );
+    }
     return SplitListRow(
       first: first,
       last: last,
@@ -305,7 +308,8 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
 
   Widget _stepRow(_StepState state, int index) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
+    final apple = usesAppleDesign(context);
     final active = state.status == _StepStatus.running;
     final failed = state.status == _StepStatus.failed;
     final detail = state.status == _StepStatus.waiting
@@ -323,11 +327,21 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
       _StepStatus.failed => '未完成',
       _StepStatus.skipped => '已跳过',
     };
+    final stepIcon = apple
+        ? switch (state.step) {
+            CollectSyncStep.webDav => CupertinoIcons.cloud,
+            CollectSyncStep.bangumi => CupertinoIcons.bookmark,
+            CollectSyncStep.upload => CupertinoIcons.cloud_upload,
+          }
+        : state.step._icon;
     final icon = switch (state.status) {
-      _StepStatus.succeeded => Icons.check_circle_rounded,
-      _StepStatus.failed => Icons.error_outline_rounded,
-      _StepStatus.skipped => Icons.remove_circle_outline_rounded,
-      _ => state.step._icon,
+      _StepStatus.succeeded =>
+        apple ? CupertinoIcons.checkmark_circle_fill : Icons.check_circle_rounded,
+      _StepStatus.failed =>
+        apple ? CupertinoIcons.exclamationmark_circle : Icons.error_outline_rounded,
+      _StepStatus.skipped =>
+        apple ? CupertinoIcons.minus_circle : Icons.remove_circle_outline_rounded,
+      _ => stepIcon,
     };
     return Semantics(
       container: true,
@@ -389,7 +403,10 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
                           minimumSize: const Size(48, 48),
                         ),
                         onPressed: _openSettings,
-                        icon: const Icon(Icons.settings_rounded, size: 18),
+                        icon: Icon(
+                          apple ? CupertinoIcons.gear : Icons.settings_rounded,
+                          size: 18,
+                        ),
                         label: const Text('检查设置'),
                       ),
                     ],

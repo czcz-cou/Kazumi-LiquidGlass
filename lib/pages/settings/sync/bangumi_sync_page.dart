@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
@@ -6,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/modules/bangumi/sync_priority.dart';
@@ -99,8 +101,8 @@ class _BangumiSyncPageState extends State<BangumiSyncPage> {
                 ? '尚未验证'
                 : '尚未连接',
         canPop: !_saving,
-        content: _connected ? _buildOptions() : _buildForm(),
-        supporting: _connected ? _buildForm() : null,
+        content: _connected ? _buildOptions() : _buildForm(context),
+        supporting: _connected ? _buildForm(context) : null,
         supportingTitle: '授权码',
       );
 
@@ -151,7 +153,7 @@ class _BangumiSyncPageState extends State<BangumiSyncPage> {
     );
   }
 
-  Widget _buildForm() => SyncForm(
+  Widget _buildForm(BuildContext context) => SyncForm(
         fields: [
           SyncTextField(
             controller: _token,
@@ -168,12 +170,16 @@ class _BangumiSyncPageState extends State<BangumiSyncPage> {
         actions: [
           SyncActionButton(
             label: '获取授权码',
-            icon: Icons.open_in_new_rounded,
+            icon: usesAppleDesign(context)
+                ? CupertinoIcons.arrow_up_right
+                : Icons.open_in_new_rounded,
             onPressed: _saving ? null : _getToken,
           ),
           SyncActionButton(
             label: '验证并保存',
-            icon: Icons.check_rounded,
+            icon: usesAppleDesign(context)
+                ? CupertinoIcons.checkmark
+                : Icons.check_rounded,
             onPressed: _saving ? null : _save,
             primary: true,
             busy: _saving,

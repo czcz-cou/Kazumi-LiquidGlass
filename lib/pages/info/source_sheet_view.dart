@@ -207,6 +207,7 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
                     type: MaterialType.transparency,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
+                      overlayColor: KazumiDesignTokens.rowOverlay(context),
                       onTap: toggle,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
@@ -233,8 +234,12 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
                                 turns: collapsed ? 0 : 0.5,
                                 duration: duration,
                                 curve: _expandCurve,
-                                child: Icon(Icons.expand_more_rounded,
-                                    size: 20, color: colors.onSurfaceVariant),
+                                child: Icon(
+                                    usesAppleDesign(context)
+                                        ? CupertinoIcons.chevron_down
+                                        : Icons.expand_more_rounded,
+                                    size: 20,
+                                    color: colors.onSurfaceVariant),
                               ),
                             ],
                           ),
@@ -277,7 +282,9 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
           PluginSearchStatus.success ||
           PluginSearchStatus.noResult =>
             GeneralEmptyState(
-              icon: Icons.search_off_rounded,
+              icon: usesAppleDesign(context)
+                  ? CupertinoIcons.search
+                  : Icons.search_off_rounded,
               title: '没有找到匹配结果',
               compact: true,
               actions: [
@@ -334,9 +341,13 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
                     ),
                     const SizedBox(width: 8),
                     Icon(
-                      showAll
-                          ? Icons.unfold_less_rounded
-                          : Icons.expand_more_rounded,
+                      usesAppleDesign(context)
+                          ? (showAll
+                              ? CupertinoIcons.chevron_up
+                              : CupertinoIcons.chevron_down)
+                          : (showAll
+                              ? Icons.unfold_less_rounded
+                              : Icons.expand_more_rounded),
                       size: 20,
                       color: primary,
                     ),
@@ -350,35 +361,88 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
     );
   }
 
-  Widget _buildSourceMenu(_SourceSearchGroup group) => TooltipVisibility(
-        visible: false,
-        child: KazumiMenuButton(
-          animated: true,
-          builder: (context, toggle) => IconButton(
-            tooltip: '${group.name} 的更多操作',
-            icon: const Icon(Icons.more_horiz_rounded, size: 20),
-            onPressed: toggle,
+  Future<void> _showAppleSourceActions(_SourceSearchGroup group) async {
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text(group.name),
+        actions: [
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              widget.onSourceSearch(group.name);
+            },
+            child: const Text('修改此来源的检索词'),
           ),
-          menuChildren: [
-            KazumiMenuItem(
-              label: '修改此来源的检索词',
-              onPressed: () => widget.onSourceSearch(group.name),
-            ),
-            KazumiMenuItem(
-              label: '使用别名检索此来源',
-              onPressed: () => widget.onSourceAliasSearch(group.name),
-            ),
-            KazumiMenuItem(
-              label: '重新检索此来源',
-              onPressed: () => widget.onRetry(group.name),
-            ),
-            KazumiMenuItem(
-              label: '在浏览器中打开',
-              onPressed: () => widget.onOpenBrowser(group.name),
-            ),
-          ],
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              widget.onSourceAliasSearch(group.name);
+            },
+            child: const Text('使用别名检索此来源'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              widget.onRetry(group.name);
+            },
+            child: const Text('重新检索此来源'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              widget.onOpenBrowser(group.name);
+            },
+            child: const Text('在浏览器中打开'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('取消'),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSourceMenu(_SourceSearchGroup group) {
+    if (usesAppleDesign(context)) {
+      return IconButton(
+        tooltip: '${group.name} 的更多操作',
+        icon: const Icon(CupertinoIcons.ellipsis, size: 20),
+        onPressed: () => _showAppleSourceActions(group),
       );
+    }
+    return TooltipVisibility(
+      visible: false,
+      child: KazumiMenuButton(
+        animated: true,
+        builder: (context, toggle) => IconButton(
+          tooltip: '${group.name} 的更多操作',
+          icon: const Icon(Icons.more_horiz_rounded, size: 20),
+          onPressed: toggle,
+        ),
+        menuChildren: [
+          KazumiMenuItem(
+            label: '修改此来源的检索词',
+            onPressed: () => widget.onSourceSearch(group.name),
+          ),
+          KazumiMenuItem(
+            label: '使用别名检索此来源',
+            onPressed: () => widget.onSourceAliasSearch(group.name),
+          ),
+          KazumiMenuItem(
+            label: '重新检索此来源',
+            onPressed: () => widget.onRetry(group.name),
+          ),
+          KazumiMenuItem(
+            label: '在浏览器中打开',
+            onPressed: () => widget.onOpenBrowser(group.name),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildResult(_SourceSearchGroup group, int index) {
     final theme = Theme.of(context);
@@ -404,7 +468,10 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
                       )),
                 ),
                 const SizedBox(width: 16),
-                Icon(Icons.play_arrow_rounded,
+                Icon(
+                    usesAppleDesign(context)
+                        ? CupertinoIcons.play_fill
+                        : Icons.play_arrow_rounded,
                     color: theme.colorScheme.primary),
               ],
             ),
@@ -434,16 +501,21 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
       {required bool requiresVerification}) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final apple = usesAppleDesign(context);
     final (icon, title, hint, action, onAction) = requiresVerification
         ? (
-            Icons.verified_user_outlined,
+            apple
+                ? CupertinoIcons.checkmark_shield
+                : Icons.verified_user_outlined,
             '需要验证',
             '完成网站验证后继续检索。',
             '进行验证',
             () => widget.onVerify(sourceName),
           )
         : (
-            Icons.error_outline_rounded,
+            apple
+                ? CupertinoIcons.exclamationmark_circle
+                : Icons.error_outline_rounded,
             '检索失败',
             '可以重试，或打开网站检查是否可用。',
             '重试',

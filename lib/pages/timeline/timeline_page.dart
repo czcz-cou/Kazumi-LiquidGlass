@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
@@ -17,6 +18,7 @@ import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/pages/timeline/timeline_controller.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/anime_season.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 
 part 'timeline_options.dart';
@@ -346,6 +348,7 @@ class _TimelinePageState extends State<TimelinePage> {
         child: InkWell(
           onTap: loading ? null : () => _showSeasonBottomSheet(context),
           borderRadius: BorderRadius.circular(20),
+          overlayColor: KazumiDesignTokens.rowOverlay(context),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
@@ -359,13 +362,22 @@ class _TimelinePageState extends State<TimelinePage> {
                 ),
                 SizedBox(width: inAppBar ? 4 : 12),
                 if (inAppBar)
-                  const Icon(Icons.expand_more_rounded)
+                  Icon(
+                    usesAppleDesign(context)
+                        ? CupertinoIcons.chevron_down
+                        : Icons.expand_more_rounded,
+                  )
                 else
                   CircleAvatar(
                     radius: 18,
                     backgroundColor: colors.secondaryContainer,
                     foregroundColor: colors.onSecondaryContainer,
-                    child: const Icon(Icons.expand_more_rounded, size: 24),
+                    child: Icon(
+                      usesAppleDesign(context)
+                          ? CupertinoIcons.chevron_down
+                          : Icons.expand_more_rounded,
+                      size: 24,
+                    ),
                   ),
               ],
             ),
@@ -420,7 +432,9 @@ class _TimelinePageState extends State<TimelinePage> {
               child: GeneralEmptyState(
                 icon: filteredOut
                     ? Icons.filter_alt_off_rounded
-                    : Icons.event_available_rounded,
+                    : (usesAppleDesign(context)
+                        ? CupertinoIcons.calendar
+                        : Icons.event_available_rounded),
                 title: filteredOut ? '没有符合筛选的番剧' : '这一天暂无放送',
                 actions: [
                   if (filteredOut)

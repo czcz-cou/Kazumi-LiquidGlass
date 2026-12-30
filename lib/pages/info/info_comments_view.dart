@@ -1,9 +1,11 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/card/comments_card.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/error_widget.dart';
 import 'package:kazumi/modules/bangumi/bangumi_interest.dart';
 import 'package:kazumi/modules/comments/comment_item.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class InfoCommentsView extends StatelessWidget {
   const InfoCommentsView({
@@ -120,7 +122,9 @@ class InfoCommentsView extends StatelessWidget {
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: GeneralEmptyState(
-                    icon: Icons.chat_bubble_outline_rounded,
+                    icon: usesAppleDesign(context)
+                        ? CupertinoIcons.bubble_left
+                        : Icons.chat_bubble_outline_rounded,
                     title: '暂无吐槽',
                     actions: [
                       TextButton(
@@ -159,6 +163,7 @@ class InfoCommentsView extends StatelessWidget {
 
   Widget _reviewEntry(BuildContext context, {required bool editing}) {
     final colors = Theme.of(context).colorScheme;
+    final apple = usesAppleDesign(context);
     return TextButton(
       onPressed: onReviewTap,
       style: TextButton.styleFrom(
@@ -171,7 +176,8 @@ class InfoCommentsView extends StatelessWidget {
       child: Row(children: [
         Expanded(child: Text(editing ? '编辑' : _writeReviewLabel)),
         const SizedBox(width: 8),
-        const Icon(Icons.chevron_right_rounded, size: 20),
+        Icon(apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
+            size: 20),
       ]),
     );
   }

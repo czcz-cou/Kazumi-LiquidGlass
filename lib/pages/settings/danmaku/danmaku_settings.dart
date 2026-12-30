@@ -1,9 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/pages/settings/danmaku/danmaku_ch_convert_tile.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class DanmakuSettingsPage extends StatefulWidget {
   const DanmakuSettingsPage({super.key});
@@ -77,17 +80,18 @@ class _DanmakuSettingsPageState extends State<DanmakuSettingsPage> {
 
   Future<void> resetDanmakuSettings() async {
     final bool shouldReset = await KazumiDialog.show<bool>(
-          builder: (context) => AlertDialog(
-            title: const Text('恢复默认弹幕设置'),
-            content: const Text('弹幕来源、显示和样式设置将恢复为默认值，关键词屏蔽列表不会被清空。'),
+          builder: (context) => KazumiAlertDialog(
+            title: '恢复默认弹幕设置',
+            message: '弹幕来源、显示和样式设置将恢复为默认值，关键词屏蔽列表不会被清空。',
             actions: [
-              TextButton(
-                onPressed: () => KazumiDialog.dismiss(popWith: false),
-                child: Text('取消'),
+              KazumiAlertAction(
+                label: '取消',
+                onPressed: () => Navigator.of(context).pop(false),
               ),
-              TextButton(
-                onPressed: () => KazumiDialog.dismiss(popWith: true),
-                child: Text('恢复默认'),
+              KazumiAlertAction(
+                label: '恢复默认',
+                isDefault: true,
+                onPressed: () => Navigator.of(context).pop(true),
               ),
             ],
           ),
@@ -244,7 +248,7 @@ class _DanmakuSettingsPageState extends State<DanmakuSettingsPage> {
                 context.pushNamed('/settings/danmaku/shield');
               },
               title: const Text('关键词屏蔽'),
-              trailing: const Icon(Icons.chevron_right_rounded),
+              trailing: _adaptiveTrailingChevron(context),
             ),
             SettingsTile.switchTile(
               onToggle: (value) async {
@@ -385,4 +389,13 @@ class _DanmakuSettingsPageState extends State<DanmakuSettingsPage> {
       ],
     );
   }
+}
+
+Widget _adaptiveTrailingChevron(BuildContext context) {
+  final apple = usesAppleDesign(context);
+  return Icon(
+    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
+    size: apple ? 16 : 24,
+    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
+  );
 }

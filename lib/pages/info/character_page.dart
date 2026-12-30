@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -12,6 +13,7 @@ import 'package:kazumi/modules/character/character_full_item.dart';
 import 'package:kazumi/modules/comments/comment_item.dart';
 import 'package:kazumi/pages/info/character_info_view.dart';
 import 'package:kazumi/request/apis/bangumi_api.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class CharacterPage extends StatefulWidget {
   const CharacterPage({
@@ -177,10 +179,12 @@ class _CharacterPageState extends State<CharacterPage> {
       );
     }
     if (_comments.isEmpty) {
-      return const SliverFillRemaining(
+      return SliverFillRemaining(
         hasScrollBody: false,
         child: GeneralEmptyState(
-          icon: Icons.chat_bubble_outline_rounded,
+          icon: usesAppleDesign(context)
+              ? CupertinoIcons.bubble_left
+              : Icons.chat_bubble_outline_rounded,
           title: '还没有评论',
         ),
       );

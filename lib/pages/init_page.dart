@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/pages/my/my_controller.dart';
 import 'package:kazumi/services/sync/bangumi_sync_service.dart';
 import 'package:kazumi/services/sync/danmaku_shield_sync_service.dart';
@@ -114,24 +115,20 @@ class _InitPageState extends State<InitPage> {
       final result = await KazumiDialog.show<bool>(
         clickMaskDismiss: false,
         builder: (context) {
-          return AlertDialog(
-            title: const Text('需要通知权限'),
-            content: const Text(
-              '开启通知权限后，可以在后台下载时显示进度，并防止系统终止下载任务。\n\n'
-              '如果拒绝，下载功能仍可使用，但在后台时可能被系统中断。',
-            ),
+          return KazumiAlertDialog(
+            title: '需要通知权限',
+            message:
+                '开启通知权限后，可以在后台下载时显示进度，并防止系统终止下载任务。\n\n'
+                '如果拒绝，下载功能仍可使用，但在后台时可能被系统中断。',
             actions: [
-              TextButton(
+              KazumiAlertAction(
+                label: '稍后再说',
                 onPressed: () => KazumiDialog.dismiss(popWith: false),
-                child: Text(
-                  '稍后再说',
-                  style:
-                      TextStyle(color: Theme.of(context).colorScheme.outline),
-                ),
               ),
-              TextButton(
+              KazumiAlertAction(
+                label: '允许',
+                isDefault: true,
                 onPressed: () => KazumiDialog.dismiss(popWith: true),
-                child: const Text('允许'),
               ),
             ],
           );
@@ -213,24 +210,21 @@ class _InitPageState extends State<InitPage> {
         builder: (context) {
           return PopScope(
             canPop: false,
-            child: AlertDialog(
-              title: const Text('X11环境检测'),
-              content: const Text(
-                  '检测到您当前运行在X11环境下，Kazumi在X11环境下可能出现性能问题或界面异常，建议切换到Wayland以获得更好的体验。您是否希望在X11下继续使用Kazumi？'),
+            child: KazumiAlertDialog(
+              title: 'X11环境检测',
+              message:
+                  '检测到您当前运行在X11环境下，Kazumi在X11环境下可能出现性能问题或界面异常，建议切换到Wayland以获得更好的体验。您是否希望在X11下继续使用Kazumi？',
               actions: [
-                TextButton(
+                KazumiAlertAction(
+                  label: '退出',
                   onPressed: AppExit.quit,
-                  child: Text(
-                    '退出',
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.outline),
-                  ),
                 ),
-                TextButton(
+                KazumiAlertAction(
+                  label: '继续',
+                  isDefault: true,
                   onPressed: () {
                     KazumiDialog.dismiss();
                   },
-                  child: const Text('继续'),
                 ),
               ],
             ),
@@ -248,18 +242,18 @@ class _InitPageState extends State<InitPage> {
 
     final create = await KazumiDialog.show<bool>(
       clickMaskDismiss: false,
-      builder: (context) => AlertDialog(
-        title: const Text('创建桌面快捷方式'),
-        content: const Text('是否在桌面创建 Kazumi 的快捷方式？'),
+      builder: (context) => KazumiAlertDialog(
+        title: '创建桌面快捷方式',
+        message: '是否在桌面创建 Kazumi 的快捷方式？',
         actions: [
-          TextButton(
+          KazumiAlertAction(
+            label: '暂不创建',
             onPressed: () => KazumiDialog.dismiss(popWith: false),
-            child: Text('暂不创建',
-                style: TextStyle(color: Theme.of(context).colorScheme.outline)),
           ),
-          TextButton(
+          KazumiAlertAction(
+            label: '创建',
+            isDefault: true,
             onPressed: () => KazumiDialog.dismiss(popWith: true),
-            child: const Text('创建'),
           ),
         ],
       ),

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,12 +7,14 @@ import 'package:kazumi/bean/dialog/adaptive_bottom_sheet.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/material_bottom_sheet.dart';
 import 'package:kazumi/bean/widget/connected_button_group.dart';
+import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/bangumi/bangumi_interest.dart';
 import 'package:kazumi/modules/bangumi/bangumi_review.dart';
 import 'package:kazumi/services/logging/logger.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 Future<bool?> showRatingReviewDialog(
   BuildContext context, {
@@ -201,18 +204,19 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
     _confirmingClose = true;
     final discard = await KazumiDialog.show<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.edit_note_rounded),
-        title: const Text('放弃编辑？'),
-        content: const Text('未保存的修改将丢失。'),
+      builder: (dialogContext) => KazumiAlertDialog(
+        icon: Icons.edit_note_rounded,
+        title: '放弃编辑？',
+        message: '未保存的修改将丢失。',
         actions: [
-          TextButton(
+          KazumiAlertAction(
+            label: '继续编辑',
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('继续编辑'),
           ),
-          TextButton(
+          KazumiAlertAction(
+            label: '放弃编辑',
+            isDestructive: true,
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('放弃编辑'),
           ),
         ],
       ),
@@ -363,7 +367,9 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
           IconButton(
             tooltip: '关闭',
             onPressed: _submitting ? null : _requestClose,
-            icon: const Icon(Icons.close_rounded),
+            icon: Icon(usesAppleDesign(context)
+                ? CupertinoIcons.clear
+                : Icons.close_rounded),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -378,12 +384,39 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
         trailing: IconButton(
           tooltip: '关闭',
           onPressed: _submitting ? null : _requestClose,
-          icon: const Icon(Icons.close_rounded),
+          icon: Icon(usesAppleDesign(context)
+              ? CupertinoIcons.clear
+              : Icons.close_rounded),
         ),
       );
 
   Widget _buildComment() {
     final colors = Theme.of(context).colorScheme;
+    if (usesAppleDesign(context)) {
+      final design = KazumiDesignTokens.of(context);
+      return CupertinoTextField(
+        key: const ValueKey('review-comment'),
+        controller: _commentController,
+        onChanged: (_) => setState(() {}),
+        enabled: !_submitting,
+        minLines: 4,
+        maxLines: 8,
+        maxLength: _maxCommentLength,
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.newline,
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.6),
+        placeholder: '吐槽',
+        placeholderStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
+              height: 1.6,
+              color: design.tertiaryLabel,
+            ),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: design.tertiaryFill,
+          borderRadius: BorderRadius.circular(20),
+        ),
+      );
+    }
     return TextField(
       key: const ValueKey('review-comment'),
       controller: _commentController,
@@ -461,8 +494,12 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
             IconButton(
               tooltip: '清除评分',
               onPressed: _submitting ? null : () => _setScore(0),
-              icon: Icon(Icons.restart_alt_rounded,
-                  color: colors.onSecondaryContainer),
+              icon: Icon(
+                usesAppleDesign(context)
+                    ? CupertinoIcons.arrow_counterclockwise
+                    : Icons.restart_alt_rounded,
+                color: colors.onSecondaryContainer,
+              ),
             ),
         ]),
         const SizedBox(height: 16),
@@ -504,6 +541,8 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
   Widget _buildTags() {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final apple = usesAppleDesign(context);
+    final design = KazumiDesignTokens.of(context);
     final suggestions = _showAllTags ? _popularTags : _popularTags.take(6);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
@@ -543,9 +582,13 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
         if (_popularTags.length > 6)
           ActionChip(
             avatar: Icon(
-                _showAllTags
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded,
+                apple
+                    ? (_showAllTags
+                        ? CupertinoIcons.chevron_up
+                        : CupertinoIcons.chevron_down)
+                    : (_showAllTags
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded),
                 size: 18),
             label: Text(_showAllTags ? '收起' : '更多'),
             onPressed: _submitting
@@ -554,7 +597,8 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
           ),
         if (!_showCustomTag)
           ActionChip(
-            avatar: const Icon(Icons.add_rounded, size: 18),
+            avatar: Icon(apple ? CupertinoIcons.plus : Icons.add_rounded,
+                size: 18),
             label: const Text('自定义标签'),
             onPressed: _submitting
                 ? null
@@ -571,29 +615,53 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
         child: _showCustomTag
             ? Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: TextField(
-                  key: const ValueKey('review-custom-tag'),
-                  controller: _tagController,
-                  focusNode: _tagFocus,
-                  enabled: !_submitting,
-                  maxLength: _maxTagLength,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _addCustomTag(),
-                  onChanged: (_) => setState(() => _tagError = null),
-                  decoration: InputDecoration(
-                    labelText: '自定义标签',
-                    hintText: '例如：治愈',
-                    filled: true,
-                    fillColor: colors.surfaceContainerLowest,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16)),
-                    suffixIcon: IconButton(
-                      tooltip: '添加标签',
-                      onPressed: _submitting ? null : _addCustomTag,
-                      icon: const Icon(Icons.add_rounded),
-                    ),
-                  ),
-                ),
+                child: apple
+                    ? CupertinoTextField(
+                        key: const ValueKey('review-custom-tag'),
+                        controller: _tagController,
+                        focusNode: _tagFocus,
+                        enabled: !_submitting,
+                        maxLength: _maxTagLength,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _addCustomTag(),
+                        onChanged: (_) => setState(() => _tagError = null),
+                        placeholder: '例如：治愈',
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: design.tertiaryFill,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        suffix: IconButton(
+                          tooltip: '添加标签',
+                          onPressed: _submitting ? null : _addCustomTag,
+                          icon: Icon(CupertinoIcons.plus,
+                              size: 18, color: colors.primary),
+                        ),
+                      )
+                    : TextField(
+                        key: const ValueKey('review-custom-tag'),
+                        controller: _tagController,
+                        focusNode: _tagFocus,
+                        enabled: !_submitting,
+                        maxLength: _maxTagLength,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _addCustomTag(),
+                        onChanged: (_) => setState(() => _tagError = null),
+                        decoration: InputDecoration(
+                          labelText: '自定义标签',
+                          hintText: '例如：治愈',
+                          filled: true,
+                          fillColor: colors.surfaceContainerLowest,
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16)),
+                          suffixIcon: IconButton(
+                            tooltip: '添加标签',
+                            onPressed: _submitting ? null : _addCustomTag,
+                            icon: const Icon(Icons.add_rounded),
+                          ),
+                        ),
+                      ),
               )
             : const SizedBox.shrink(),
       ),
@@ -619,7 +687,11 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
               color: colors.errorContainer,
               borderRadius: BorderRadius.circular(16)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.error_outline_rounded, color: colors.onErrorContainer),
+            Icon(
+                usesAppleDesign(context)
+                    ? CupertinoIcons.exclamationmark_circle
+                    : Icons.error_outline_rounded,
+                color: colors.onErrorContainer),
             const SizedBox(width: 12),
             Expanded(
                 child: Text(_submitError!,
@@ -662,8 +734,12 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
                     ? '保存修改'
                     : '发表',
             icon: _submitError != null
-                ? Icons.refresh_rounded
-                : Icons.arrow_upward_rounded,
+                ? (usesAppleDesign(context)
+                    ? CupertinoIcons.arrow_clockwise
+                    : Icons.refresh_rounded)
+                : (usesAppleDesign(context)
+                    ? CupertinoIcons.arrow_up
+                    : Icons.arrow_upward_rounded),
           ),
       ]),
     );

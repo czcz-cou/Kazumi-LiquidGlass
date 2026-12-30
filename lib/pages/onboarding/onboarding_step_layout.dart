@@ -1,5 +1,7 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
 
 /// Keeps the rule catalog lazy within the responsive onboarding scroll surface.
@@ -171,12 +173,25 @@ class OnboardingStepIcon extends StatelessWidget {
         OnboardingIconShape.clover => MaterialShapes.clover4Leaf,
         OnboardingIconShape.flower => MaterialShapes.flower,
       },
-      icon: icon,
+      icon: _adaptiveIcon(context, icon),
       size: 88,
       iconSize: 36,
       backgroundColor: background,
       foregroundColor: foreground,
     );
+  }
+
+  static IconData _adaptiveIcon(BuildContext context, IconData fallback) {
+    if (!usesAppleDesign(context)) return fallback;
+    return switch (fallback) {
+      Icons.waving_hand_rounded => CupertinoIcons.hand_raised,
+      Icons.description_outlined => CupertinoIcons.doc_text,
+      Icons.public_rounded => CupertinoIcons.globe,
+      Icons.system_update_rounded => CupertinoIcons.arrow_2_circlepath,
+      Icons.rocket_launch_rounded => CupertinoIcons.rocket,
+      Icons.storefront_rounded => CupertinoIcons.bag,
+      _ => fallback,
+    };
   }
 }
 
@@ -193,8 +208,13 @@ class OnboardingHint extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline_rounded,
-              size: 20, color: theme.colorScheme.onSurfaceVariant),
+          Icon(
+            usesAppleDesign(context)
+                ? CupertinoIcons.info
+                : Icons.info_outline_rounded,
+            size: 20,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(text,

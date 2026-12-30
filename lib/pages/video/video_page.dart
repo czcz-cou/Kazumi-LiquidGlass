@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:canvas_danmaku/models/danmaku_content_item.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart' as mobx;
@@ -30,6 +31,7 @@ import 'package:kazumi/pages/video/video_system_bars.dart';
 import 'package:kazumi/services/player/pip_utils.dart';
 import 'package:kazumi/services/player/timed_shutdown_service.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 import 'package:kazumi/utils/episode_url.dart';
 
@@ -354,6 +356,7 @@ class _VideoPageState extends State<VideoPage>
 
   Widget _buildPlayerBody(VideoPlayerLayout layout) {
     final bool playerLoading = playerController.playback.loading;
+    final apple = usesAppleDesign(context);
     return Stack(
       children: [
         Positioned.fill(
@@ -427,7 +430,9 @@ class _VideoPageState extends State<VideoPage>
                       child: Row(
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.arrow_back,
+                            icon: Icon(apple
+                                ? CupertinoIcons.back
+                                : Icons.arrow_back,
                                 color: Colors.white),
                             onPressed: _onBackPressed,
                           ),
@@ -435,7 +440,9 @@ class _VideoPageState extends State<VideoPage>
                               child: dtb.DragToMoveArea(
                                   child: SizedBox(height: 40))),
                           IconButton(
-                            icon: const Icon(Icons.refresh_outlined,
+                            icon: Icon(apple
+                                ? CupertinoIcons.arrow_clockwise
+                                : Icons.refresh_outlined,
                                 color: Colors.white),
                             onPressed: () {
                               changeEpisode(
@@ -447,8 +454,10 @@ class _VideoPageState extends State<VideoPage>
                           if (layout.hasSidePanel)
                             IconButton(
                               onPressed: _toggleSidePanel,
-                              icon: const Icon(
-                                Icons.menu_open_rounded,
+                              icon: Icon(
+                                apple
+                                    ? CupertinoIcons.sidebar_right
+                                    : Icons.menu_open_rounded,
                                 color: Colors.white,
                               ),
                             ),

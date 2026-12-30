@@ -8,6 +8,7 @@ import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/navigation.dart';
 import 'package:kazumi/pages/menu/route_visibility.dart';
 import 'package:kazumi/pages/router.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class ScaffoldMenu extends StatefulWidget {
   const ScaffoldMenu({super.key, required this.location});
@@ -145,6 +146,7 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
   }
 
   Widget _bottomMenu(BuildContext context, int selectedIndex) {
+    final apple = usesAppleDesign(context);
     if (isLiquidGlassEnabled(context)) {
       final bottomInset = LiquidGlassTabBar.totalHeightFor(context);
       final mediaQuery = MediaQuery.of(context);
@@ -195,25 +197,25 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
     return Scaffold(
       body: _outlet(context),
       bottomNavigationBar: NavigationBar(
-        destinations: const <Widget>[
+        destinations: <Widget>[
           NavigationDestination(
-            selectedIcon: Icon(Icons.home),
-            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(apple ? CupertinoIcons.house_fill : Icons.home),
+            icon: Icon(apple ? CupertinoIcons.house : Icons.home_outlined),
             label: '推荐',
           ),
           NavigationDestination(
-            selectedIcon: Icon(Icons.timeline),
-            icon: Icon(Icons.timeline_outlined),
+            selectedIcon: Icon(apple ? CupertinoIcons.calendar : Icons.timeline),
+            icon: Icon(apple ? CupertinoIcons.calendar : Icons.timeline_outlined),
             label: '时间表',
           ),
           NavigationDestination(
-            selectedIcon: Icon(Icons.favorite),
-            icon: Icon(Icons.favorite_outlined),
+            selectedIcon: Icon(apple ? CupertinoIcons.heart_fill : Icons.favorite),
+            icon: Icon(apple ? CupertinoIcons.heart : Icons.favorite_outlined),
             label: '追番',
           ),
           NavigationDestination(
-            selectedIcon: Icon(Icons.settings),
-            icon: Icon(Icons.settings),
+            selectedIcon: Icon(apple ? CupertinoIcons.person_fill : Icons.settings),
+            icon: Icon(apple ? CupertinoIcons.person : Icons.settings),
             label: '我的',
           ),
         ],
@@ -224,6 +226,7 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
   }
 
   Widget _sideMenu(BuildContext context, int selectedIndex) {
+    final apple = usesAppleDesign(context);
     const borderRadius = BorderRadius.only(
       topLeft: _PaneAppBarShape.radius,
       bottomLeft: _PaneAppBarShape.radius,
@@ -240,28 +243,28 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
                 elevation: 0,
                 heroTag: null,
                 onPressed: () => context.pushNamed('/search/'),
-                child: const Icon(Icons.search),
+                child: Icon(apple ? CupertinoIcons.search : Icons.search),
               ),
               labelType: NavigationRailLabelType.selected,
-              destinations: const <NavigationRailDestination>[
+              destinations: <NavigationRailDestination>[
                 NavigationRailDestination(
-                  selectedIcon: Icon(Icons.home),
-                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(apple ? CupertinoIcons.house_fill : Icons.home),
+                  icon: Icon(apple ? CupertinoIcons.house : Icons.home_outlined),
                   label: Text('推荐'),
                 ),
                 NavigationRailDestination(
-                  selectedIcon: Icon(Icons.timeline),
-                  icon: Icon(Icons.timeline_outlined),
+                  selectedIcon: Icon(apple ? CupertinoIcons.calendar : Icons.timeline),
+                  icon: Icon(apple ? CupertinoIcons.calendar : Icons.timeline_outlined),
                   label: Text('时间表'),
                 ),
                 NavigationRailDestination(
-                  selectedIcon: Icon(Icons.favorite),
-                  icon: Icon(Icons.favorite_border),
+                  selectedIcon: Icon(apple ? CupertinoIcons.heart_fill : Icons.favorite),
+                  icon: Icon(apple ? CupertinoIcons.heart : Icons.favorite_border),
                   label: Text('追番'),
                 ),
                 NavigationRailDestination(
-                  selectedIcon: Icon(Icons.settings),
-                  icon: Icon(Icons.settings_outlined),
+                  selectedIcon: Icon(apple ? CupertinoIcons.person_fill : Icons.settings),
+                  icon: Icon(apple ? CupertinoIcons.person : Icons.settings_outlined),
                   label: Text('我的'),
                 ),
               ],

@@ -139,7 +139,7 @@ class _FacetChips extends StatelessWidget {
               for (final facet in _Facet.values)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: _chip(facet, facet.labelsOf(controller)),
+                  child: _chip(context, facet, facet.labelsOf(controller)),
                 ),
               _ClearFacets(
                 controller: controller,
@@ -151,32 +151,136 @@ class _FacetChips extends StatelessWidget {
         ),
       );
 
-  Widget _chip(_Facet facet, List<String> labels) => FilterChip(
-        selected: labels.isNotEmpty,
-        showCheckmark: false,
-        visualDensity: VisualDensity.standard,
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-        labelPadding: const EdgeInsetsDirectional.only(start: 8),
-        onSelected: (_) => onOpen(facet),
-        label: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 176),
-              child: Text(
-                switch (labels) {
-                  [] => facet.label,
-                  [final label] => label,
-                  [final label, ...final rest] => '$label +${rest.length}',
-                },
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+  Widget _chip(BuildContext context, _Facet facet, List<String> labels) {
+    final selected = labels.isNotEmpty;
+    final label = switch (labels) {
+      [] => facet.label,
+      [final label] => label,
+      [final label, ...final rest] => '$label +${rest.length}',
+    };
+    if (usesAppleDesign(context)) {
+      return _AppleFilterPill(
+        label: label,
+        selected: selected,
+        onTap: () => onOpen(facet),
+        trailing: const Icon(CupertinoIcons.chevron_down, size: 16),
+      );
+    }
+    return FilterChip(
+      selected: selected,
+      showCheckmark: false,
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      labelPadding: const EdgeInsetsDirectional.only(start: 8),
+      onSelected: (_) => onOpen(facet),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 176),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            const Icon(Icons.arrow_drop_down_rounded, size: 18),
+          ),
+          const Icon(Icons.arrow_drop_down_rounded, size: 18),
+        ],
+      ),
+    );
+  }
+}
+
+/// iOS 观感的筛选胶囊按钮：浅灰轨道底，选中时染成系统蓝浅底，按压为扁平填充。
+class _AppleFilterPill extends StatelessWidget {
+  const _AppleFilterPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final design = KazumiDesignTokens.of(context);
+    final colors = theme.colorScheme;
+    final background = selected ? colors.primaryContainer : design.secondaryFill;
+    final foreground = selected ? colors.onPrimaryContainer : colors.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          overlayColor: KazumiDesignTokens.rowOverlay(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 176),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: foreground),
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 4),
+                  IconTheme(
+                    data: IconThemeData(color: foreground, size: 16),
+                    child: trailing!,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// iOS 观感的开关行：标题居左，自适应开关居右。
+class _AppleSwitchRow extends StatelessWidget {
+  const _AppleSwitchRow({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SplitListRow(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Row(
+          children: [
+            Expanded(child: Text(title)),
+            Switch.adaptive(
+              value: value,
+              onChanged: onChanged,
+            ),
           ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _FacetSheet extends StatelessWidget {
@@ -206,7 +310,11 @@ class _FacetSheet extends StatelessWidget {
                   IconButton(
                     tooltip: '关闭',
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
+                    icon: Icon(
+                      usesAppleDesign(context)
+                          ? CupertinoIcons.clear
+                          : Icons.close_rounded,
+                    ),
                   ),
                 ],
               ),
@@ -334,22 +442,37 @@ class _FacetControls extends StatelessWidget {
           _Facet.genre => _GenreControls(controller.filters, onChanged),
           _Facet.airing => _AiringControls(controller.filters, onChanged),
           _Facet.rating => _RatingControls(controller.filters, onChanged),
-          _Facet.library => Column(
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('隐藏看过的'),
-                  value: controller.notShowWatchedBangumis,
-                  onChanged: controller.setNotShowWatchedBangumis,
+          _Facet.library => usesAppleDesign(context)
+              ? Column(
+                  children: [
+                    _AppleSwitchRow(
+                      title: '隐藏看过的',
+                      value: controller.notShowWatchedBangumis,
+                      onChanged: controller.setNotShowWatchedBangumis,
+                    ),
+                    _AppleSwitchRow(
+                      title: '隐藏抛弃的',
+                      value: controller.notShowAbandonedBangumis,
+                      onChanged: controller.setNotShowAbandonedBangumis,
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('隐藏看过的'),
+                      value: controller.notShowWatchedBangumis,
+                      onChanged: controller.setNotShowWatchedBangumis,
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('隐藏抛弃的'),
+                      value: controller.notShowAbandonedBangumis,
+                      onChanged: controller.setNotShowAbandonedBangumis,
+                    ),
+                  ],
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('隐藏抛弃的'),
-                  value: controller.notShowAbandonedBangumis,
-                  onChanged: controller.setNotShowAbandonedBangumis,
-                ),
-              ],
-            ),
         },
       );
 }
@@ -372,14 +495,20 @@ class _ChoiceChips<T> extends StatelessWidget {
         spacing: 8,
         children: [
           for (final value in values)
-            FilterChip(
-              label: Text(labelOf(value)),
-              selected: selected.contains(value),
-              showCheckmark: false,
-              visualDensity: VisualDensity.standard,
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              onSelected: (selected) => onToggled(value, selected),
-            ),
+            usesAppleDesign(context)
+                ? _AppleFilterPill(
+                    label: labelOf(value),
+                    selected: selected.contains(value),
+                    onTap: () => onToggled(value, !selected.contains(value)),
+                  )
+                : FilterChip(
+                    label: Text(labelOf(value)),
+                    selected: selected.contains(value),
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.standard,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onSelected: (selected) => onToggled(value, selected),
+                  ),
         ],
       );
 }
@@ -422,6 +551,7 @@ class _GenreControlsState extends State<_GenreControls> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final design = KazumiDesignTokens.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -432,28 +562,48 @@ class _GenreControlsState extends State<_GenreControls> {
           onToggled: _toggle,
         ),
         const SizedBox(height: 8),
-        TextField(
-          controller: _custom,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _addCustom(),
-          decoration: InputDecoration(
-            hintText: '其他标签',
-            filled: true,
-            fillColor: colors.surfaceContainerHighest,
-            visualDensity: VisualDensity.standard,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
-            ),
-            suffixIcon: IconButton(
-              tooltip: '添加标签',
-              onPressed: _addCustom,
-              icon: const Icon(Icons.add_rounded),
-            ),
-          ),
-        ),
+        usesAppleDesign(context)
+            ? CupertinoTextField(
+                controller: _custom,
+                textInputAction: TextInputAction.done,
+                placeholder: '其他标签',
+                placeholderStyle: TextStyle(color: design.tertiaryLabel),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: design.tertiaryFill,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                onSubmitted: (_) => _addCustom(),
+                suffix: CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size.square(36),
+                  onPressed: _addCustom,
+                  child: const Icon(CupertinoIcons.add, size: 20),
+                ),
+              )
+            : TextField(
+                controller: _custom,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _addCustom(),
+                decoration: InputDecoration(
+                  hintText: '其他标签',
+                  filled: true,
+                  fillColor: colors.surfaceContainerHighest,
+                  visualDensity: VisualDensity.standard,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                  suffixIcon: IconButton(
+                    tooltip: '添加标签',
+                    onPressed: _addCustom,
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                ),
+              ),
       ],
     );
   }
@@ -531,7 +681,11 @@ class _AiringControls extends StatelessWidget {
                   onPressed: toggle,
                   style: _controlStyle(colors),
                   iconAlignment: IconAlignment.end,
-                  icon: const Icon(Icons.arrow_drop_down_rounded),
+                  icon: Icon(
+                    usesAppleDesign(context)
+                        ? CupertinoIcons.chevron_down
+                        : Icons.arrow_drop_down_rounded,
+                  ),
                   label: Text(
                     period != null
                         ? '${period.$1} 年'
@@ -546,7 +700,12 @@ class _AiringControls extends StatelessWidget {
               tooltip: '自定义日期',
               onPressed: () => _pickRange(context),
               style: _controlStyle(colors),
-              icon: const Icon(Icons.date_range_rounded, size: 20),
+              icon: Icon(
+                usesAppleDesign(context)
+                    ? CupertinoIcons.calendar
+                    : Icons.date_range_rounded,
+                size: 20,
+              ),
             ),
           ],
         ),

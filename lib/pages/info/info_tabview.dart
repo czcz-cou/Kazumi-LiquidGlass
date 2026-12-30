@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/widget/error_widget.dart';
@@ -14,6 +15,7 @@ import 'package:kazumi/modules/bangumi/bangumi_relation.dart';
 import 'package:kazumi/modules/comments/comment_item.dart';
 import 'package:kazumi/modules/characters/character_item.dart';
 import 'package:kazumi/modules/staff/staff_item.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
 import 'package:kazumi/utils/device.dart';
 
@@ -211,10 +213,12 @@ class _InfoTabViewState extends State<InfoTabView> {
                   );
                 }
                 if (widget.relationsHasLoaded && widget.relationList.isEmpty) {
-                  return const SliverFillRemaining(
+                  return SliverFillRemaining(
                     hasScrollBody: false,
                     child: GeneralEmptyState(
-                      icon: Icons.account_tree_rounded,
+                      icon: usesAppleDesign(context)
+                          ? CupertinoIcons.square_stack
+                          : Icons.account_tree_rounded,
                       title: '暂无关联条目',
                     ),
                   );
@@ -357,10 +361,12 @@ class _InfoTabViewState extends State<InfoTabView> {
                 );
               }
               if (widget.staffIsEmpty) {
-                return const SliverFillRemaining(
+                return SliverFillRemaining(
                   hasScrollBody: false,
                   child: GeneralEmptyState(
-                    icon: Icons.groups_rounded,
+                    icon: usesAppleDesign(context)
+                        ? CupertinoIcons.group
+                        : Icons.groups_rounded,
                     title: '暂无制作人员信息',
                   ),
                 );
@@ -435,10 +441,12 @@ class _InfoTabViewState extends State<InfoTabView> {
                 );
               }
               if (widget.charactersIsEmpty) {
-                return const SliverFillRemaining(
+                return SliverFillRemaining(
                   hasScrollBody: false,
                   child: GeneralEmptyState(
-                    icon: Icons.people_alt_rounded,
+                    icon: usesAppleDesign(context)
+                        ? CupertinoIcons.person_2
+                        : Icons.people_alt_rounded,
                     title: '暂无角色信息',
                   ),
                 );
@@ -547,6 +555,7 @@ class _RelatedBangumiCardH extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
       ),
       child: InkWell(
+        overlayColor: KazumiDesignTokens.rowOverlay(context),
         onTap: () {
           context.pushNamed('/info/', arguments: bangumiItem);
         },
