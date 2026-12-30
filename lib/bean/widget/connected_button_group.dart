@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart' show RoundedSuperellipseBorder;
+import 'package:flutter/services.dart';
 
 import 'package:kazumi/bean/widget/expressive_motion.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 // Compose Material 3 connected button group tokens, small size.
 const double _height = 40;
@@ -10,7 +13,11 @@ const double _gap = 2;
 const double _innerCorner = 8;
 const double _pressedInnerCorner = 4;
 
-/// Single-choice Material 3 Expressive connected button group.
+/// Single-choice control.
+///
+/// Apple platforms render a native-looking segmented control (gray track,
+/// sliding white thumb). Other platforms keep the Material 3 Expressive
+/// connected button group.
 class ConnectedButtonGroup<T> extends StatelessWidget {
   const ConnectedButtonGroup({
     super.key,
@@ -34,6 +41,14 @@ class ConnectedButtonGroup<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSelected = this.onSelected;
+    if (KazumiDesignTokens.of(context).apple) {
+      return _AppleSegmentedControl<T>(
+        segments: segments,
+        selected: selected,
+        onSelected: onSelected,
+        expanded: expanded,
+      );
+    }
     return Row(
       mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
       spacing: _gap,
@@ -55,6 +70,215 @@ class ConnectedButtonGroup<T> extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _AppleSegmentedControl<T> extends StatelessWidget {
+  const _AppleSegmentedControl({
+    required this.segments,
+    required this.selected,
+    required this.onSelected,
+    required this.expanded,
+  });
+
+  final List<ButtonSegment<T>> segments;
+  final T? selected;
+  final ValueChanged<T>? onSelected;
+  final bool expanded;
+
+  static const double _gutter = 2;
+  static const double _thumbRadius = 9;
+
+  static List<BoxShadow> _thumbShadows(Brightness brightness) => [
+        BoxShadow(
+          color: Colors.black.withValues(
+            alpha: brightness == Brightness.dark ? 0.30 : 0.12,
+          ),
+          blurRadius: 8,
+          offset: const Offset(0, 2),
+        ),
+        BoxShadow(
+          color: Colors.black.withValues(
+            alpha: brightness == Brightness.dark ? 0.18 : 0.06,
+          ),
+          blurRadius: 1,
+          offset: const Offset(0, 0.5),
+        ),
+      ];
+
+  Widget _label(
+    BuildContext context,
+    ButtonSegment<T> segment, {
+    required bool isSelected,
+    required Color color,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 5,
+      children: [
+        if (segment.icon != null)
+          IconTheme.merge(
+            data: IconThemeData(color: color, size: 16),
+            child: segment.icon!,
+          ),
+        if (segment.label != null)
+          Flexible(
+            child: DefaultTextStyle.merge(
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: color,
+              ),
+              child: segment.label!,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _slot(BuildContext context, ButtonSegment<T> segment, int index) {
+    final theme = Theme.of(context);
+    final design = KazumiDesignTokens.of(context);
+    final isSelected = index == segments.indexWhere((s) => s.value == selected);
+    final enabled = onSelected != null && segment.enabled;
+    final color = !enabled
+        ? design.tertiaryLabel
+        : isSelected
+            ? theme.colorScheme.onSurface
+            : design.secondaryLabel;
+    final button = Semantics(
+      button: true,
+      selected: isSelected,
+      enabled: enabled,
+      inMutuallyExclusiveGroup: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled
+            ? () {
+                HapticFeedback.selectionClick();
+                onSelected!(segment.value);
+              }
+            : null,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32, minWidth: 44),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: _label(
+                context,
+                segment,
+                isSelected: isSelected,
+                color: color,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final tooltip = segment.tooltip;
+    return tooltip == null ? button : Tooltip(message: tooltip, child: button);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final design = KazumiDesignTokens.of(context);
+    final enabled = onSelected != null;
+    final selectedIndex = segments.indexWhere((s) => s.value == selected);
+    final height = math.max(
+      36.0,
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3).scale(13) +
+          20.0,
+    );
+    final track = design.tertiaryFill;
+    final thumbColor = theme.brightness == Brightness.dark
+        ? const Color(0xFF636366)
+        : const Color(0xFFFFFFFF);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+    final trackShape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(10),
+    );
+
+    final thumbDecoration = ShapeDecoration(
+      color: thumbColor,
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(_thumbRadius),
+      ),
+      shadows: _thumbShadows(theme.brightness),
+    );
+
+    if (!expanded) {
+      return Opacity(
+        opacity: enabled ? 1 : 0.55,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(color: track, shape: trackShape),
+          child: Padding(
+            padding: const EdgeInsets.all(_gutter),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (index, segment) in segments.indexed)
+                  index == selectedIndex
+                      ? DecoratedBox(
+                          decoration: thumbDecoration,
+                          child: _slot(context, segment, index),
+                        )
+                      : _slot(context, segment, index),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: SizedBox(
+        height: height,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(color: track, shape: trackShape),
+          child: Padding(
+            padding: const EdgeInsets.all(_gutter),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final count = segments.length;
+                final slotWidth = count == 0 ? 0.0 : constraints.maxWidth / count;
+                final hasSelection =
+                    selectedIndex >= 0 && selectedIndex < count;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (hasSelection)
+                      AnimatedPositioned(
+                        duration: duration,
+                        curve: Curves.easeOutCubic,
+                        left: selectedIndex * slotWidth,
+                        top: 0,
+                        bottom: 0,
+                        width: slotWidth,
+                        child: DecoratedBox(decoration: thumbDecoration),
+                      ),
+                    Row(
+                      children: [
+                        for (final (index, segment) in segments.indexed)
+                          Expanded(child: _slot(context, segment, index)),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

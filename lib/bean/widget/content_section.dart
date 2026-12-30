@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/tonal_card.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 class SectionHeader extends StatelessWidget {
   const SectionHeader({super.key, required this.title, this.description});
@@ -12,6 +13,19 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final design = KazumiDesignTokens.of(context);
+    // iOS grouped tables use a quiet footnote-style header (13pt secondary
+    // label) instead of a colored Material section title.
+    final titleStyle = design.apple
+        ? theme.textTheme.labelSmall?.copyWith(
+            color: design.secondaryLabel,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.2,
+          )
+        : theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w600,
+          );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -19,18 +33,18 @@ class SectionHeader extends StatelessWidget {
         Semantics(
           header: true,
           child: DefaultTextStyle.merge(
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w600,
-            ),
+            style: titleStyle,
             child: title,
           ),
         ),
         if (description != null) ...[
           const SizedBox(height: 4),
           DefaultTextStyle.merge(
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: design.apple
+                  ? design.secondaryLabel
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
             child: description!,
           ),
         ],

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/widget/expressive_motion.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 // Compose Material 3 linear wavy progress indicator tokens.
 const double _thickness = 4;
@@ -56,6 +57,33 @@ class _LinearWavyProgressIndicatorState
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final value = widget.value.clamp(0.0, 1.0);
+    // Apple platforms use a calm rounded progress bar instead of the
+    // bouncing Material wave.
+    if (KazumiDesignTokens.of(context).apple) {
+      final track = widget.trackColor ??
+          Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12);
+      return Semantics(
+        label: widget.semanticsLabel,
+        value: '${(value * 100).round()}%',
+        child: SizedBox(
+          height: 4,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: ColoredBox(
+              color: track,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FractionallySizedBox(
+                  widthFactor: value,
+                  heightFactor: 1,
+                  child: ColoredBox(color: colors.primary),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Semantics(
       label: widget.semanticsLabel,
       value: '${(value * 100).round()}%',

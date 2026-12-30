@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart' show RoundedSuperellipseBorder;
 import 'package:kazumi/bean/widget/expressive_motion.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
 
 class StateIconBadge extends StatelessWidget {
@@ -19,18 +21,38 @@ class StateIconBadge extends StatelessWidget {
   final Color backgroundColor;
   final Color foregroundColor;
 
-  /// Defaults to [MaterialShapes.cookie4Sided].
+  /// Defaults to [MaterialShapes.cookie4Sided] on Material platforms; Apple
+  /// platforms use a continuous-corner squircle.
   final RoundedPolygon? shape;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: ShapeBadge(
-          shape: shape ?? MaterialShapes.cookie4Sided,
-          size: size,
-          color: backgroundColor,
-          child: Icon(icon, size: iconSize, color: foregroundColor),
+  Widget build(BuildContext context) {
+    if (KazumiDesignTokens.of(context).apple) {
+      return ExcludeSemantics(
+        child: Container(
+          width: size,
+          height: size,
+          decoration: ShapeDecoration(
+            color: backgroundColor,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(size * 0.30),
+            ),
+          ),
+          child: Center(
+            child: Icon(icon, size: iconSize, color: foregroundColor),
+          ),
         ),
       );
+    }
+    return ExcludeSemantics(
+      child: ShapeBadge(
+        shape: shape ?? MaterialShapes.cookie4Sided,
+        size: size,
+        color: backgroundColor,
+        child: Icon(icon, size: iconSize, color: foregroundColor),
+      ),
+    );
+  }
 }
 
 class ShapeBadge extends StatelessWidget {
@@ -99,8 +121,25 @@ class StateActionButton extends StatelessWidget {
   final String? reserveText;
   final bool _tonal;
 
-  /// Round at rest and squarer while pressed; [medium] is the 56dp size.
+  /// Round at rest and squarer while pressed on Material; a steady
+  /// continuous-corner button on Apple platforms.
   static ButtonStyle styleOf(BuildContext context, {bool medium = false}) {
+    if (KazumiDesignTokens.of(context).apple) {
+      return ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(64, medium ? 56 : 48)),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: medium ? 24 : 20, vertical: 12),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(medium ? 16 : 14),
+          ),
+        ),
+        animationDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+      );
+    }
     return ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size(64, medium ? 56 : 48)),
       padding: WidgetStatePropertyAll(
@@ -160,13 +199,16 @@ class MediumIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final design = KazumiDesignTokens.of(context);
     return IconButton.filledTonal(
       tooltip: tooltip,
       style: IconButton.styleFrom(
-        fixedSize: const Size.square(56),
+        fixedSize: Size.square(design.apple ? 48 : 56),
         visualDensity: VisualDensity.standard,
-        backgroundColor: colors.surfaceContainerHigh,
-        foregroundColor: foregroundColor ?? colors.onSurfaceVariant,
+        backgroundColor:
+            design.apple ? design.secondaryFill : colors.surfaceContainerHigh,
+        foregroundColor: foregroundColor ??
+            (design.apple ? colors.onSurface : colors.onSurfaceVariant),
       ),
       onPressed: onPressed,
       icon: Icon(icon),
@@ -222,8 +264,9 @@ class _SpringButtonShapeState extends State<SpringButtonShape> {
       spring: ExpressiveMotion.fastSpatial,
       builder: (context, press, _) => widget.builder(
         widget.style.copyWith(
-          shape:
-              WidgetStatePropertyAll(OutlinedBorder.lerp(rest, pressed, press)),
+          shape: WidgetStatePropertyAll(
+            OutlinedBorder.lerp(rest, pressed, press),
+          ),
           animationDuration: Duration.zero,
         ),
         _states,

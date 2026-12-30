@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart' show RoundedSuperellipseBorder;
 
 import 'package:kazumi/bean/widget/expressive_motion.dart';
 import 'package:kazumi/bean/widget/tonal_card.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 // Compose Material 3 segmented list item tokens.
 const double splitListRowGap = 2;
@@ -67,11 +69,12 @@ class SplitListRow extends StatefulWidget {
   /// [color] blended toward the selected content color as the row selects.
   static Color contentColorOf(BuildContext context, Color color) {
     final scope = context.dependOnInheritedWidgetOfExactType<_SplitRowScope>();
-    return Color.lerp(
-      color,
-      Theme.of(context).colorScheme.onSecondaryContainer,
-      scope?.selection ?? 0,
-    )!;
+    final theme = Theme.of(context);
+    final selection = scope?.selection ?? 0;
+    final target = KazumiDesignTokens.of(context).apple
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSecondaryContainer;
+    return Color.lerp(color, target, selection)!;
   }
 
   @override
@@ -114,14 +117,14 @@ class _SplitListRowState extends State<SplitListRow> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final radius = widget.selected ? _outerRadius : _interactionRadius;
+    final design = KazumiDesignTokens.of(context);
     final child = ListTileTheme(
       data: theme.listTileTheme.copyWith(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         titleTextStyle:
             theme.textTheme.bodyLarge?.copyWith(color: colors.onSurface),
         subtitleTextStyle: theme.textTheme.bodyMedium
-            ?.copyWith(color: colors.onSurfaceVariant),
+            ?.copyWith(color: design.secondaryLabel),
       ),
       child: widget.onTap == null && widget.onLongPress == null
           ? widget.child
@@ -132,6 +135,10 @@ class _SplitListRowState extends State<SplitListRow> {
               child: widget.child,
             ),
     );
+    if (design.apple) {
+      return _buildAppleRow(context, colors, design, child);
+    }
+    final radius = widget.selected ? _outerRadius : _interactionRadius;
     return SpringBuilder(
       value: radius ?? (widget.first ? _outerRadius : _innerRadius),
       spring: ExpressiveMotion.fastSpatial,
@@ -168,6 +175,68 @@ class _SplitListRowState extends State<SplitListRow> {
       ),
     );
   }
+
+  /// iOS inset-grouped row: continuous corners, contiguous rows and a
+  /// hairline separator inset 16pt from the leading edge. A pressed row shows
+  /// a flat system fill instead of a Material ripple.
+  Widget _buildAppleRow(
+    BuildContext context,
+    ColorScheme colors,
+    KazumiDesignTokens design,
+    Widget content,
+  ) {
+    final radius = widget.first && widget.last
+        ? BorderRadius.circular(_outerRadius)
+        : widget.first
+            ? const BorderRadius.vertical(
+                top: Radius.circular(_outerRadius),
+              )
+            : widget.last
+                ? const BorderRadius.vertical(
+                    bottom: Radius.circular(_outerRadius),
+                  )
+                : BorderRadius.zero;
+    final baseColor = widget.color ?? design.cardBackground;
+    final selection = widget.selected ? 1.0 : 0.0;
+    final row = InkWell(
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      statesController: _states,
+      overlayColor: KazumiDesignTokens.rowOverlay(context),
+      customBorder: RoundedSuperellipseBorder(borderRadius: radius),
+      child: content,
+    );
+    final interactiveRow =
+        widget.onTap == null && widget.onLongPress == null ? content : row;
+    final surface = Material(
+      animationDuration: Duration.zero,
+      color: Color.lerp(baseColor, colors.primaryContainer, selection)!,
+      shape: RoundedSuperellipseBorder(borderRadius: radius),
+      clipBehavior: Clip.antiAlias,
+      child: _SplitRowScope(
+        states: _states,
+        selection: selection,
+        child: interactiveRow,
+      ),
+    );
+    if (widget.last) return surface;
+    return Stack(
+      children: [
+        surface,
+        Positioned(
+          left: 16,
+          right: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            child: ColoredBox(
+              color: design.separator,
+              child: const SizedBox(height: 0.5, width: double.infinity),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _SplitRowScope extends InheritedWidget {
@@ -192,11 +261,12 @@ class SplitListGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final apple = KazumiDesignTokens.of(context).apple;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (int i = 0; i < children.length; i++) ...[
-          if (i > 0) const SizedBox(height: splitListRowGap),
+          if (i > 0 && !apple) const SizedBox(height: splitListRowGap),
           SplitListRow(
             first: i == 0,
             last: i == children.length - 1,

@@ -1,9 +1,11 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/appbar/drag_to_move_bar.dart';
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
 import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/widget/embedded_native_control_area.dart';
 import 'package:kazumi/services/platform/desktop_window_config.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 import 'package:window_manager/window_manager.dart' show windowManager;
 
@@ -31,8 +33,11 @@ class SettingsLargeAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    final colors = theme.colorScheme;
+    final design = KazumiDesignTokens.of(context);
+    final apple = design.apple;
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final scope = SettingsPaneScope.of(context);
     final embedded = scope?.embedded ?? false;
@@ -46,21 +51,40 @@ class SettingsLargeAppBar extends StatelessWidget {
         _toolbarHeight + (embedded ? 0 : EmbeddedNativeControlArea.offset);
     final headline = 44 * scale + (subtitle == null ? 0 : 24 * scale) + 20;
     final small = embedded || searchField != null;
+    // iOS collapses a large title into a centered 17pt semibold inline title.
+    final centerCollapsedTitle = apple && !embedded && searchField == null;
+    final subtitleStyle = apple
+        ? text.bodyMedium?.copyWith(color: design.secondaryLabel)
+        : text.titleMedium?.copyWith(color: colors.onSurfaceVariant);
+    final embeddedSubtitleStyle = apple
+        ? text.bodySmall?.copyWith(color: design.secondaryLabel)
+        : text.labelMedium?.copyWith(color: colors.onSurfaceVariant);
     Widget control(Widget child) =>
         EmbeddedNativeControlArea(requireOffset: !embedded, child: child);
+    final backButton = showBack
+        ? (apple
+            ? IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: scope?.onBack ?? () => Navigator.maybePop(context),
+                icon: const Icon(CupertinoIcons.back, size: 26),
+                color: colors.primary,
+              )
+            : BackButton(onPressed: scope?.onBack))
+        : null;
     return SliverAppBar(
       pinned: true,
       automaticallyImplyLeading: false,
       scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
       backgroundColor: embedded
-          ? Theme.of(context).scaffoldBackgroundColor
-          : null,
-      centerTitle: false,
+          ? theme.scaffoldBackgroundColor
+          : (apple ? design.groupedBackground : null),
+      centerTitle: centerCollapsedTitle,
       systemOverlayStyle: SysAppBar.overlayStyleOf(context),
       toolbarHeight: toolbarHeight,
       expandedHeight: small ? toolbarHeight : toolbarHeight + headline,
-      leading: showBack
-          ? control(Center(child: BackButton(onPressed: scope?.onBack)))
+      leading: backButton != null
+          ? control(Center(child: backButton))
           : null,
       titleSpacing: embedded ? null : 0,
       title: control(
@@ -72,15 +96,20 @@ class SettingsLargeAppBar extends StatelessWidget {
                   showCollapsed: true,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: centerCollapsedTitle
+                        ? CrossAxisAlignment.center
+                        : CrossAxisAlignment.start,
                     children: [
-                      Text(title),
+                      Text(
+                        title,
+                        textAlign:
+                            centerCollapsedTitle ? TextAlign.center : null,
+                        style: apple ? text.titleMedium : null,
+                      ),
                       if (embedded && subtitle != null)
                         Text(
                           subtitle!,
-                          style: text.labelMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                          style: embeddedSubtitleStyle,
                         ),
                     ],
                   ),
@@ -125,9 +154,7 @@ class SettingsLargeAppBar extends StatelessWidget {
                               subtitle!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: text.titleMedium?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
+                              style: subtitleStyle,
                             ),
                         ],
                       ),
