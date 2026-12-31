@@ -224,8 +224,7 @@ class _AppleFilterPill extends StatelessWidget {
       label: label,
       onTap: onTap,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: IosPressFeedback(
         onTap: onTap,
         child: SizedBox(
           height: 44,

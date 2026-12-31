@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
 
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/pages/video/player_panel_layout.dart';
 import 'package:kazumi/utils/apple_design.dart';
 
@@ -206,8 +207,7 @@ class _RangePill extends StatelessWidget {
         // excludeSemantics drops the GestureDetector action; expose it on the node.
         onTap: onTap,
         excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: IosPressFeedback(
           onTap: onTap,
           child: SizedBox(
             height: 44,

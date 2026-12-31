@@ -263,9 +263,11 @@ void main() {
       final filters = _stripped('lib/pages/search/search_filters.dart');
       expect(filters.contains('static const height = 44.0'), isTrue);
       expect(filters.contains('height: 44'), isTrue);
+      expect(filters.contains('IosPressFeedback('), isTrue);
 
       final strip = _stripped('lib/pages/video/episode_range_strip.dart');
       expect(strip.contains('height: 44'), isTrue);
+      expect(strip.contains('IosPressFeedback('), isTrue);
     });
 
     testWidgets('range pill keeps a 44 pt hit area with a compact visual',

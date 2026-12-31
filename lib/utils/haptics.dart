@@ -46,7 +46,9 @@ abstract final class KazumiHaptics {
     if (!_supported) return;
 
     if (Platform.isIOS) {
-      await prepare();
+      // Only warm up on the very first call; once prepared, skip the await so
+      // the hot path stays synchronous up to the channel invoke.
+      if (!_prepared) await prepare();
       try {
         await _channel.invokeMethod<void>('play', haptic.name);
         return;
