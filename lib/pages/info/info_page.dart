@@ -559,6 +559,7 @@ class _AppleInfoTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final design = KazumiDesignTokens.of(context);
+    final dark = theme.brightness == Brightness.dark;
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
@@ -567,16 +568,17 @@ class _AppleInfoTabBar extends StatelessWidget {
         final control = CupertinoSlidingSegmentedControl<int>(
           groupValue: selected,
           backgroundColor: design.tertiaryFill,
-          thumbColor: theme.colorScheme.surface,
+          thumbColor: dark ? const Color(0xFF636366) : Colors.white,
           padding: const EdgeInsets.all(2),
           children: {
             for (var i = 0; i < tabs.length; i++)
               i: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 child: Text(
                   tabs[i],
                   maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontSize: 13,
                     fontWeight:
@@ -594,11 +596,9 @@ class _AppleInfoTabBar extends StatelessWidget {
             }
           },
         );
-        return Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: control,
-          ),
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: SizedBox(width: double.infinity, child: control),
         );
       },
     );

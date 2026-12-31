@@ -168,25 +168,10 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
 
   Future<int?> _showSkipTimeChangeDialog(
       {required String title, required String initialValue}) async {
-    final controller = TextEditingController(text: initialValue);
     return KazumiDialog.show<int>(
       builder: (context) => _SkipTimeAlert(
-        controller: controller,
+        initialValue: initialValue,
         title: title,
-        onConfirm: () {
-          final int? newValue = int.tryParse(controller.text.trim());
-
-          if (newValue == null) {
-            KazumiDialog.showToast(message: '请输入数字');
-            return;
-          }
-
-          if (newValue <= 0) {
-            KazumiDialog.showToast(message: '请输入大于0的数字');
-            return;
-          }
-          KazumiDialog.dismiss(popWith: newValue);
-        },
       ),
     );
   }
@@ -350,7 +335,7 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
               },
               title: const Text('跳过按钮时长'),
               value: Text('$playerButtonSkipTime 秒'),
-              trailing: _adaptiveTrailingChevron(context),
+              trailing: SettingsTile.chevron(context),
             ),
             SettingsSliderTile(
               title: const Text('长按倍速'),
@@ -410,7 +395,7 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
               onPressed: (_) => _openPage('/settings/player/decoder'),
               title: const Text('硬件解码器'),
               value: Text(GStorage.getSetting(SettingsKeys.hardwareDecoder)),
-              trailing: _adaptiveTrailingChevron(context),
+              trailing: SettingsTile.chevron(context),
             ),
             if (Platform.isAndroid) ...[
               SettingsTile(
@@ -418,7 +403,7 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
                 title: const Text('视频渲染器'),
                 value: Text(
                     GStorage.getSetting(SettingsKeys.androidVideoRenderer)),
-                trailing: _adaptiveTrailingChevron(context),
+                trailing: SettingsTile.chevron(context),
               ),
               SettingsTile.switchTile(
                 onToggle: (value) async {
@@ -440,7 +425,7 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
                       GStorage.getSetting(
                           SettingsKeys.defaultSuperResolutionMode))
                   .label),
-              trailing: _adaptiveTrailingChevron(context),
+              trailing: SettingsTile.chevron(context),
             ),
             const LowMemoryModeSettingsTile(),
           ],
@@ -484,33 +469,52 @@ class _PlayerSettingsPageState extends State<PlayerSettingsPage> {
 
 class _SkipTimeAlert extends StatefulWidget {
   const _SkipTimeAlert({
-    required this.controller,
+    required this.initialValue,
     required this.title,
-    required this.onConfirm,
   });
 
-  final TextEditingController controller;
+  final String initialValue;
   final String title;
-  final VoidCallback onConfirm;
 
   @override
   State<_SkipTimeAlert> createState() => _SkipTimeAlertState();
 }
 
 class _SkipTimeAlertState extends State<_SkipTimeAlert> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialValue);
   late final FocusNode _focusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
-    _focusNode.requestFocus();
+    // requestFocus() in initState is a no-op: the first frame has not mounted
+    // the editable yet, so schedule it for after the frame and re-check.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
   }
 
   @override
   void dispose() {
     _focusNode.dispose();
-    widget.controller.dispose();
+    _controller.dispose();
     super.dispose();
+  }
+
+  void _confirm() {
+    final int? newValue = int.tryParse(_controller.text.trim());
+
+    if (newValue == null) {
+      KazumiDialog.showToast(message: '请输入数字');
+      return;
+    }
+
+    if (newValue <= 0) {
+      KazumiDialog.showToast(message: '请输入大于0的数字');
+      return;
+    }
+    KazumiDialog.dismiss(popWith: newValue);
   }
 
   @override
@@ -518,14 +522,14 @@ class _SkipTimeAlertState extends State<_SkipTimeAlert> {
     final design = KazumiDesignTokens.of(context);
     final field = design.apple
         ? CupertinoTextField(
-            controller: widget.controller,
+            controller: _controller,
             focusNode: _focusNode,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
             placeholder: widget.title,
             placeholderStyle: TextStyle(color: design.tertiaryLabel),
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onSubmitted: (_) => widget.onConfirm(),
+            onSubmitted: (_) => _confirm(),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
               color: design.tertiaryFill,
@@ -533,7 +537,7 @@ class _SkipTimeAlertState extends State<_SkipTimeAlert> {
             ),
           )
         : TextField(
-            controller: widget.controller,
+            controller: _controller,
             focusNode: _focusNode,
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
@@ -542,7 +546,7 @@ class _SkipTimeAlertState extends State<_SkipTimeAlert> {
               floatingLabelBehavior: FloatingLabelBehavior.never,
               labelText: widget.title,
             ),
-            onSubmitted: (_) => widget.onConfirm(),
+            onSubmitted: (_) => _confirm(),
           );
     return KazumiAlertDialog(
       title: widget.title,
@@ -558,18 +562,10 @@ class _SkipTimeAlertState extends State<_SkipTimeAlert> {
         KazumiAlertAction(
           label: '确定',
           isDefault: true,
-          onPressed: widget.onConfirm,
+          onPressed: _confirm,
         ),
       ],
     );
   }
 }
 
-Widget _adaptiveTrailingChevron(BuildContext context) {
-  final apple = usesAppleDesign(context);
-  return Icon(
-    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
-    size: apple ? 16 : 24,
-    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
-  );
-}

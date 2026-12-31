@@ -263,19 +263,38 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
   }
 
   Future<void> _showCatalogMenu() async {
+    final design = KazumiDesignTokens.of(context);
     await showCupertinoModalPopup<void>(
       context: context,
       builder: (sheetContext) => CupertinoActionSheet(
         actions: [
-          CupertinoActionSheetAction(
-            onPressed: _loading
-                ? () {}
-                : () {
-                    Navigator.of(sheetContext).pop();
-                    _refresh();
-                  },
-            child: const Text('刷新列表'),
-          ),
+          // While a refresh is in flight the entry is shown as a grayed,
+          // non-tappable row instead of an action with an empty callback
+          // that swallows the tap and leaves the sheet open.
+          if (_loading)
+            Semantics(
+              enabled: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    '刷新列表',
+                    style: TextStyle(
+                      color: design.tertiaryLabel,
+                      fontSize: 17,
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                _refresh();
+              },
+              child: const Text('刷新列表'),
+            ),
           CupertinoActionSheetAction(
             onPressed: () {
               Navigator.of(sheetContext).pop();
@@ -313,7 +332,7 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
     final apple = usesAppleDesign(context);
     if (apple) {
       return CupertinoButton(
-        minSize: 44,
+        minimumSize: const Size.square(44),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         onPressed: _showSortMenu,
         child: Row(

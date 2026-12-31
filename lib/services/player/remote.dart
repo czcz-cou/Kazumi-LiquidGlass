@@ -27,7 +27,9 @@ class RemotePlay {
               );
         return KazumiAlertDialog(
           title: '远程投屏',
-          content: SingleChildScrollView(child: deviceList),
+          // The alert dialog already scrolls its body; a second inner
+          // SingleChildScrollView nests two scrollables and pinches the list.
+          content: deviceList,
           actions: [
             KazumiAlertAction(
               label: '退出',
@@ -54,27 +56,13 @@ class RemotePlay {
                     if (!castable) {
                       return;
                     }
-                    final typeName = _deviceTypeName(value.info.deviceType);
-                    tiles.add(ListTile(
-                        leading: _deviceUPnPIcon(typeName, apple: apple),
-                        title: Text(value.info.friendlyName),
-                        subtitle: Text(typeName),
-                        onTap: () async {
-                          try {
-                            KazumiDialog.showToast(
-                              message: '尝试投屏至 ${value.info.friendlyName}',
-                            );
-                            await value.setUrl(video, title: title);
-                            await value.play();
-                          } catch (e) {
-                            KazumiLogger().e(
-                                'RemotePlay: failed to cast to device',
-                                error: e);
-                            KazumiDialog.showToast(
-                              message: 'DLNA 异常: $e \n尝试重新进入 DLNA 投屏或切换设备',
-                            );
-                          }
-                        }));
+                    tiles.add(_buildDeviceTile(
+                      context,
+                      value,
+                      apple: apple,
+                      video: video,
+                      title: title,
+                    ));
                   });
                   // Also rebuild when empty, so pruned devices disappear.
                   setState(() {
@@ -90,6 +78,51 @@ class RemotePlay {
       subscription?.cancel();
       searcher.stop();
     });
+  }
+
+  Widget _buildDeviceTile(
+    BuildContext context,
+    DLNADevice value, {
+    required bool apple,
+    required String video,
+    required String title,
+  }) {
+    final typeName = _deviceTypeName(value.info.deviceType);
+    Future<void> onTap() async {
+      try {
+        KazumiDialog.showToast(
+          message: '尝试投屏至 ${value.info.friendlyName}',
+        );
+        await value.setUrl(video, title: title);
+        await value.play();
+      } catch (e) {
+        KazumiLogger().e('RemotePlay: failed to cast to device', error: e);
+        KazumiDialog.showToast(
+          message: 'DLNA 异常: $e \n尝试重新进入 DLNA 投屏或切换设备',
+        );
+      }
+    }
+
+    final tile = ListTile(
+      leading: _deviceUPnPIcon(typeName, apple: apple),
+      title: Text(value.info.friendlyName),
+      subtitle: Text(typeName),
+    );
+    if (!apple) {
+      return ListTile(
+        leading: _deviceUPnPIcon(typeName, apple: apple),
+        title: Text(value.info.friendlyName),
+        subtitle: Text(typeName),
+        onTap: onTap,
+      );
+    }
+    // Apple builds disable the Material ripple; give the row the flat system
+    // fill pressed highlight like the other grouped list rows.
+    return InkWell(
+      onTap: onTap,
+      overlayColor: KazumiDesignTokens.rowOverlay(context),
+      child: tile,
+    );
   }
 
   // DLNADevice.controlURL resolves every cast request through this service.

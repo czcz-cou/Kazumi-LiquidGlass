@@ -58,7 +58,11 @@ class _NetworkMirrorSettingsState extends State<NetworkMirrorSettings> {
       overflow: TextOverflow.ellipsis,
     ),
     value: Text(current.label),
-    trailing: const Icon(Icons.arrow_drop_down_rounded),
+    trailing: Icon(
+      usesAppleDesign(context)
+          ? CupertinoIcons.chevron_down
+          : Icons.arrow_drop_down_rounded,
+    ),
     onPressed: (context) async {
       final changed = await selectAccelerationMode(
         context,
@@ -99,7 +103,10 @@ Future<bool> selectAccelerationMode<T extends AccelerationMode>(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       if (mode == current) ...[
-                        const Icon(CupertinoIcons.checkmark, size: 18),
+                        Icon(CupertinoIcons.checkmark,
+                            size: 18,
+                            color:
+                                Theme.of(sheetContext).colorScheme.primary),
                         const SizedBox(width: 6),
                       ],
                       Text(

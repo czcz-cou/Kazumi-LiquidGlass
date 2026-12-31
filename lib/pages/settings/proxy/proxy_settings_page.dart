@@ -6,7 +6,6 @@ import 'package:kazumi/bean/settings/network_mirror_settings.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/services/network/proxy_manager.dart';
 import 'package:kazumi/services/storage/storage.dart';
-import 'package:kazumi/utils/apple_design.dart';
 
 class ProxySettingsPage extends StatefulWidget {
   const ProxySettingsPage({super.key});
@@ -56,7 +55,7 @@ class _ProxySettingsPageState extends State<ProxySettingsPage> {
                     ? '已配置'
                     : '未配置',
               ),
-              trailing: _adaptiveTrailingChevron(context),
+              trailing: SettingsTile.chevron(context),
             ),
           ],
         ),
@@ -65,11 +64,3 @@ class _ProxySettingsPageState extends State<ProxySettingsPage> {
   }
 }
 
-Widget _adaptiveTrailingChevron(BuildContext context) {
-  final apple = usesAppleDesign(context);
-  return Icon(
-    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
-    size: apple ? 16 : 24,
-    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
-  );
-}

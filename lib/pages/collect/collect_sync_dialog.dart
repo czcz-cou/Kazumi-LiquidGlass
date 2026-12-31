@@ -218,6 +218,7 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
                 _setupRow('Bangumi', '连接账号，开启状态同步', Icons.bookmarks_rounded,
                     last: true),
               ] else ...[
+                const SizedBox(height: 24),
                 for (var i = 0; i < _steps.length; i++) ...[
                   if (i > 0) const SizedBox(height: splitListRowGap),
                   _stepRow(_steps[i], i),
@@ -345,6 +346,7 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
     };
     return Semantics(
       container: true,
+      liveRegion: true,
       child: Material(
         color: failed
             ? colors.errorContainer

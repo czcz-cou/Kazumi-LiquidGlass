@@ -24,14 +24,13 @@ import app_links
         let registrar = engineBridge.applicationRegistrar
         let messenger = registrar.messenger()
 
-        // Register real iOS 26/27 UIKit Liquid Glass platform views.
+        // Register the persistent UIKit Liquid Glass platform views. Small
+        // floating buttons render their glass inside Flutter's scene instead:
+        // a platform view per button stalled hybrid composition during route
+        // transitions and sheet animations (see liquid_glass.dart).
         registrar.register(
             NativeLiquidGlassTabBarFactory(messenger: messenger),
             withId: "kazumi/native_tab_bar"
-        )
-        registrar.register(
-            NativeLiquidGlassButtonFactory(messenger: messenger),
-            withId: "kazumi/native_glass_button"
         )
         registrar.register(
             NativeLiquidGlassSurfaceFactory(messenger: messenger),
@@ -127,22 +126,39 @@ import app_links
 // MARK: - Haptics bridge (UIFeedbackGenerator family)
 
 private enum KazumiHaptics {
+    // Keep one prepared generator per kind. Creating a fresh generator on every
+    // call leaves the Taptic Engine cold, which delays or drops rapid haptics
+    // (e.g. selection ticks while scrolling a picker).
+    private static let selectionGenerator = UISelectionFeedbackGenerator()
+    private static let lightGenerator = UIImpactFeedbackGenerator(style: .light)
+    private static let mediumGenerator = UIImpactFeedbackGenerator(style: .medium)
+    private static let heavyGenerator = UIImpactFeedbackGenerator(style: .heavy)
+    private static let notificationGenerator = UINotificationFeedbackGenerator()
+
+    static func prepare() {
+        selectionGenerator.prepare()
+        lightGenerator.prepare()
+        mediumGenerator.prepare()
+        heavyGenerator.prepare()
+        notificationGenerator.prepare()
+    }
+
     static func play(_ name: String) {
         switch name {
         case "selection":
-            UISelectionFeedbackGenerator().selectionChanged()
+            selectionGenerator.selectionChanged()
         case "light":
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            lightGenerator.impactOccurred()
         case "medium":
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            mediumGenerator.impactOccurred()
         case "heavy":
-            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+            heavyGenerator.impactOccurred()
         case "success":
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            notificationGenerator.notificationOccurred(.success)
         case "warning":
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            notificationGenerator.notificationOccurred(.warning)
         case "error":
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            notificationGenerator.notificationOccurred(.error)
         default:
             break
         }
@@ -336,215 +352,7 @@ private final class NativeLiquidGlassTabBarPlatformView: NSObject, FlutterPlatfo
     }
 }
 
-// MARK: - 2. Native iOS 26/27 Liquid Glass UIButton Platform View
-
-private final class NativeLiquidGlassButtonFactory: NSObject, FlutterPlatformViewFactory {
-    private let messenger: FlutterBinaryMessenger
-
-    init(messenger: FlutterBinaryMessenger) {
-        self.messenger = messenger
-        super.init()
-    }
-
-    func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
-        return FlutterStandardMessageCodec.sharedInstance()
-    }
-
-    func create(
-        withFrame frame: CGRect,
-        viewIdentifier viewId: Int64,
-        arguments args: Any?
-    ) -> FlutterPlatformView {
-        return NativeLiquidGlassButtonPlatformView(
-            frame: frame,
-            viewId: viewId,
-            args: args,
-            messenger: messenger
-        )
-    }
-}
-
-private final class NativeLiquidGlassButtonPlatformView: NSObject, FlutterPlatformView {
-    private let channel: FlutterMethodChannel
-    private let container: UIView
-    private let button: UIButton
-
-    private var titleText: String?
-    private var iconName: String?
-    private var iconSize: CGFloat = 17.0
-    private var buttonStyle: String = "glass"
-    private var tintColor: UIColor?
-    private var isDark: Bool = false
-    private var isEnabled: Bool = true
-
-    init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
-        self.channel = FlutterMethodChannel(
-            name: "kazumi/native_glass_button_\(viewId)",
-            binaryMessenger: messenger
-        )
-        self.container = UIView(frame: frame)
-        self.button = UIButton(type: .system)
-
-        super.init()
-
-        if let dict = args as? [String: Any] {
-            parseProps(dict)
-        }
-
-        container.backgroundColor = .clear
-        container.isOpaque = false
-        container.clipsToBounds = false
-        container.overrideUserInterfaceStyle = isDark ? .dark : .light
-
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.clipsToBounds = false
-        button.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
-
-        container.addSubview(button)
-        NSLayoutConstraint.activate([
-            button.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            button.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            button.topAnchor.constraint(equalTo: container.topAnchor),
-            button.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-        ])
-
-        applyConfiguration()
-
-        channel.setMethodCallHandler { [weak self] call, result in
-            guard let self = self else { result(nil); return }
-            switch call.method {
-            case "setProps":
-                if let dict = call.arguments as? [String: Any] {
-                    self.parseProps(dict)
-                    self.container.overrideUserInterfaceStyle = self.isDark ? .dark : .light
-                    self.applyConfiguration()
-                }
-                result(nil)
-            default:
-                result(FlutterMethodNotImplemented)
-            }
-        }
-    }
-
-    func view() -> UIView {
-        return container
-    }
-
-    @objc private func handleTap() {
-        guard isEnabled else { return }
-        channel.invokeMethod("pressed", arguments: nil)
-    }
-
-    private func parseProps(_ dict: [String: Any]) {
-        if dict.keys.contains("title") {
-            titleText = dict["title"] as? String
-        }
-        if dict.keys.contains("iconName") {
-            iconName = dict["iconName"] as? String
-        }
-        if let n = dict["iconSize"] as? NSNumber {
-            iconSize = CGFloat(truncating: n)
-        }
-        if let s = dict["style"] as? String {
-            buttonStyle = s
-        }
-        if let n = dict["tint"] as? NSNumber {
-            tintColor = kazumiColorFromARGB(n.intValue)
-        } else if dict.keys.contains("tint") {
-            tintColor = nil
-        }
-        if let v = dict["isDark"] as? NSNumber {
-            isDark = v.boolValue
-        }
-        if let v = dict["enabled"] as? NSNumber {
-            isEnabled = v.boolValue
-        }
-    }
-
-    private func applyConfiguration() {
-        button.isEnabled = isEnabled
-        if #available(iOS 15.0, *) {
-            var cfg: UIButton.Configuration
-            switch buttonStyle {
-            case "prominentGlass":
-                #if compiler(>=6.2)
-                if #available(iOS 26.0, *) {
-                    cfg = .prominentGlass()
-                    button.tintColor = tintColor
-                } else {
-                    cfg = .filled()
-                    if let tint = tintColor {
-                        cfg.baseBackgroundColor = tint
-                    }
-                }
-                #else
-                cfg = .filled()
-                if let tint = tintColor {
-                    cfg.baseBackgroundColor = tint
-                }
-                #endif
-            case "clearGlass":
-                #if compiler(>=6.2)
-                if #available(iOS 26.0, *) {
-                    cfg = .clearGlass()
-                } else {
-                    cfg = .tinted()
-                }
-                #else
-                cfg = .tinted()
-                #endif
-                button.tintColor = tintColor
-            default:
-                #if compiler(>=6.2)
-                if #available(iOS 26.0, *) {
-                    cfg = .glass()
-                } else {
-                    cfg = .tinted()
-                }
-                #else
-                cfg = .tinted()
-                #endif
-                button.tintColor = tintColor
-                if let tint = tintColor {
-                    cfg.baseForegroundColor = tint
-                }
-            }
-
-            cfg.cornerStyle = .capsule
-            if let name = iconName, !name.isEmpty {
-                let symCfg = UIImage.SymbolConfiguration(pointSize: iconSize, weight: .semibold)
-                cfg.image = UIImage(systemName: name, withConfiguration: symCfg)
-            } else {
-                cfg.image = nil
-            }
-
-            if let text = titleText, !text.isEmpty {
-                cfg.title = text
-                cfg.imagePadding = 6
-                cfg.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
-                cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-                    var out = incoming
-                    out.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
-                    return out
-                }
-            } else {
-                cfg.title = nil
-                cfg.contentInsets = .zero
-            }
-            button.configuration = cfg
-        } else {
-            button.setTitle(titleText, for: .normal)
-            if let name = iconName, !name.isEmpty {
-                button.setImage(UIImage(systemName: name), for: .normal)
-            }
-            if let tint = tintColor {
-                button.tintColor = tint
-            }
-        }
-    }
-}
-
-// MARK: - 3. Native iOS 26/27 UIGlassEffect Backdrop Surface Platform View
+// MARK: - 2. Native iOS 26/27 UIGlassEffect Backdrop Surface Platform View
 
 private final class WeakGlassDisplayLinkProxy: NSObject {
     private weak var target: NativeGlassBackdropUIView?

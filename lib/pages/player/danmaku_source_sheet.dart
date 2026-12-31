@@ -744,8 +744,8 @@ class _EpisodeToolbar extends StatelessWidget {
           ),
           if (showSegments) ...[
             const SizedBox(height: 10),
-            SizedBox(
-              height: 32,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
               child: Row(
                 children: [
                   Text(
@@ -764,20 +764,23 @@ class _EpisodeToolbar extends StatelessWidget {
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: [
-                          _AdaptiveChip(
-                            label: '全部',
-                            selected: segmentStart == null,
-                            onTap: () => onSegment(null),
-                          ),
-                          for (var index = 0; index < segmentCount; index++)
+                          for (var index = 0;
+                              index <= segmentCount;
+                              index++) ...[
+                            if (index > 0) const SizedBox(width: 8),
                             _AdaptiveChip(
-                              label:
-                                  '${index * _episodeSegmentSize + 1}-${((index + 1) * _episodeSegmentSize).clamp(0, total)}',
+                              label: index == 0
+                                  ? '全部'
+                                  : '${(index - 1) * _episodeSegmentSize + 1}-${(index * _episodeSegmentSize).clamp(0, total)}',
                               selected: segmentStart ==
-                                  index * _episodeSegmentSize + 1,
-                              onTap: () =>
-                                  onSegment(index * _episodeSegmentSize + 1),
+                                  (index == 0
+                                      ? null
+                                      : (index - 1) * _episodeSegmentSize + 1),
+                              onTap: () => onSegment(index == 0
+                                  ? null
+                                  : (index - 1) * _episodeSegmentSize + 1),
                             ),
+                          ],
                         ],
                       ),
                     ),
@@ -866,6 +869,7 @@ class _AdaptiveTextField extends StatelessWidget {
       onSubmitted: onSubmitted,
       onChanged: onChanged,
       decoration: InputDecoration(
+        isDense: true,
         hintText: hintText,
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,

@@ -124,7 +124,11 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('card')),
       );
-      await tester.pump(const Duration(milliseconds: 110));
+      // The scale snaps to the pressed value on the very first frame (no
+      // 100 ms tween), and stays there while the finger rests.
+      await tester.pump();
+      expect(_currentScale(tester), 0.97);
+      await tester.pump(const Duration(milliseconds: 500));
       expect(_currentScale(tester), 0.97);
 
       await gesture.up();

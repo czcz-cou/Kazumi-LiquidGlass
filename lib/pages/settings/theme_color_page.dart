@@ -25,11 +25,14 @@ class _ThemeColorPageState extends State<ThemeColorPage> {
   late List<ColorScheme> _seedSchemes;
 
   /// Previews the scheme the app will actually use for [seed]: Apple system
-  /// accents on Apple platforms, Material tonal palettes elsewhere.
+  /// accents on Apple platforms, Material tonal palettes elsewhere. Only the
+  /// scheme is resolved, never a throwaway [ThemeData].
   ColorScheme _previewScheme(Color seed, Brightness brightness) =>
       isAppleDesignPlatform
-          ? KazumiAppleTheme.build(brightness: brightness, seedColor: seed)
-              .colorScheme
+          ? KazumiAppleTheme.colorSchemeFor(
+              brightness: brightness,
+              seedColor: seed,
+            )
           : ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
 
   @override
@@ -66,9 +69,13 @@ class _ThemeColorPageState extends State<ThemeColorPage> {
     final provider = context.watch<ThemeProvider>();
     final brightness = Theme.of(context).brightness;
     final systemScheme = provider.systemScheme(brightness);
+    // Material uses the dynamic palette verbatim (real accent + auxiliaries);
+    // Apple maps the dynamic primary onto its system accent.
     final systemPreview = systemScheme == null
         ? null
-        : _previewScheme(systemScheme.primary, brightness);
+        : (isAppleDesignPlatform
+            ? _previewScheme(systemScheme.primary, brightness)
+            : systemScheme);
     final seed = provider.useDynamicColor
         ? null
         : provider.seedColor.toARGB32();

@@ -68,6 +68,9 @@ class KazumiAlertDialog extends StatelessWidget {
   /// Optional width/height limits. Defaults match the platform conventions.
   final BoxConstraints? constraints;
 
+  /// Key on the Apple card surface, so tests can measure the real card size.
+  static const Key cardKey = ValueKey('kazumi-alert-card');
+
   @override
   Widget build(BuildContext context) {
     if (!usesAppleDesign(context)) return _buildMaterial(context);
@@ -184,49 +187,72 @@ class KazumiAlertDialog extends StatelessWidget {
         ? (dark ? const Color(0xFF2C2C2E) : const Color(0xFFFFFFFF))
         : (dark ? const Color(0xF22C2C2E) : const Color(0xF7F2F2F7));
 
-    final card = ClipRect(
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: surface,
-          shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(28),
+    // Clip the card together with its hairline separators and pressed row
+    // fills: clipping the card shape itself keeps the pressed highlight from
+    // squaring off the 28 pt superellipse corners.
+    final card = Material(
+      key: cardKey,
+      color: surface,
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(28),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: scrollable
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                    child: body,
+                  )
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                    child: body,
+                  ),
           ),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Flexible(
-                child: scrollable
-                    ? SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(20, 20, 20, 20),
-                        child: body,
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-                        child: body,
-                      ),
-              ),
-              _AppleAlertActions(actions: actions),
-            ],
-          ),
-        ),
+          _AppleAlertActions(actions: actions),
+        ],
       ),
     );
 
-    return Semantics(
-      scopesRoute: true,
-      namesRoute: true,
-      explicitChildNodes: true,
-      label: title,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: maxWidth,
-          maxHeight: screen.height * 0.84,
+    // DialogRoute hands its builder tight, full-screen constraints inside a
+    // SafeArea. Without a Center (and without honoring the keyboard inset)
+    // ConstrainedBox would be forced to fill the whole screen, hiding the
+    // modal barrier and letting the software keyboard cover the card.
+    final insets = MediaQuery.viewInsetsOf(context);
+    final availableHeight = math.max(0.0, screen.height - insets.vertical);
+    return AnimatedPadding(
+      padding: EdgeInsets.fromLTRB(
+        20 + insets.left,
+        24 + insets.top,
+        20 + insets.right,
+        24 + insets.bottom,
+      ),
+      duration: const Duration(milliseconds: 100),
+      curve: Curves.decelerate,
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeLeft: true,
+        removeTop: true,
+        removeRight: true,
+        removeBottom: true,
+        child: Center(
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: title,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: maxWidth,
+                maxHeight: availableHeight * 0.84,
+              ),
+              child: card,
+            ),
+          ),
         ),
-        child: card,
       ),
     );
   }
@@ -307,25 +333,28 @@ class _AppleAlertButtonState extends State<_AppleAlertButton> {
         : action.isDestructive
             ? theme.colorScheme.error
             : theme.colorScheme.primary;
+    void invoke() {
+      _setPressed(false);
+      KazumiHaptics.play(
+        action.isDefault ? KazumiHaptic.light : KazumiHaptic.selection,
+      );
+      action.onPressed!.call();
+    }
+
     return Semantics(
       button: true,
       enabled: enabled,
       label: action.label,
+      // `excludeSemantics` drops the GestureDetector's action, so the node
+      // itself must expose the tap action for VoiceOver.
+      onTap: enabled ? invoke : null,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: enabled ? (_) => _setPressed(true) : null,
         onTapUp: enabled ? (_) => _setPressed(false) : null,
         onTapCancel: enabled ? () => _setPressed(false) : null,
-        onTap: enabled
-            ? () {
-                _setPressed(false);
-                KazumiHaptics.play(
-                  action.isDefault ? KazumiHaptic.light : KazumiHaptic.selection,
-                );
-                action.onPressed!.call();
-              }
-            : null,
+        onTap: enabled ? invoke : null,
         child: ColoredBox(
           color: _pressed ? design.fill : const Color(0x00000000),
           child: ConstrainedBox(

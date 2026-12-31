@@ -1,9 +1,9 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
-import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 // 视频卡片 - 垂直布局
 class BangumiCardV extends StatelessWidget {
@@ -35,15 +35,87 @@ class BangumiCardV extends StatelessWidget {
       ],
     );
     void onTap() => context.pushNamed('/info/', arguments: bangumiItem);
-    return Card(
+    final card = Card(
       elevation: 0,
       clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.zero,
-      // iOS disables the Material ink splash, so give cards a spring-loaded
-      // press-down scale instead of leaving taps without feedback.
-      child: defaultTargetPlatform == TargetPlatform.iOS
-          ? IosPressFeedback(onTap: onTap, child: content)
-          : InkWell(onTap: onTap, child: content),
+      child: InkWell(onTap: onTap, child: content),
+    );
+    // iOS/macOS disable the Material ink splash, so give cards a spring-loaded
+    // press-down scale instead of leaving taps without feedback. The scale
+    // wraps the whole Card (background included) so shrinking never reveals
+    // an inner white frame. The feedback uses an implicit animation instead of
+    // a per-card AnimationController, so an infinite grid does not register
+    // one Ticker per cover.
+    if (!usesAppleDesign(context)) return card;
+    return _CardPressFeedback(onTap: onTap, child: card);
+  }
+}
+
+class _CardPressFeedback extends StatefulWidget {
+  const _CardPressFeedback({required this.child, required this.onTap});
+
+  final Widget child;
+  final VoidCallback onTap;
+
+  @override
+  State<_CardPressFeedback> createState() => _CardPressFeedbackState();
+}
+
+class _CardPressFeedbackState extends State<_CardPressFeedback> {
+  bool _pressed = false;
+  int? _pointer;
+  Offset? _downPosition;
+
+  void _setPressed(bool pressed) {
+    if (_pressed != pressed) setState(() => _pressed = pressed);
+  }
+
+  void _resetPointer() {
+    _pointer = null;
+    _downPosition = null;
+    _setPressed(false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      onTap: widget.onTap,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) {
+          if (_pointer != null) return;
+          _pointer = event.pointer;
+          _downPosition = event.position;
+          _setPressed(true);
+        },
+        onPointerMove: (event) {
+          if (event.pointer != _pointer) return;
+          final down = _downPosition;
+          if (down != null &&
+              (event.position - down).distance > kTouchSlop) {
+            // The gesture became a scroll: drop the pressed look.
+            _resetPointer();
+          }
+        },
+        onPointerUp: (event) {
+          if (event.pointer == _pointer) _resetPointer();
+        },
+        onPointerCancel: (event) {
+          if (event.pointer == _pointer) _resetPointer();
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedScale(
+            scale: _pressed ? 0.97 : 1.0,
+            duration: const Duration(milliseconds: 100),
+            curve: Curves.easeOut,
+            child: widget.child,
+          ),
+        ),
+      ),
     );
   }
 }

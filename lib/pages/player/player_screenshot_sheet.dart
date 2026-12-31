@@ -10,6 +10,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:kazumi/bean/dialog/destructive_confirm_dialog.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
+import 'package:kazumi/bean/widget/video_action_sheet.dart';
 import 'package:kazumi/pages/player/controller/player_screenshot_controller.dart';
 import 'package:kazumi/pages/player/player_screenshot_image.dart';
 import 'package:kazumi/services/player/screenshot_candidate.dart';
@@ -231,37 +232,33 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
   }
 
   Future<void> _openManageSheet(BuildContext context) async {
-    await showCupertinoModalPopup<void>(
+    // Blur-free sheet: this review dialog can sit above live video in
+    // SyncPlay mode, and a CupertinoActionSheet's BackdropFilter can abort
+    // Impeller over the video texture (flutter/flutter#185506).
+    await showVideoActionSheet<void>(
       context: context,
-      builder: (sheetContext) => CupertinoActionSheet(
-        actions: [
-          CupertinoActionSheetAction(
-            isDestructiveAction: true,
-            onPressed: (!collection.busy && collection.selectedCount > 0)
-                ? () {
-                    Navigator.of(sheetContext).pop();
-                    _removeSelected();
-                  }
-                : () {},
-            child: const Text('移除所选'),
-          ),
-          CupertinoActionSheetAction(
-            isDestructiveAction: true,
-            onPressed: collection.busy
-                ? () {}
-                : () {
-                    Navigator.of(sheetContext).pop();
-                    unawaited(_clearCandidates());
-                  },
-            child: const Text('清空候选'),
-          ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.of(sheetContext).pop(),
-          child: const Text('取消'),
+      title: '管理截图',
+      actions: [
+        VideoActionSheetAction(
+          label: '移除所选',
+          isDestructive: true,
+          enabled: !collection.busy && collection.selectedCount > 0,
+          onPressed: () {
+            // showCupertinoModalPopup pushes on the root navigator.
+            Navigator.of(context, rootNavigator: true).pop();
+            _removeSelected();
+          },
         ),
-      ),
+        VideoActionSheetAction(
+          label: '清空候选',
+          isDestructive: true,
+          enabled: !collection.busy,
+          onPressed: () {
+            Navigator.of(context, rootNavigator: true).pop();
+            unawaited(_clearCandidates());
+          },
+        ),
+      ],
     );
   }
 
@@ -526,10 +523,10 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
         ),
         if (current != null)
           Builder(builder: (context) {
-            if (usesAppleDesign(context)) {
+            if (usesAppleTouchUI(context)) {
               return IconButton(
                 tooltip: '管理截图',
-                onPressed: () => _openManageSheet(context),
+                onPressed: collection.busy ? null : () => _openManageSheet(context),
                 icon: const Icon(CupertinoIcons.ellipsis),
               );
             }
@@ -761,7 +758,13 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
                     child: usesAppleDesign(context)
                         ? CupertinoActivityIndicator(
                             radius: 7,
-                            color: Theme.of(context).colorScheme.onPrimary,
+                            // The button is disabled while saving, so match the
+                            // disabled foreground instead of onPrimary, which
+                            // would nearly vanish on the light gray fill.
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withValues(alpha: 0.38),
                           )
                         : const CircularProgressIndicator(strokeWidth: 2),
                   ),

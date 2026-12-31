@@ -152,34 +152,43 @@ class _ProxyField extends StatelessWidget {
         validator: validator,
         builder: (state) {
           final error = state.errorText;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              CupertinoTextField(
-                controller: controller,
-                placeholder: hint,
-                placeholderStyle: TextStyle(color: design.tertiaryLabel),
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                onChanged: state.didChange,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: design.tertiaryFill,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, left: 4),
-                  child: Text(
-                    error,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                      fontSize: 13,
-                    ),
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(label,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: design.secondaryLabel)),
+                const SizedBox(height: 6),
+                CupertinoTextField(
+                  controller: controller,
+                  placeholder: hint,
+                  placeholderStyle: TextStyle(color: design.tertiaryLabel),
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.next,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  onChanged: state.didChange,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: design.tertiaryFill,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-            ],
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, left: 4),
+                    child: Text(
+                      error,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       );

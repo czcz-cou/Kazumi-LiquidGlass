@@ -150,8 +150,8 @@ class RuleSearchField extends StatelessWidget {
                   },
             icon: Icon(
               value.text.isEmpty
-                  ? CupertinoIcons.xmark
-                  : CupertinoIcons.clear,
+                  ? (apple ? CupertinoIcons.xmark : Icons.close_rounded)
+                  : (apple ? CupertinoIcons.clear : Icons.cancel_rounded),
               size: 18,
             ),
           );
@@ -173,12 +173,13 @@ class RuleSearchField extends StatelessWidget {
                         TextStyle(color: design.tertiaryLabel),
                   ),
                 ),
-                if (value.text.isEmpty)
-                  IconButton(
-                    tooltip: '退出搜索',
-                    onPressed: onClose,
-                    icon: const Icon(CupertinoIcons.xmark, size: 18),
-                  ),
+                // Keep the exit-search affordance visible even after typing:
+                // clearing the text and closing the search are two actions.
+                IconButton(
+                  tooltip: '退出搜索',
+                  onPressed: onClose,
+                  icon: const Icon(CupertinoIcons.xmark, size: 18),
+                ),
               ],
             );
           }

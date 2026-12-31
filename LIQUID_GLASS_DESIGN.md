@@ -3,27 +3,30 @@
 > Personal private fork based on [Predidit/Kazumi](https://github.com/Predidit/Kazumi) (v2.5.2, GPL-3.0).
 > Android, Windows, macOS, and Linux retain upstream Material 3 Expressive styling.
 
-## Architecture (v2 — Real Native Apple UIKit Platform Views)
+## Architecture (v2 — Native Platform Views + Flutter-Scene Glass Buttons)
 
-Instead of approximating Liquid Glass with flat Flutter `BackdropFilter` blur, v2 bridges genuine iOS 26/27 UIKit Liquid Glass APIs in `ios/Runner/AppDelegate.swift` via `FlutterPlatformView` (`UiKitView`):
+`ios/Runner/AppDelegate.swift` bridges genuine iOS 26/27 UIKit Liquid Glass APIs via `FlutterPlatformView` (`UiKitView`) for **persistent** surfaces, while transient floating controls draw their glass inside Flutter's scene:
 
 1. **Native Floating Tab Bar (`kazumi/native_tab_bar`)**:
    - Hosts a real UIKit `UITabBar` with native SF Symbols (`house.fill`, `calendar`, `heart.fill`, `person.fill`) inside a touch-passthrough container.
    - Leaves `standardAppearance` untouched on iOS 26+ so UIKit renders the authentic floating Liquid Glass capsule, real optical lens refraction, specular rim highlights, and interactive finger-drag magnifying liquid lens.
-2. **Native Glass Buttons (`kazumi/native_glass_button`)**:
-   - Hosts real UIKit `UIButton` instances using `UIButton.Configuration.glass()` (monochrome navigation & toolbar chrome: back, search, history, filter, sync, settings, scroll-to-top) and `UIButton.Configuration.prominentGlass()` tinted via `button.tintColor` (the single primary `开始观看` CTA on `InfoPage`).
+2. **Floating Glass Buttons (`LiquidGlassCapsuleButton`, Flutter scene — deliberate)**:
+   - Renders the glass capsule (refraction gradient, specular rim, tint) with Flutter's scene `BackdropFilter` instead of a per-button `UiKitView`.
+   - Rationale: one `UiKitView` per circular button (back, search, history, filter, sync, settings, scroll-to-top, `开始观看`) caused hybrid composition stalls during route transitions and bottom-sheet animations, because every platform view is re-composited as the page slides. The native `kazumi/native_glass_button` bridge and its `UIButton.Configuration.glass()` / `.prominentGlass()` platform view were therefore removed from `AppDelegate.swift`.
+   - The Flutter button keeps a ≥ 44 pt hit area (even for the 40 pt visual circle), a single merged button semantics node, iOS press-scale feedback and single-line ellipsis with a bounded Dynamic Type scale.
+   - Never place this button inside the player's live-video overlay; see the Impeller guardrail below.
 3. **Native `UIGlassEffect` Backdrop Surfaces (`kazumi/native_glass_surface`)**:
    - Hosts `UIVisualEffectView` with `UIGlassEffect(style: .regular | .clear)` and `UICornerConfiguration` (`.capsule()` / `.corners(...)`) for modal bottom sheets (`adaptive_bottom_sheet.dart`) and floating selection toolbars (`floating_toolbar.dart`).
-   - Follows UIKit's visibility lifecycle (`isEffectRenderable` + `CADisplayLink` + `willMove(toWindow: nil)`) and avoids animating ancestor `Opacity` from `0.0` so UIKit never skips installing `UIGlassEffect`.
+   - Follows UIKit's visibility lifecycle (`isEffectRenderable` + `CADisplayLink` + `willMove(toWindow: nil)`) and avoids animating ancestor `Opacity` from `0.0` so UIKit never skips installing `UIGlassEffect`. The sheet body is clipped to the same 32 pt top radius as the glass surface so scrolling content never squares off the corners.
 4. **Soft Scroll-Edge Fade (`LiquidGlassBarBackground`)**:
-   - Replaces flat frosted rectangles behind top bars with a soft transparent gradient fade matching iOS 26/27 `.scrollEdgeEffectStyle(.soft)` so circular native glass buttons float cleanly above scrolling artwork.
+   - Replaces flat frosted rectangles behind top bars with a soft transparent gradient fade matching iOS 26/27 `.scrollEdgeEffectStyle(.soft)` so circular glass buttons float cleanly above scrolling artwork.
 
 ## Design Review & Guardrails (`apple-design` HIG Audit)
 
 - **Two-Layer Discipline (`liquid-glass.md › The two layers`)**: Liquid Glass is reserved exclusively for floating navigation and controls; anime poster grids, timeline cards, collection rows, and detail lists remain opaque content surfaces.
 - **Color Budget (`liquid-glass.md › Color on glass`)**: Only the single primary CTA per view (`开始观看`) uses `.prominentGlass()` tinting; all chrome controls use neutral `.glass()`.
 - **Accessibility Fallbacks (`accessibility.md`)**: High Contrast (`MediaQuery.highContrastOf`) falls back to opaque high-contrast surfaces; Reduce Motion (`MediaQuery.disableAnimationsOf`) removes spring/morph delays; all controls maintain ≥ 44 pt touch targets and semantics labels.
-- **Impeller Video Safety Guardrail**: `lib/pages/player/player_adjustment_hud.dart` deliberately avoids `BackdropFilter` and `UiKitView` glass overlays over live video output (`flutter/flutter#185506`).
+- **Impeller Video Safety Guardrail**: no `BackdropFilter`, `CupertinoActionSheet` or glass surface may be painted above the player's live video texture (`flutter/flutter#185506`, `Check failed: back_texture`). The player therefore uses `CollectButton(useGlass: false)` (plain white icon button) and `showVideoActionSheet` (`lib/bean/widget/video_action_sheet.dart`), an opaque blur-free bottom sheet for speed / aspect / more / timed-shutdown / screenshot / collect menus. `player_adjustment_hud.dart` likewise only paints opacity, never blur.
 
 ## Phase 2 — Deep iOS 26/27 Adaptation (Interaction, Motion, Haptics)
 
@@ -40,7 +43,7 @@ Phase 2 applies the `apple-design` skill (emilkowalski/skills) to how the app *f
 
 Phase 3 audits the whole app surface (dialogs, sheets, menus, inputs, sliders, switches, list rows, icons, press feedback) and makes each interactive control feel native on iOS while Android / Windows / Linux stay on Material 3 Expressive. All branches are guarded by `usesAppleDesign(context)` / `KazumiDesignTokens.of(context).apple`.
 
-- **Alert kit (`lib/bean/widget/ios_controls.dart`)**: `KazumiAlertDialog` + `KazumiAlertAction` render a `UIAlertController`-style card on Apple platforms (270 pt / 320 pt translucent card, centred 17 pt semibold title, 13 pt message, hairline separators, 44 pt tinted buttons, two actions side by side, three or more stacked, bold default and system-red destructive) and fall back to the Material `AlertDialog` elsewhere. Every remaining `AlertDialog` in the app now goes through it (destructive confirm, exit confirmation, update prompt, remote cast, timed shutdown, alias dialog, captcha flow, rating review, collect sync/delete, image search, plugin rule dialogs, onboarding, player panels, super resolution ...).
+- **Alert kit (`lib/bean/widget/ios_controls.dart`)**: `KazumiAlertDialog` + `KazumiAlertAction` render a `UIAlertController`-style card on Apple platforms (270 pt / 320 pt translucent card, centred 17 pt semibold title, 13 pt message, hairline separators, 44 pt tinted buttons, two actions side by side, three or more stacked, bold default and system-red destructive) and fall back to the Material `AlertDialog` elsewhere. The card is centred inside the route's full-screen constraints, lifts above the software keyboard (`AnimatedPadding` on `viewInsets`) so the modal barrier stays tappable, and is clipped with the same 28 pt superellipse shape as its surface. Every remaining `AlertDialog` in the app now goes through it (destructive confirm, exit confirmation, update prompt, remote cast, timed shutdown, alias dialog, captcha flow, rating review, collect sync/delete, image search, plugin rule dialogs, onboarding, player panels, super resolution ...).
 - **Action menus**: option pickers that used the popup menu are native `showCupertinoModalPopup` + `CupertinoActionSheet` on Apple (sort/quality/ratio/speed menus, search sort, collect sort & status, history "more", screenshot management, source "more", scan filters, plugin catalog filters, acceleration mode, `FabMenu`), with `isDestructiveAction` for deletes and checkmarks for the active option.
 - **Inputs & values**: `CupertinoTextField` / `CupertinoSearchTextField` on Apple for search fields, danmaku input, alias/captcha/time offset/skip time/plugin rule fields, sync/WebDAV/proxy forms; `CupertinoSlider` for settings sliders, danmaku offset and player controls; `Switch.adaptive` (native `UISwitch`) and tinted checkmarks for selection rows; `LoadingIndicator` (Cupertino spinner) for indeterminate progress.
 - **Lists, rows & chrome**: settings pages reuse `SettingsSection` / `SettingsTile` / `SettingsSliderTile`; `CharacterCard` / `StaffCard` and several sheet rows render iOS list rows; shell tabs, search/sort/filter capsules, `collect` category strip and `timeline` pills adopt the iOS segmented look; toolbar actions use `CupertinoButton` text/glyph buttons or `LiquidGlassCapsuleButton` when Liquid Glass is on.
@@ -48,9 +51,19 @@ Phase 3 audits the whole app surface (dialogs, sheets, menus, inputs, sliders, s
 - **Platform level**: `ios/Runner/Info.plist` now ships real `NSPhotoLibraryUsageDescription` / `NSPhotoLibraryAddUsageDescription` copy and `ITSAppUsesNonExemptEncryption = false` (export-compliance pre-answer); the theme adds pressed-overlay feedback for `TextButton` / `IconButton`, and iOS text selection/cursor colours use the system accent.
 - **Tests & CI**: `test/ios_controls_test.dart` covers the alert kit on both Apple (card layout, action order, destructive colour, disabled state, rich content) and Material (AlertDialog + FilledButton/TextButton) paths; the workflow's `check` job runs `apple_design_test.dart`, `liquid_glass_test.dart`, `ios_motion_test.dart` and `ios_controls_test.dart` with `flutter analyze --no-fatal-infos --fatal-warnings`.
 
+## Phase 4 — Code Review Remediation
+
+A full-repository review (`6d88938..9ecda46`) surfaced three blocking issues and a set of cross-platform regressions; Phase 4 fixes them without reversing the platform split:
+
+- **Alert dialog containment (C1)**: `KazumiAlertDialog` is centred, keyboard-avoiding and correctly clipped inside `KazumiDialog.show` / `showDialog`; the modal barrier dismisses again on Apple platforms; a widget test now opens it through `KazumiDialog.show` and asserts the card measures ≤ 320 pt.
+- **No blur above video (C2)**: `CollectButton(useGlass: false)` on the player overlay, and `showVideoActionSheet` replaces every `CupertinoActionSheet` opened over live video (player menus, screenshot manager, collect picker) so no `BackdropFilter` sits on the video texture.
+- **Liquid Glass button cleanup (C3)**: the Flutter-scene `LiquidGlassCapsuleButton` stays (see Architecture v2 §2); dead UIKit button bridge code is deleted; hit area, semantics and text overflow are fixed.
+- **Cross-platform and lifecycle fixes**: single `InkWell` in `SplitListRow`, macOS no longer forced into `TargetPlatform.iOS`, WCAG-accessible accent foregrounds in the Apple theme, OLED override skipped on Apple, dynamic-colour preview restored, form fields opt out of autocorrect, idle tickers stopped on Cupertino spinners, plus the itemised H2–H6 fixes in the remediation commit.
+
 ## Key Files Changed
-- `ios/Runner/AppDelegate.swift` — Native UIKit Platform View factories (`kazumi/native_tab_bar`, `kazumi/native_glass_button`, `kazumi/native_glass_surface`).
-- `lib/bean/widget/liquid_glass.dart` — Shared Flutter/UIKit Liquid Glass widgets, tokens, high-contrast/non-iOS fallbacks, and `LiquidGlassScope`.
+- `ios/Runner/AppDelegate.swift` — Native UIKit Platform View factories (`kazumi/native_tab_bar`, `kazumi/native_glass_surface`) and the prepared haptics bridge. The unused `kazumi/native_glass_button` UIKit button bridge was removed (see Architecture v2 §2).
+- `lib/bean/widget/liquid_glass.dart` — Shared Flutter/UIKit Liquid Glass widgets, tokens, high-contrast/non-iOS fallbacks, `LiquidGlassScope`, and the Flutter-scene `LiquidGlassCapsuleButton` (44 pt hit area, single semantics node, ellipsis for long labels).
+- `lib/bean/widget/video_action_sheet.dart` — Opaque, blur-free action sheet used for every menu opened above live video.
 - `lib/pages/menu/menu.dart` — Native floating `UITabBar` with SF Symbols and `extendBody: true` on iOS portrait.
 - `lib/bean/appbar/sys_app_bar.dart` — Soft scroll-edge top bar and circular native Liquid Glass back button (`chevron.backward`).
 - `lib/pages/popular/popular_page.dart` — Soft scroll-edge `SliverAppBar`, circular native glass Search / History / Scroll-to-top buttons, and safe bottom scroll clearance.
@@ -69,5 +82,5 @@ Phase 3 audits the whole app surface (dialogs, sheets, menus, inputs, sliders, s
 - `ios/Runner/Info.plist` — Phase 3: photo-library usage descriptions and `ITSAppUsesNonExemptEncryption`.
 - `test/ios_controls_test.dart` — Phase 3: alert kit widget tests.
 
-## Tip for iOS 27 Typography
-In the app, open **我的 → 外观 → 使用系统字体** to switch from MI Sans to native **SF Pro / PingFang SC** for best harmony with iOS 27 Liquid Glass.
+## Typography on Apple Platforms
+Apple builds always use native **SF Pro / PingFang SC** through the Apple text theme (`lib/utils/apple_design.dart`); the MI Sans override only exists on Material platforms, so there is no system-font switch in the iOS appearance page.

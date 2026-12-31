@@ -11,6 +11,7 @@ import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/bean/widget/play_pause_icon.dart';
+import 'package:kazumi/bean/widget/video_action_sheet.dart';
 import 'package:kazumi/pages/player/player_adjustment_hud.dart';
 import 'package:kazumi/pages/player/danmaku_destination_sheet.dart';
 import 'package:kazumi/pages/player/controller/player_aspect_ratio.dart';
@@ -260,11 +261,12 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
       final danmakuOn = playerController.danmaku.danmakuOn;
       final fontSize = (isDesktop() ? 15 : 13).toDouble();
       final hintText = danmakuOn ? '发个友善的弹幕见证当下' : '已关闭弹幕';
+      final scheme = Theme.of(context).colorScheme;
       final sendLabelStyle = TextStyle(
         fontSize: fontSize,
         color: danmakuOn
-            ? Theme.of(context).colorScheme.onPrimaryContainer
-            : Colors.white60,
+            ? scheme.onPrimaryContainer
+            : scheme.onSurface.withValues(alpha: 0.38),
       );
       final Widget sendButton = apple
           ? CupertinoButton(
@@ -358,8 +360,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
           acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
           child: Container(
             constraints: isDesktop()
-                ? const BoxConstraints(maxWidth: 500, maxHeight: 33)
-                : const BoxConstraints(maxHeight: 33),
+                ? const BoxConstraints(maxWidth: 500, minHeight: 33)
+                : const BoxConstraints(minHeight: 33),
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: field,
           ));
@@ -724,6 +726,15 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
     });
   }
 
+  /// Menu label for the sleep-timer entry: shows the remaining countdown
+  /// while a timer is active, matching the Material submenu entry.
+  String get _timerMenuLabel {
+    final service = TimedShutdownService();
+    return service.remainingSeconds > 0
+        ? '定时关闭 (${service.formatRemainingTime()})'
+        : '定时关闭';
+  }
+
   List<_PanelAction> get _timerActions => [
         _PanelAction(
           label: '不开启',
@@ -798,7 +809,7 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
       onPressed: playerController.launchExternalPlayer,
     ));
     actions.add(_PanelAction(
-      label: '定时关闭',
+      label: _timerMenuLabel,
       onPressed: () =>
           _openAppleActionSheet(context, _timerActions, title: '定时关闭'),
     ));
@@ -849,6 +860,13 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
         onSelected: widget.setPlaybackSpeed,
       );
 
+  /// Presents the touch-action menu above live video.
+  ///
+  /// Uses the blur-free [showVideoActionSheet] (a `CupertinoActionSheet`
+  /// paints a `BackdropFilter`, which can abort Impeller over a video
+  /// texture — flutter/flutter#185506). The panel hold and menu-visibility
+  /// flag are released in a `finally` so an early leave or exception cannot
+  /// leak the hold, hang the hide timer or lock the shortcuts.
   Future<void> _openAppleActionSheet(
     BuildContext context,
     List<_PanelAction> actions, {
@@ -856,53 +874,54 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
   }) async {
     widget.onMenuVisibilityChanged(true);
     final hold = widget.acquirePlayerPanelHold();
-    await showCupertinoModalPopup<void>(
-      context: context,
-      builder: (sheetContext) => CupertinoActionSheet(
-        title: title == null ? null : Text(title),
+    try {
+      await showVideoActionSheet<void>(
+        context: context,
+        title: title,
         actions: [
           for (final action in actions)
-            CupertinoActionSheetAction(
+            VideoActionSheetAction(
+              label: action.label,
+              isDefault: action.selected == true,
+              enabled: action.onPressed != null,
               onPressed: action.onPressed == null
-                  ? () {}
+                  ? null
                   : () {
-                      Navigator.of(sheetContext).pop();
+                      // showCupertinoModalPopup pushes on the root navigator.
+                      Navigator.of(context, rootNavigator: true).pop();
                       action.onPressed!();
                     },
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (action.selected == true) ...[
-                    const Icon(CupertinoIcons.checkmark, size: 18),
-                    const SizedBox(width: 6),
-                  ],
-                  Text(action.label),
-                ],
-              ),
             ),
         ],
-        cancelButton: CupertinoActionSheetAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.of(sheetContext).pop(),
-          child: const Text('取消'),
-        ),
-      ),
-    );
-    hold.release();
-    widget.onMenuVisibilityChanged(false);
+      );
+    } finally {
+      hold.release();
+      if (mounted) {
+        widget.onMenuVisibilityChanged(false);
+      }
+    }
   }
 
   Widget _menuButton(
           {required Widget child,
           required List<_PanelAction> items,
-          String? tooltip}) {
-    if (usesAppleDesign(context)) {
-      return IconButton(
-        onPressed: () => _openAppleActionSheet(context, items),
-        icon: child,
-        tooltip: tooltip,
-      );
+          String? tooltip,
+          String? title}) {
+    // macOS keeps the desktop anchor menu; only touch-first Apple platforms
+    // use the bottom action sheet.
+    if (usesAppleTouchUI(context)) {
+      return tooltip == null
+          ? TextButton(
+              onPressed: () =>
+                  _openAppleActionSheet(context, items, title: title),
+              child: child,
+            )
+          : IconButton(
+              onPressed: () =>
+                  _openAppleActionSheet(context, items, title: title),
+              icon: child,
+              tooltip: tooltip,
+            );
     }
     return PlayerPanelHoldMenuAnchor(
       acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
@@ -973,11 +992,13 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
                   : '${playerController.playback.playerSpeed}x',
               style: const TextStyle(color: Colors.white)),
           items: _speedItems,
+          title: '倍速',
         ),
         _menuButton(
           child: const Icon(Icons.aspect_ratio_rounded, color: Colors.white),
           tooltip: '视频比例',
           items: _aspectRatioItems,
+          title: '视频比例',
         ),
         if (widget.onToggleSidePanel != null)
           IconButton(
@@ -1149,16 +1170,21 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
               PlayerPanelHoldCollectButton(
                 acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
                 bangumiItem: videoPageController.bangumiItem,
+                // Floats above live video: no glass blur (Impeller abort).
+                useGlass: false,
               ),
               Builder(builder: (context) {
-                if (usesAppleDesign(context)) {
-                  return IconButton(
-                    onPressed: () =>
-                        _openAppleActionSheet(context, _mainMenuActions(compact)),
-                    tooltip: '更多选项',
-                    icon: const Icon(
-                      CupertinoIcons.ellipsis,
-                      color: Colors.white,
+                if (usesAppleTouchUI(context)) {
+                  return Observer(
+                    builder: (context) => IconButton(
+                      onPressed: () => _openAppleActionSheet(
+                          context, _mainMenuActions(compact),
+                          title: '更多选项'),
+                      tooltip: '更多选项',
+                      icon: const Icon(
+                        CupertinoIcons.ellipsis,
+                        color: Colors.white,
+                      ),
                     ),
                   );
                 }

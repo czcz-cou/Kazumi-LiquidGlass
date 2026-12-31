@@ -92,13 +92,17 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
             options: const {'system': '跟随系统', 'light': '浅色', 'dark': '深色'},
             onChanged: (value) => _update(SettingsKeys.themeMode, value),
           ),
-          SettingsTile.switchTile(
-            onToggle: (value) =>
-                _update(SettingsKeys.oledEnhance, value ?? !oledEnhance),
-            title: const Text('OLED 优化'),
-            description: const Text('深色模式下使用纯黑背景'),
-            initialValue: oledEnhance,
-          ),
+          // Apple dark surfaces are already pure black, and the Material OLED
+          // override breaks Apple button contrast, so the switch is only
+          // offered on Material platforms.
+          if (!isAppleDesignPlatform)
+            SettingsTile.switchTile(
+              onToggle: (value) =>
+                  _update(SettingsKeys.oledEnhance, value ?? !oledEnhance),
+              title: const Text('OLED 优化'),
+              description: const Text('深色模式下使用纯黑背景'),
+              initialValue: oledEnhance,
+            ),
           SettingsTile(
             onPressed: (_) => context.pushNamed('/settings/theme/color'),
             title: const Text('配色方案'),

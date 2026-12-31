@@ -196,33 +196,49 @@ class _RangePill extends StatelessWidget {
     );
 
     if (apple) {
-      return Center(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          overlayColor: KazumiDesignTokens.rowOverlay(context),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: bgColor,
+      return Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        // excludeSemantics drops the InkWell action; expose it on the node.
+        onTap: onTap,
+        excludeSemantics: true,
+        child: Center(
+          child: Material(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
               borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (showDot) ...[
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: colors.primary,
-                      shape: BoxShape.circle,
+              overlayColor: KazumiDesignTokens.rowOverlay(context),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (showDot) ...[
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: labelStyle,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(label, style: labelStyle),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),

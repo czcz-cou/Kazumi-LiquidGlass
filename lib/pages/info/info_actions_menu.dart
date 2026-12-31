@@ -115,24 +115,26 @@ class _InfoActionsMenuState extends State<InfoActionsMenu> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          CupertinoActionSheetAction(
-            onPressed: _savingCover
-                ? () {}
-                : () {
-                    Navigator.of(sheetContext).pop();
-                    _saveCover();
-                  },
-            child: Text(_savingCover ? '保存中…' : '保存封面'),
-          ),
-          CupertinoActionSheetAction(
-            onPressed: _title.trim().isEmpty
-                ? () {}
-                : () {
-                    Navigator.of(sheetContext).pop();
-                    _copyTitle();
-                  },
-            child: const Text('复制标题'),
-          ),
+          if (_savingCover)
+            _disabledAction(context, '保存中…')
+          else
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                _saveCover();
+              },
+              child: const Text('保存封面'),
+            ),
+          if (_title.trim().isEmpty)
+            _disabledAction(context, '复制标题')
+          else
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                _copyTitle();
+              },
+              child: const Text('复制标题'),
+            ),
           CupertinoActionSheetAction(
             onPressed: () {
               Navigator.of(sheetContext).pop();
@@ -145,6 +147,25 @@ class _InfoActionsMenuState extends State<InfoActionsMenu> {
           isDefaultAction: true,
           onPressed: () => Navigator.of(sheetContext).pop(),
           child: const Text('取消'),
+        ),
+      ),
+    );
+  }
+
+  /// Disabled, non-interactive sheet row: muted text with no tap handler, so a
+  /// press neither runs an action nor dismisses the sheet.
+  Widget _disabledAction(BuildContext context, String label) {
+    final design = KazumiDesignTokens.of(context);
+    return Semantics(
+      button: false,
+      enabled: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(label, style: TextStyle(color: design.tertiaryLabel)),
+          ],
         ),
       ),
     );

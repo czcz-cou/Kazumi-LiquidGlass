@@ -210,11 +210,14 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     final colors = Theme.of(context).colorScheme;
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: const Size.square(44),
-      onPressed: onPressed,
-      child: Icon(icon, size: 24, color: colors.primary),
+    return Tooltip(
+      message: tooltip,
+      child: CupertinoButton(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size.square(44),
+        onPressed: onPressed,
+        child: Icon(icon, size: 24, color: colors.primary),
+      ),
     );
   }
 
@@ -234,13 +237,14 @@ class _SearchPageState extends State<SearchPage> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: SizedBox(
-              height: 44,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
               child: CupertinoSearchTextField(
                 controller: _input,
                 focusNode: _inputFocus,
                 autofocus: widget.initialQuery.isEmpty,
                 placeholder: '搜索番剧',
+                suffixMode: OverlayVisibilityMode.always,
                 style: TextStyle(fontSize: 17, color: colors.onSurface),
                 placeholderStyle: TextStyle(
                   fontSize: 17,
@@ -296,11 +300,7 @@ class _SearchPageState extends State<SearchPage> {
           tooltip: '返回',
           style: _touchTarget,
           onPressed: () => Navigator.maybePop(context),
-          icon: Icon(
-            usesAppleDesign(context)
-                ? CupertinoIcons.back
-                : Icons.arrow_back_rounded,
-          ),
+          icon: const Icon(Icons.arrow_back_rounded),
         ),
         trailing: [
           if (_input.text.isNotEmpty || _hasSearched)
@@ -312,21 +312,13 @@ class _SearchPageState extends State<SearchPage> {
                 _inputFocus.requestFocus();
                 reopenKeyboard();
               },
-              icon: Icon(
-                usesAppleDesign(context)
-                    ? CupertinoIcons.clear
-                    : Icons.close_rounded,
-              ),
+              icon: const Icon(Icons.close_rounded),
             ),
           IconButton(
             tooltip: '以图搜番',
             style: _touchTarget,
             onPressed: _imageSearch,
-            icon: Icon(
-              usesAppleDesign(context)
-                  ? CupertinoIcons.viewfinder
-                  : Icons.image_search_rounded,
-            ),
+            icon: const Icon(Icons.image_search_rounded),
           ),
         ],
         onTap: reopenKeyboard,

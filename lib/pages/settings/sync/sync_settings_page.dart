@@ -4,7 +4,6 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/settings/settings_list.dart';
-import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/pages/settings/sync/sync_settings_controller.dart';
@@ -135,7 +134,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
         title: Text(title),
         description: error == null ? Text(description) : _errorText(error),
         trailing: connected
-            ? _adaptiveTrailingChevron(context)
+            ? SettingsTile.chevron(context)
             : StateActionButton.tonal(
                 onPressed: () => _open(route), text: '连接'),
         onPressed: (_) => _open(route),
@@ -147,11 +146,3 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
       );
 }
 
-Widget _adaptiveTrailingChevron(BuildContext context) {
-  final apple = usesAppleDesign(context);
-  return Icon(
-    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
-    size: apple ? 16 : 24,
-    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
-  );
-}

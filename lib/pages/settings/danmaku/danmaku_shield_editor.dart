@@ -94,21 +94,35 @@ class _ShieldRuleInput extends StatelessWidget {
       icon: Icon(apple ? CupertinoIcons.add : Icons.add_rounded),
     );
     if (apple) {
-      return CupertinoTextField(
-        controller: controller,
-        placeholder: '关键词或 /正则表达式/',
-        placeholderStyle: TextStyle(color: design.tertiaryLabel),
-        keyboardType: TextInputType.text,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => onAdd(),
+      return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: design.tertiaryFill,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        suffix: Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: suffix,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('添加规则',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: design.secondaryLabel)),
+            const SizedBox(height: 6),
+            CupertinoTextField(
+              controller: controller,
+              placeholder: '关键词或 /正则表达式/',
+              placeholderStyle: TextStyle(color: design.tertiaryLabel),
+              keyboardType: TextInputType.text,
+              textInputAction: TextInputAction.done,
+              autocorrect: false,
+              enableSuggestions: false,
+              onSubmitted: (_) => onAdd(),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: design.tertiaryFill,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              suffix: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: suffix,
+              ),
+            ),
+          ],
         ),
       );
     }

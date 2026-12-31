@@ -76,23 +76,26 @@ class _PopularPageState extends State<PopularPage> {
         slivers: [
           buildSliverAppBar(),
           SliverToBoxAdapter(
-            child: Observer(
-              builder: (_) => AnimatedOpacity(
-                opacity: popularController.isLoadingMore ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 300),
-                child: popularController.isLoadingMore
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: usesAppleDesign(context)
-                            ? const SizedBox(
-                                height: 20,
-                                child: Center(
-                                    child: CupertinoActivityIndicator(
-                                        radius: 8)),
-                              )
-                            : const LinearProgressIndicator(minHeight: 4),
-                      )
-                    : const SizedBox(height: 4),
+            // Fixed 20 pt slot: the loading state must not change the height
+            // of this sliver, otherwise the whole grid jumps down 16 pt every
+            // time the next page starts loading.
+            child: SizedBox(
+              height: 20,
+              child: Observer(
+                builder: (_) => AnimatedOpacity(
+                  opacity: popularController.isLoadingMore ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 300),
+                  child: popularController.isLoadingMore
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Center(
+                            child: usesAppleDesign(context)
+                                ? const CupertinoActivityIndicator(radius: 8)
+                                : const LinearProgressIndicator(minHeight: 4),
+                          ),
+                        )
+                      : const SizedBox.expand(),
+                ),
               ),
             ),
           ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
+import 'package:kazumi/bean/widget/video_action_sheet.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/pages/collect/collect_controller.dart';
@@ -16,6 +17,7 @@ class CollectButton extends StatefulWidget {
     this.color = Colors.white,
     this.onOpen,
     this.onClose,
+    this.useGlass = true,
   }) : _isExtended = false;
 
   const CollectButton.extend({
@@ -24,11 +26,19 @@ class CollectButton extends StatefulWidget {
     this.color = Colors.white,
     this.onOpen,
     this.onClose,
+    this.useGlass = true,
   }) : _isExtended = true;
 
   final BangumiItem bangumiItem;
   final Color color;
   final bool _isExtended;
+
+  /// Whether the Liquid Glass surface and the blur-backed action sheet may be
+  /// used. Pass `false` when the button floats over live video output: Impeller
+  /// can abort when a `BackdropFilter` is composited above the video texture
+  /// (`flutter/flutter#185506`), so the player uses a plain white icon button
+  /// and the blur-free [showVideoActionSheet].
+  final bool useGlass;
   final VoidCallback? onOpen;
   final VoidCallback? onClose;
 
@@ -71,38 +81,65 @@ class _CollectButtonState extends State<CollectButton> {
     CollectType current,
   ) async {
     widget.onOpen?.call();
-    await showCupertinoModalPopup<void>(
-      context: context,
-      builder: (sheetContext) => CupertinoActionSheet(
-        title: const Text('追番状态'),
-        actions: [
-          for (final type in CollectType.values)
-            CupertinoActionSheetAction(
-              onPressed: () {
-                Navigator.of(sheetContext).pop();
-                _selectType(type);
-              },
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (type == current) ...[
-                    const Icon(CupertinoIcons.checkmark, size: 18),
-                    const SizedBox(width: 6),
-                  ],
-                  Text(_labelFor(type)),
-                ],
+    try {
+      if (!widget.useGlass) {
+        // Above live video: CupertinoActionSheet paints a BackdropFilter, so
+        // use the opaque, blur-free sheet instead.
+        final selected = await showVideoActionSheet<CollectType>(
+          context: context,
+          title: '追番状态',
+          actions: [
+            for (final type in CollectType.values)
+              VideoActionSheetAction(
+                label: _labelFor(type),
+                isDefault: type == current,
+                // showCupertinoModalPopup pushes on the root navigator.
+                onPressed: () =>
+                    Navigator.of(context, rootNavigator: true).pop(type),
               ),
+          ],
+        );
+        if (selected != null && mounted) await _selectType(selected);
+        return;
+      }
+      await showCupertinoModalPopup<void>(
+        context: context,
+        builder: (sheetContext) {
+          final checkColor = Theme.of(sheetContext).colorScheme.primary;
+          return CupertinoActionSheet(
+            title: const Text('追番状态'),
+            actions: [
+              for (final type in CollectType.values)
+                CupertinoActionSheetAction(
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    _selectType(type);
+                  },
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (type == current) ...[
+                        Icon(CupertinoIcons.checkmark,
+                            size: 18, color: checkColor),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(_labelFor(type)),
+                    ],
+                  ),
+                ),
+            ],
+            cancelButton: CupertinoActionSheetAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.of(sheetContext).pop(),
+              child: const Text('取消'),
             ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.of(sheetContext).pop(),
-          child: const Text('取消'),
-        ),
-      ),
-    );
-    if (mounted) widget.onClose?.call();
+          );
+        },
+      );
+    } finally {
+      widget.onClose?.call();
+    }
   }
 
   @override
@@ -113,15 +150,17 @@ class _CollectButtonState extends State<CollectButton> {
     if (usesAppleDesign(context)) {
       final label = _labelFor(collectType);
       final icon = _iconFor(collectType);
-      final glass = isLiquidGlassEnabled(context);
+      final glass = isLiquidGlassEnabled(context) && widget.useGlass;
       if (widget._isExtended) {
         if (glass) {
-          return LiquidGlassCapsuleButton(
-            tooltip: label,
-            prominent: collectType != CollectType.none,
-            label: label,
-            icon: icon,
-            onPressed: () => _showApplePicker(context, collectType),
+          return Center(
+            child: LiquidGlassCapsuleButton(
+              tooltip: label,
+              prominent: collectType != CollectType.none,
+              label: label,
+              icon: icon,
+              onPressed: () => _showApplePicker(context, collectType),
+            ),
           );
         }
         return FilledButton.icon(
@@ -131,18 +170,23 @@ class _CollectButtonState extends State<CollectButton> {
         );
       }
       if (glass) {
-        return LiquidGlassCapsuleButton(
-          tooltip: label,
-          icon: icon,
-          width: 40,
-          height: 40,
-          iconSize: 19,
-          onPressed: () => _showApplePicker(context, collectType),
+        // Center keeps the 40 pt circle from stretching to the toolbar height
+        // in AppBar / SliverAppBar actions (which use CrossAxisAlignment.stretch).
+        return Center(
+          child: LiquidGlassCapsuleButton(
+            tooltip: label,
+            icon: icon,
+            width: 40,
+            height: 40,
+            iconSize: 19,
+            onPressed: () => _showApplePicker(context, collectType),
+          ),
         );
       }
       return IconButton(
         onPressed: () => _showApplePicker(context, collectType),
         tooltip: label,
+        color: widget.color,
         icon: Icon(icon, color: widget.color),
       );
     }

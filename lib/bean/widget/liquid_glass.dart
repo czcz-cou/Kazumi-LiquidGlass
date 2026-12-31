@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -750,6 +751,7 @@ class _LiquidGlassTabSlot extends StatelessWidget {
       button: true,
       selected: selected,
       label: item.label,
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -842,14 +844,27 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
     final isCircular = label == null || label!.isEmpty;
     final tint = prominent ? colors.primary : null;
     final foreground = prominent ? colors.onPrimary : colors.onSurface;
-    final effectiveHeight = height ?? (isCircular ? 44.0 : 50.0);
-    final effectiveWidth = width ??
-        (isCircular ? effectiveHeight : (label!.length * 18.0 + 72.0));
+    final visualHeight = height ?? (isCircular ? 44.0 : 50.0);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final visualWidth = math.min(
+      width ??
+          (isCircular
+              ? visualHeight
+              : (label!.length * 18.0 + 72.0).clamp(visualHeight, screenWidth)),
+      screenWidth - 16,
+    );
     final effectiveIconSize = iconSize ?? (isCircular ? 18.0 : 16.0);
+    // Visual height can be as small as 40 pt (compact toolbar buttons), but
+    // the tappable surface always stays at Apple's 44 pt minimum.
+    const minTarget = LiquidGlassTokens.minTouchTarget;
+    final targetWidth = math.max(visualWidth, minTarget);
+    final targetHeight = math.max(visualHeight, minTarget);
+    final textScaler =
+        MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.35);
 
-    final content = SizedBox(
-      width: effectiveWidth,
-      height: effectiveHeight,
+    final surface = SizedBox(
+      width: visualWidth,
+      height: visualHeight,
       child: LiquidGlassSurface(
         useNative: false,
         variant: LiquidGlassVariant.regular,
@@ -857,56 +872,64 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
         capsule: true,
         borderRadius: isCircular
             ? null
-            : BorderRadius.circular(effectiveHeight / 2),
+            : BorderRadius.circular(visualHeight / 2),
         tint: tint,
         padding: EdgeInsets.zero,
         child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: effectiveIconSize, color: foreground),
-              if (!isCircular) ...[
-                const SizedBox(width: 7),
-                Text(
-                  label!,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: foreground,
-                    fontSize: 16,
-                    height: 1.1,
-                    fontWeight: FontWeight.w600,
+          child: Padding(
+            padding: isCircular
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: effectiveIconSize, color: foreground),
+                if (!isCircular) ...[
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label!,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: textScaler,
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 16,
+                        height: 1.1,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
     );
 
+    final semanticLabel = tooltip ?? label;
     Widget button = Opacity(
       opacity: onPressed == null ? 0.45 : 1.0,
       child: IosPressFeedback(
         pressedScale: 0.96,
+        semanticLabel: semanticLabel == null || semanticLabel.isEmpty
+            ? null
+            : semanticLabel,
         onTap: onPressed == null
             ? null
             : () {
                 KazumiHaptics.play(KazumiHaptic.light);
                 onPressed!();
               },
-        child: content,
+        child: SizedBox(
+          width: targetWidth,
+          height: targetHeight,
+          child: Center(child: surface),
+        ),
       ),
     );
-
-    final semanticLabel = tooltip ?? label;
-    if (semanticLabel != null && semanticLabel.isNotEmpty) {
-      button = Semantics(
-        button: true,
-        enabled: onPressed != null,
-        label: semanticLabel,
-        child: button,
-      );
-    }
     if (tooltip != null && tooltip!.isNotEmpty) {
       button = Tooltip(message: tooltip!, child: button);
     }

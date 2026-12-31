@@ -154,18 +154,24 @@ class _HistoryPageState extends State<HistoryPage> {
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           ),
         ),
-        CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size.square(44),
-          onPressed: clear,
-          child: Icon(CupertinoIcons.trash, size: 22, color: colors.primary),
+        Tooltip(
+          message: '清空历史记录',
+          child: CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size.square(44),
+            onPressed: clear,
+            child: Icon(CupertinoIcons.trash, size: 22, color: colors.primary),
+          ),
         ),
       ] else
-        CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size.square(44),
-          onPressed: startEditing,
-          child: Icon(CupertinoIcons.pencil, size: 22, color: colors.primary),
+        Tooltip(
+          message: '编辑历史记录',
+          child: CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size.square(44),
+            onPressed: startEditing,
+            child: Icon(CupertinoIcons.pencil, size: 22, color: colors.primary),
+          ),
         ),
     ];
   }

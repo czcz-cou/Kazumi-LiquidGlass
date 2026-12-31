@@ -528,14 +528,13 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
         ),
         onSubmitted: (_) => _search(),
         onTapOutside: (_) => _urlFocus.unfocus(),
-        suffix: CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size.square(36),
-          onPressed: busy ? null : _pasteUrl,
-          child: Icon(
-            usesAppleDesign(context)
-                ? CupertinoIcons.doc_on_clipboard
-                : Icons.content_paste_rounded,
+        suffix: Tooltip(
+          message: '粘贴图片链接',
+          child: CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size.square(36),
+            onPressed: busy ? null : _pasteUrl,
+            child: const Icon(CupertinoIcons.doc_on_clipboard),
           ),
         ),
       );

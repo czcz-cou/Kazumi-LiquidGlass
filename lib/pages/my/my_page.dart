@@ -79,46 +79,52 @@ class _MyPageState extends State<MyPage> {
   Widget build(BuildContext context) {
     if (usesAppleDesign(context)) {
       return Scaffold(
-        body: Observer(builder: (context) {
-          final stats = widget.controller.watchStats;
-          return CustomScrollView(
-            key: const PageStorageKey('my-apple'),
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SettingsLargeAppBar(
-                title: '我的',
-                showBackButton: false,
-                actions: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: isLiquidGlassEnabled(context)
-                        ? LiquidGlassCapsuleButton(
-                            tooltip: '设置',
-                            icon: Icons.settings_rounded,
-                            sfSymbol: 'gearshape',
-                            width: 40,
-                            height: 40,
-                            iconSize: 17,
-                            onPressed: () => context.pushNamed('/settings/'),
-                          )
-                        : IconButton(
-                            tooltip: '全部设置',
-                            onPressed: () => context.pushNamed('/settings/'),
-                            icon: const Icon(Icons.settings_rounded, size: 22),
-                          ),
-                  ),
-                ],
-              ),
-              SliverToBoxAdapter(
-                child: MyAppleView(
-                  stats: stats,
-                  ruleCount: widget.pluginsController.pluginList.length,
-                  onOpen: _open,
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Observer(builder: (context) {
+            final stats = widget.controller.watchStats;
+            return CustomScrollView(
+              key: const PageStorageKey('my-apple'),
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SettingsLargeAppBar(
+                  title: '我的',
+                  showBackButton: false,
+                  actions: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: isLiquidGlassEnabled(context)
+                          ? Center(
+                              child: LiquidGlassCapsuleButton(
+                                tooltip: '设置',
+                                icon: Icons.settings_rounded,
+                                sfSymbol: 'gearshape',
+                                width: 40,
+                                height: 40,
+                                iconSize: 17,
+                                onPressed: () => context.pushNamed('/settings/'),
+                              ),
+                            )
+                          : IconButton(
+                              tooltip: '全部设置',
+                              onPressed: () => context.pushNamed('/settings/'),
+                              icon: const Icon(Icons.settings_rounded, size: 22),
+                            ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          );
-        }),
+                SliverToBoxAdapter(
+                  child: MyAppleView(
+                    stats: stats,
+                    ruleCount: widget.pluginsController.pluginList.length,
+                    onOpen: _open,
+                  ),
+                ),
+              ],
+            );
+          }),
+        ),
       );
     }
     // Follows the navigation shell, so both switch in the same frame.

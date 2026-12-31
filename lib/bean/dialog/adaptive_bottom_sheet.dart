@@ -190,7 +190,14 @@ class _MaterialSheetSurface extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           elevation: 0,
-          child: innerColumn,
+          // Clip the inner column to the 32pt top corner so the scrolling
+          // list cannot poke square corners past the glass surface.
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(LiquidGlassTokens.sheetTopRadius),
+            ),
+            child: innerColumn,
+          ),
         ),
       );
     }
