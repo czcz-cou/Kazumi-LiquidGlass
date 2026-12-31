@@ -395,7 +395,12 @@ class _SyncTextFieldState extends State<SyncTextField> {
                 placeholder: widget.hint ?? widget.label,
                 placeholderStyle: TextStyle(color: design.tertiaryLabel),
                 onChanged: (value) {
-                  state.didChange(value);
+                  // The controller listener above has already pushed this
+                  // value into the FormField state; only call didChange when
+                  // the state is out of date to avoid a double rebuild.
+                  if (state.value != value) {
+                    state.didChange(value);
+                  }
                   widget.onChanged?.call(value);
                 },
                 onSubmitted: widget.onSubmitted,
