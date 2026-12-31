@@ -62,6 +62,9 @@ class _SearchPageState extends State<SearchPage> {
   final _scrolledUnder = ValueNotifier(false);
   Timer? _refineTimer;
   String? _submittedQuery;
+  bool _autoFocusArmed = false;
+  Animation<double>? _routeAnimation;
+  AnimationStatusListener? _routeStatusListener;
 
   SearchPageController get _controller => widget.controller;
   bool get _hasSearched => _submittedQuery != null;
@@ -79,7 +82,58 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _armAutoFocus();
+  }
+
+  /// Opens the keyboard only once the push transition has settled.
+  ///
+  /// `autofocus: true` requests focus during the incoming route's first
+  /// build, so the iOS keyboard animation and the view-inset rebuilds it
+  /// causes land on the same frame as the route's first layout — read as the
+  /// slide hitching right as it starts. Waiting for the route animation to
+  /// complete keeps the transition clean and still raises the keyboard as
+  /// soon as the page comes to rest.
+  void _armAutoFocus() {
+    if (_autoFocusArmed || widget.initialQuery.isNotEmpty) return;
+    _autoFocusArmed = true;
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation != null) {
+      _routeAnimation = animation;
+      _routeStatusListener = (status) {
+        if (status != AnimationStatus.completed) return;
+        _focusIfRoutePresented();
+      };
+      animation.addStatusListener(_routeStatusListener!);
+    }
+    // A pushed route is first built offstage with its animation pinned to
+    // 1.0 (a hero measuring pass), so its animation already reads "completed"
+    // during that build. Re-check after the frame and require the route to
+    // actually be on stage; that also covers routes with no transition.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focusIfRoutePresented());
+  }
+
+  void _focusIfRoutePresented() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && route.offstage) return;
+    final animation = route?.animation;
+    if (animation != null && !animation.isCompleted) return;
+    _detachRouteListener();
+    if (!_inputFocus.hasFocus) _inputFocus.requestFocus();
+  }
+
+  void _detachRouteListener() {
+    final listener = _routeStatusListener;
+    if (listener != null) _routeAnimation?.removeStatusListener(listener);
+    _routeAnimation = null;
+    _routeStatusListener = null;
+  }
+
+  @override
   void dispose() {
+    _detachRouteListener();
     _refineTimer?.cancel();
     _input.dispose();
     _inputFocus.dispose();
@@ -240,7 +294,9 @@ class _SearchPageState extends State<SearchPage> {
               child: CupertinoSearchTextField(
                 controller: _input,
                 focusNode: _inputFocus,
-                autofocus: widget.initialQuery.isEmpty,
+                // Focus is requested by _armAutoFocus once the route
+                // transition completes; see the note there.
+                autofocus: false,
                 placeholder: '搜索番剧',
                 suffixMode: OverlayVisibilityMode.always,
                 style: TextStyle(fontSize: 17, color: colors.onSurface),
