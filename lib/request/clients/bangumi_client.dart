@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:kazumi/request/config/api_endpoints.dart';
 import 'package:kazumi/request/core/dio_factory.dart';
 import 'package:kazumi/request/core/ech_adapter.dart';
@@ -15,6 +16,11 @@ class BangumiClient {
   BangumiClient._();
 
   static final BangumiClient instance = BangumiClient._();
+
+  /// Overrides whether the build injected the mirror signing credentials.
+  /// Tests set this; null falls back to the dart-define values.
+  @visibleForTesting
+  static bool? debugHasMirrorCredentials;
 
   Future<dynamic> get(
     String url, {
@@ -57,34 +63,98 @@ class BangumiClient {
   }) async {
     final uri = Uri.parse(url);
     final route = _route(uri, requiresAuth);
+    final signedMirrorCall = _isProtectedMirrorPath(method, uri.path);
+    // The mirror only serves signed search/comment paths. Builds without
+    // injected KAZUMI credentials cannot sign them, so call the official API
+    // over ECH instead of failing every request with HTTP 401.
+    final resolvedRoute =
+        route == BangumiAcceleration.mirror &&
+            signedMirrorCall &&
+            !_hasMirrorCredentials
+        ? BangumiAcceleration.ech
+        : route;
     try {
-      final response = await DioFactory.bangumiDio.request(
-        route == BangumiAcceleration.mirror
-            ? ApiEndpoints.bangumiMirrorDomain +
-                  uri.path +
-                  (uri.hasQuery ? '?${uri.query}' : '')
-            : url,
+      final response = await _send(
+        method: method,
+        url: url,
+        uri: uri,
         data: data,
         queryParameters: queryParameters,
-        options: Options(
-          method: method,
-          headers: _headers(
-            route: route,
-            requiresAuth: requiresAuth,
-            accessToken: accessToken,
-            method: method,
-            path: uri.path,
-            data: data,
-          ),
-          extra: route == BangumiAcceleration.ech ? echExtra : null,
-        ),
+        route: resolvedRoute,
+        requiresAuth: requiresAuth,
+        accessToken: accessToken,
         cancelToken: cancelToken,
       );
       return response.data;
     } on DioException catch (e) {
-      throw await NetworkErrorMapper.mapException(e);
+      if (resolvedRoute != BangumiAcceleration.mirror ||
+          !signedMirrorCall ||
+          !_isMirrorSignatureRejection(e)) {
+        throw await NetworkErrorMapper.mapException(e);
+      }
+      // Stale or revoked credentials must not take search and comments down.
+      try {
+        final response = await _send(
+          method: method,
+          url: url,
+          uri: uri,
+          data: data,
+          queryParameters: queryParameters,
+          route: BangumiAcceleration.ech,
+          requiresAuth: requiresAuth,
+          accessToken: accessToken,
+          cancelToken: cancelToken,
+        );
+        return response.data;
+      } on DioException catch (retryError) {
+        throw await NetworkErrorMapper.mapException(retryError);
+      }
     }
   }
+
+  Future<Response<dynamic>> _send({
+    required String method,
+    required String url,
+    required Uri uri,
+    Object? data,
+    Map<String, dynamic>? queryParameters,
+    required BangumiAcceleration route,
+    required bool requiresAuth,
+    String? accessToken,
+    CancelToken? cancelToken,
+  }) {
+    final mirrorUrl =
+        ApiEndpoints.bangumiMirrorDomain +
+        uri.path +
+        (uri.hasQuery ? '?${uri.query}' : '');
+    return DioFactory.bangumiDio.request(
+      route == BangumiAcceleration.mirror ? mirrorUrl : url,
+      data: data,
+      queryParameters: queryParameters,
+      options: Options(
+        method: method,
+        headers: _headers(
+          route: route,
+          requiresAuth: requiresAuth,
+          accessToken: accessToken,
+          method: method,
+          path: uri.path,
+          data: data,
+        ),
+        extra: route == BangumiAcceleration.ech ? echExtra : null,
+      ),
+      cancelToken: cancelToken,
+    );
+  }
+
+  bool _isMirrorSignatureRejection(DioException e) =>
+      e.type == DioExceptionType.badResponse &&
+      (e.response?.statusCode == 401 || e.response?.statusCode == 403);
+
+  bool get _hasMirrorCredentials =>
+      debugHasMirrorCredentials ??
+      ((bangumiMirrorCredentials['id'] ?? '').isNotEmpty &&
+          (bangumiMirrorCredentials['value'] ?? '').isNotEmpty);
 
   /// Requests carrying the access token only reach the official API over ECH.
   BangumiAcceleration _route(Uri uri, bool requiresAuth) {
