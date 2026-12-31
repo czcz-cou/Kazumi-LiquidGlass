@@ -6,7 +6,7 @@ import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/utils/apple_design.dart';
-import 'package:kazumi/utils/haptics.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class HistoryRecordTile extends StatelessWidget {
   const HistoryRecordTile({
@@ -177,7 +177,7 @@ class HistoryRecordTile extends StatelessWidget {
                                       child: Icon(
                                         apple
                                             ? CupertinoIcons.film
-                                            : Icons.movie_outlined,
+                                            : KazumiIcons.movieOutlined.resolve(context),
                                         color: design.secondaryLabel,
                                       ),
                                     )
@@ -234,7 +234,6 @@ class HistoryRecordTile extends StatelessWidget {
   }
 
   Future<void> _showAppleActions(BuildContext context) async {
-    KazumiHaptics.play(KazumiHaptic.light);
     await showCupertinoModalPopup<void>(
       context: context,
       builder: (sheetContext) => CupertinoActionSheet(
@@ -364,7 +363,7 @@ class HistoryRecordTile extends StatelessWidget {
           tooltip: '更多操作',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: toggle,
-          icon: const Icon(Icons.more_horiz_rounded),
+          icon: Icon(KazumiIcons.moreHorizRounded.resolve(context)),
         ),
       ),
     ];

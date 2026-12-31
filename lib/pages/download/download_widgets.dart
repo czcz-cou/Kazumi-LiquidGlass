@@ -14,7 +14,6 @@ import 'package:kazumi/bean/widget/wavy_progress_indicator.dart';
 import 'package:kazumi/modules/download/download_module.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/format.dart';
-import 'package:kazumi/utils/haptics.dart';
 
 class DownloadSummary {
   DownloadSummary(Iterable<DownloadEpisode> episodes)
@@ -251,10 +250,7 @@ class _ToggleButton extends StatelessWidget {
           foregroundColor:
               active ? colors.onSurfaceVariant : colors.onPrimaryContainer,
         ),
-        onPressed: () {
-          KazumiHaptics.play(KazumiHaptic.selection);
-          onPressed();
-        },
+        onPressed: onPressed,
         icon: Icon(
           active ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
           size: 18,

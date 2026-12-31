@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/utils/apple_design.dart';
-import 'package:kazumi/utils/haptics.dart';
 
 /// One row of a [showVideoActionSheet].
 class VideoActionSheetAction {
@@ -142,7 +141,7 @@ class _VideoActionSheet<T> extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               group,
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               Material(
                 color: surface,
                 shape: RoundedSuperellipseBorder(
@@ -150,6 +149,7 @@ class _VideoActionSheet<T> extends StatelessWidget {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: _VideoSheetActionButton(
+                  showCheckmark: false,
                   action: VideoActionSheetAction(
                     label: cancelLabel,
                     isDefault: true,
@@ -166,9 +166,13 @@ class _VideoActionSheet<T> extends StatelessWidget {
 }
 
 class _VideoSheetActionButton extends StatefulWidget {
-  const _VideoSheetActionButton({required this.action});
+  const _VideoSheetActionButton({
+    required this.action,
+    this.showCheckmark = true,
+  });
 
   final VideoActionSheetAction action;
+  final bool showCheckmark;
 
   @override
   State<_VideoSheetActionButton> createState() =>
@@ -195,9 +199,7 @@ class _VideoSheetActionButtonState extends State<_VideoSheetActionButton> {
         : theme.colorScheme.primary;
     void invoke() {
       _setPressed(false);
-      KazumiHaptics.play(
-        action.isDefault ? KazumiHaptic.light : KazumiHaptic.selection,
-      );
+      // Action-sheet rows do not play haptics.
       action.onPressed!.call();
     }
 
@@ -225,18 +227,35 @@ class _VideoSheetActionButtonState extends State<_VideoSheetActionButton> {
                   horizontal: 16,
                   vertical: 12,
                 ),
-                child: Text(
-                  action.label,
-                  textAlign: TextAlign.center,
-                  style:
-                      (theme.textTheme.bodyLarge ??
-                              const TextStyle(fontSize: 17, height: 22 / 17))
-                          .copyWith(
-                            fontWeight: action.isDefault
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: color,
-                          ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (action.isDefault &&
+                        widget.showCheckmark &&
+                        enabled) ...[
+                      Icon(CupertinoIcons.checkmark, size: 18, color: color),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        action.label,
+                        textAlign: TextAlign.center,
+                        style:
+                            (theme.textTheme.bodyLarge ??
+                                    const TextStyle(
+                                      fontSize: 17,
+                                      height: 22 / 17,
+                                    ))
+                                .copyWith(
+                                  fontWeight: action.isDefault
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: color,
+                                ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -3,7 +3,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
-import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
+import 'package:kazumi/bean/appbar/kazumi_large_title_bar.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/pages/menu/route_visibility.dart';
 import 'package:kazumi/pages/my/my_apple_view.dart';
@@ -13,6 +13,7 @@ import 'package:kazumi/pages/my/my_space_view.dart';
 import 'package:kazumi/plugins/plugins_controller.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class MyPage extends StatefulWidget {
   const MyPage({
@@ -82,47 +83,55 @@ class _MyPageState extends State<MyPage> {
         body: SafeArea(
           top: false,
           bottom: false,
-          child: Observer(builder: (context) {
-            final stats = widget.controller.watchStats;
-            return CustomScrollView(
-              key: const PageStorageKey('my-apple'),
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SettingsLargeAppBar(
-                  title: '我的',
-                  showBackButton: false,
-                  actions: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: isLiquidGlassEnabled(context)
-                          ? Center(
-                              child: LiquidGlassCapsuleButton(
-                                tooltip: '设置',
-                                icon: Icons.settings_rounded,
-                                width: 40,
-                                height: 40,
-                                iconSize: 17,
-                                onPressed: () => context.pushNamed('/settings/'),
+          child: Observer(
+            builder: (context) {
+              final stats = widget.controller.watchStats;
+              return CustomScrollView(
+                key: const PageStorageKey('my-apple'),
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  KazumiLargeTitleBar(
+                    title: '我的',
+                    actions: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: isLiquidGlassEnabled(context)
+                            ? Center(
+                                child: LiquidGlassCapsuleButton(
+                                  tooltip: '设置',
+                                  icon: KazumiIcons.settingsRounded.resolve(
+                                    context,
+                                  ),
+                                  width: 40,
+                                  height: 40,
+                                  iconSize: 17,
+                                  onPressed: () =>
+                                      context.pushNamed('/settings/'),
+                                ),
+                              )
+                            : IconButton(
+                                tooltip: '全部设置',
+                                onPressed: () =>
+                                    context.pushNamed('/settings/'),
+                                icon: Icon(
+                                  KazumiIcons.settingsRounded.resolve(context),
+                                  size: 22,
+                                ),
                               ),
-                            )
-                          : IconButton(
-                              tooltip: '全部设置',
-                              onPressed: () => context.pushNamed('/settings/'),
-                              icon: const Icon(Icons.settings_rounded, size: 22),
-                            ),
-                    ),
-                  ],
-                ),
-                SliverToBoxAdapter(
-                  child: MyAppleView(
-                    stats: stats,
-                    ruleCount: widget.pluginsController.pluginList.length,
-                    onOpen: _open,
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            );
-          }),
+                  SliverToBoxAdapter(
+                    child: MyAppleView(
+                      stats: stats,
+                      ruleCount: widget.pluginsController.pluginList.length,
+                      onOpen: _open,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       );
     }
@@ -134,34 +143,32 @@ class _MyPageState extends State<MyPage> {
         title: wide
             ? Padding(
                 padding: const EdgeInsets.only(
-                    left: MySpaceView.inset - NavigationToolbar.kMiddleSpacing),
+                  left: MySpaceView.inset - NavigationToolbar.kMiddleSpacing,
+                ),
                 child: Text(
                   '我的',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               )
             // Full width keeps it start-aligned on iOS, above the total.
-            : const SizedBox(
-                width: double.infinity,
-                child: Text('近 7 天观看'),
-              ),
+            : const SizedBox(width: double.infinity, child: Text('近 7 天观看')),
         needTopOffset: false,
         actions: [
           Padding(
             padding: EdgeInsets.only(
-                right: isDesktop()
-                    ? 8
-                    : wide
-                        ? MySpaceView.inset
-                        : NavigationToolbar.kMiddleSpacing),
+              right: isDesktop()
+                  ? 8
+                  : wide
+                  ? MySpaceView.inset
+                  : NavigationToolbar.kMiddleSpacing,
+            ),
             child: isLiquidGlassEnabled(context)
                 ? Center(
                     child: LiquidGlassCapsuleButton(
                       tooltip: '设置',
-                      icon: Icons.settings_rounded,
+                      icon: KazumiIcons.settingsRounded.resolve(context),
                       width: 40,
                       height: 40,
                       iconSize: 17,
@@ -177,16 +184,18 @@ class _MyPageState extends State<MyPage> {
       body: SafeArea(
         top: false,
         bottom: false,
-        child: Observer(builder: (context) {
-          final stats = widget.controller.watchStats;
-          return wide
-              ? MySpaceView(stats: stats, onOpen: _open)
-              : MyCompactView(
-                  stats: stats,
-                  ruleCount: widget.pluginsController.pluginList.length,
-                  onOpen: _open,
-                );
-        }),
+        child: Observer(
+          builder: (context) {
+            final stats = widget.controller.watchStats;
+            return wide
+                ? MySpaceView(stats: stats, onOpen: _open)
+                : MyCompactView(
+                    stats: stats,
+                    ruleCount: widget.pluginsController.pluginList.length,
+                    onOpen: _open,
+                  );
+          },
+        ),
       ),
     );
   }

@@ -14,6 +14,7 @@ import 'package:kazumi/pages/video/video_controller.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/episode_url.dart';
 import 'package:kazumi/utils/haptics.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class DownloadEpisodeSheet extends StatefulWidget {
   final int road;
@@ -166,9 +167,16 @@ class _DownloadEpisodeSheetState extends State<DownloadEpisodeSheet> {
     });
   }
 
-  void _toggleSelectAll(List<int> selectableEpisodes, bool allSelected) {
+  void _toggleSelectAll(
+    BuildContext context,
+    List<int> selectableEpisodes,
+    bool allSelected,
+  ) {
     if (selectableEpisodes.isEmpty) return;
-    KazumiHaptics.play(KazumiHaptic.selection);
+    // Non-Apple behavior is unchanged; Apple selection rows are silent.
+    if (!usesAppleDesign(context)) {
+      KazumiHaptics.play(KazumiHaptic.selection);
+    }
     setState(() {
       _selectedEpisodes.clear();
       if (!allSelected) _selectedEpisodes.addAll(selectableEpisodes);
@@ -187,7 +195,7 @@ class _DownloadEpisodeSheetState extends State<DownloadEpisodeSheet> {
     if (usesAppleDesign(context)) {
       final pressSelectAll = selectableEpisodes.isEmpty
           ? null
-          : () => _toggleSelectAll(selectableEpisodes, allSelected);
+          : () => _toggleSelectAll(context, selectableEpisodes, allSelected);
       final pressStart = _selectedEpisodes.isEmpty
           ? null
           : () => _startBatchDownload(context);
@@ -245,7 +253,7 @@ class _DownloadEpisodeSheetState extends State<DownloadEpisodeSheet> {
           ),
           onPressed: selectableEpisodes.isEmpty
               ? null
-              : () => _toggleSelectAll(selectableEpisodes, allSelected),
+              : () => _toggleSelectAll(context, selectableEpisodes, allSelected),
           // Reserve the widest label to keep the action width stable.
           child: Stack(
             alignment: Alignment.center,
@@ -264,7 +272,7 @@ class _DownloadEpisodeSheetState extends State<DownloadEpisodeSheet> {
             onPressed: _selectedEpisodes.isEmpty
                 ? null
                 : () => _startBatchDownload(context),
-            icon: const Icon(Icons.download_rounded),
+            icon: Icon(KazumiIcons.downloadRounded.resolve(context)),
             label: Text(label),
           ),
         ),
@@ -358,7 +366,9 @@ class _EpisodeTile extends StatelessWidget {
           onTap: onTap == null
               ? null
               : () {
-                  KazumiHaptics.play(KazumiHaptic.selection);
+                  if (!apple) {
+                    KazumiHaptics.play(KazumiHaptic.selection);
+                  }
                   onTap!();
                 },
           child: Stack(
@@ -399,7 +409,7 @@ class _EpisodeTile extends StatelessWidget {
                     child: Icon(
                       apple
                           ? CupertinoIcons.check_mark_circled_solid
-                          : Icons.check_circle_rounded,
+                          : KazumiIcons.checkCircleRounded.resolve(context),
                       size: 14,
                       color: apple
                           ? colorScheme.primary

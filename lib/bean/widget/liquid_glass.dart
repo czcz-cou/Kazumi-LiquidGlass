@@ -240,6 +240,7 @@ class LiquidGlassSurface extends StatelessWidget {
     this.padding,
     this.dimBrightBackground = false,
     this.useNative = true,
+    this.fillOpacity = 1.0,
   });
 
   final Widget child;
@@ -261,6 +262,10 @@ class LiquidGlassSurface extends StatelessWidget {
   /// Used by small floating buttons so page transitions never composite
   /// multiple UIKit platform views per frame.
   final bool useNative;
+
+  /// Multiplier applied to the glass fill alpha. Disabled controls use a
+  /// lighter fill instead of wrapping the whole surface in an [Opacity] layer.
+  final double fillOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -345,9 +350,12 @@ class LiquidGlassSurface extends StatelessWidget {
       highContrast: highContrast,
       tint: tint,
     );
-    final fillColor = opaque
+    final baseFill = opaque
         ? LiquidGlassTokens.opaqueFallbackOf(context, tint: tint)
         : LiquidGlassTokens.fillColorOf(context, variant: variant, tint: tint);
+    final fillColor = fillOpacity >= 1.0
+        ? baseFill
+        : baseFill.withValues(alpha: baseFill.a * fillOpacity);
 
     final shadows = !showShadow || opaque
         ? null
@@ -677,6 +685,9 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
               final args = call.arguments as Map<Object?, Object?>?;
               final index = (args?['index'] as num?)?.toInt();
               if (index != null) {
+                if (index != _lastSelectedIndex) {
+                  KazumiHaptics.play(KazumiHaptic.selection);
+                }
                 _lastSelectedIndex = index;
                 widget.onDestinationSelected(index);
               }
@@ -809,15 +820,20 @@ class _LiquidGlassTabSlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected ? selectedColor : unselectedColor;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final design = KazumiDesignTokens.of(context);
     return Semantics(
       button: true,
       selected: selected,
       label: item.label,
       onTap: onTap,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: IosPressFeedback(
         onTap: onTap,
+        includeSemantics: false,
+        // iOS tab bars emphasize a subtle fill/value change over large scale.
+        pressedScale: 0.98,
+        pressedFillColor: design.fill,
+        pressedBorderRadius: BorderRadius.circular(18),
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minWidth: LiquidGlassTokens.minTouchTarget,
@@ -955,9 +971,13 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
   Widget _buildButton(BuildContext context, double availableWidth) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final design = KazumiDesignTokens.of(context);
     final isCircular = label == null || label!.isEmpty;
     final tint = prominent ? colors.primary : null;
-    final foreground = prominent ? colors.onPrimary : colors.onSurface;
+    final disabled = onPressed == null;
+    final foreground = disabled
+        ? design.tertiaryLabel
+        : (prominent ? colors.onPrimary : design.label);
     final baseHeight = height ?? (isCircular ? 44.0 : 50.0);
     final effectiveIconSize = iconSize ?? (isCircular ? 18.0 : 16.0);
     // Full Dynamic Type scaling: the pill grows and its label wraps onto
@@ -1029,6 +1049,7 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
             ? null
             : BorderRadius.circular(visualHeight / 2),
         tint: tint,
+        fillOpacity: disabled ? 0.55 : 1.0,
         padding: EdgeInsets.zero,
         child: Center(
           child: Padding(
@@ -1059,28 +1080,25 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
     );
 
     final semanticLabel = tooltip ?? label;
-    Widget button = Opacity(
-      opacity: onPressed == null ? 0.45 : 1.0,
-      child: IosPressFeedback(
-        pressedScale: 0.96,
-        semanticLabel: semanticLabel == null || semanticLabel.isEmpty
-            ? null
-            : semanticLabel,
-        onTap: onPressed == null
-            ? null
-            : () {
-                KazumiHaptics.play(KazumiHaptic.light);
-                onPressed!();
-              },
-        child: SizedBox(
-          width: targetWidth,
-          height: targetHeight,
-          child: Center(child: surface),
-        ),
+    Widget button = IosPressFeedback(
+      pressedScale: 0.96,
+      semanticLabel: semanticLabel == null || semanticLabel.isEmpty
+          ? null
+          : semanticLabel,
+      // Buttons do not play haptics (stage 4 haptic table).
+      onTap: onPressed == null ? null : onPressed!,
+      child: SizedBox(
+        width: targetWidth,
+        height: targetHeight,
+        child: Center(child: surface),
       ),
     );
     if (tooltip != null && tooltip!.isNotEmpty) {
-      button = Tooltip(message: tooltip!, child: button);
+      button = Tooltip(
+        message: tooltip!,
+        excludeFromSemantics: true,
+        child: button,
+      );
     }
     return button;
   }

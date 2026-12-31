@@ -9,6 +9,7 @@ import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/pages/collect/collect_controller.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/haptics.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class CollectButton extends StatefulWidget {
   const CollectButton({
@@ -53,12 +54,12 @@ class _CollectButtonState extends State<CollectButton> {
       type == CollectType.none ? '未追' : type.label;
 
   IconData _iconFor(CollectType type) => switch (type) {
-    CollectType.none => Icons.favorite_border,
-    CollectType.watching => Icons.favorite,
-    CollectType.planToWatch => Icons.star_rounded,
-    CollectType.onHold => Icons.pending_actions,
-    CollectType.watched => Icons.done,
-    CollectType.abandoned => Icons.heart_broken,
+    CollectType.none => KazumiIcons.favoriteBorder.resolve(context),
+    CollectType.watching => KazumiIcons.favorite.resolve(context),
+    CollectType.planToWatch => KazumiIcons.starRounded.resolve(context),
+    CollectType.onHold => KazumiIcons.pendingActions.resolve(context),
+    CollectType.watched => KazumiIcons.done.resolve(context),
+    CollectType.abandoned => KazumiIcons.heartBroken.resolve(context),
   };
 
   Future<void> _selectType(CollectType type) async {
@@ -189,11 +190,17 @@ class _CollectButtonState extends State<CollectButton> {
           ),
         );
       }
+      // Above live video: keep the white glyph readable on bright media with
+      // a 35% dark scrim behind the button (never a BackdropFilter).
       return IconButton(
         onPressed: () => _showApplePicker(context, collectType),
         tooltip: label,
-        color: widget.color,
-        icon: Icon(icon, color: widget.color),
+        style: IconButton.styleFrom(
+          backgroundColor: Colors.black.withValues(alpha: 0.35),
+          foregroundColor: Colors.white,
+          fixedSize: const Size.square(40),
+        ),
+        icon: Icon(icon, color: Colors.white),
       );
     }
     return KazumiMenuButton(

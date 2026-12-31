@@ -128,7 +128,7 @@ class _CollectLayoutSwitch extends StatelessWidget {
                 ? (apple ? CupertinoIcons.list_bullet : Icons.view_list_rounded)
                 : (apple
                     ? CupertinoIcons.square_grid_2x2
-                    : Icons.grid_view_rounded)),
+                    : KazumiIcons.gridViewRounded.resolve(context))),
           ),
       ],
       selected: value,
@@ -159,7 +159,6 @@ class _CollectSortMenu extends StatelessWidget {
               onPressed: () {
                 Navigator.of(sheetContext).pop();
                 if (sort != value) {
-                  KazumiHaptics.play(KazumiHaptic.selection);
                   onChanged(sort);
                 }
               },
@@ -241,12 +240,12 @@ class _CollectSortMenu extends StatelessWidget {
                         Theme.of(context).colorScheme.onSurfaceVariant,
                     minimumSize: const Size(48, 48),
                   ),
-                  icon: const Icon(Icons.sort_rounded, size: 20),
+                  icon: Icon(KazumiIcons.sortRounded.resolve(context), size: 20),
                   label: Text(value.label),
                 )
               : IconButton(
                   onPressed: toggle,
-                  icon: const Icon(Icons.sort_rounded),
+                  icon: Icon(KazumiIcons.sortRounded.resolve(context)),
                 ),
         );
       },

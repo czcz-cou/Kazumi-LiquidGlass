@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/widget/apple_materials.dart';
 import 'package:kazumi/utils/apple_design.dart';
-import 'package:kazumi/utils/haptics.dart';
 
 /// One button of a [KazumiAlertDialog].
 class KazumiAlertAction {
@@ -93,10 +92,12 @@ class KazumiAlertDialog extends StatelessWidget {
     this.scrollable,
     this.constraints,
     this.allowBlur = true,
+    this.showIconOnApple = false,
   });
 
-  /// Optional leading icon. Material shows it in the dialog header; iOS shows
-  /// it centred above the title inside a 52 pt rounded tile.
+  /// Optional leading icon. Material shows it in the dialog header; iOS hides
+  /// it by default because system alerts are text-only (HIG Alerts). Pass
+  /// [showIconOnApple] for the rare data-loss confirmation that keeps a badge.
   final IconData? icon;
 
   final String? title;
@@ -122,6 +123,10 @@ class KazumiAlertDialog extends StatelessWidget {
   /// abort when a `BackdropFilter` is composited over a video texture, so they
   /// get the opaque grouped fill with no blur or shadow instead.
   final bool allowBlur;
+
+  /// Whether the Apple alert shows [icon]. Apple system alerts are text-only;
+  /// only rare data-loss confirmations opt in.
+  final bool showIconOnApple;
 
   /// Key on the Apple card surface, so tests can measure the real card size.
   static const Key cardKey = ValueKey('kazumi-alert-card');
@@ -158,7 +163,6 @@ class KazumiAlertDialog extends StatelessWidget {
 
   Widget _buildApple(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final design = KazumiDesignTokens.of(context);
     final screen = MediaQuery.sizeOf(context);
     final hasRichBody = content != null;
@@ -179,15 +183,15 @@ class KazumiAlertDialog extends StatelessWidget {
                 const TextStyle(fontSize: 13, height: 18 / 13))
             .copyWith(color: design.secondaryLabel);
     final header = <Widget>[
-      if (icon != null) ...[
+      if (icon != null && showIconOnApple) ...[
         Container(
           width: 52,
           height: 52,
           decoration: BoxDecoration(
-            color: colors.primaryContainer,
+            color: theme.colorScheme.primaryContainer,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(icon, size: 26, color: colors.onPrimaryContainer),
+          child: Icon(icon, size: 26, color: theme.colorScheme.onPrimaryContainer),
         ),
         const SizedBox(height: 14),
       ],
@@ -288,45 +292,79 @@ class _AppleAlertActions extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
     final design = KazumiDesignTokens.of(context);
-    // HIG: when Dynamic Type reaches accessibility sizes, alert buttons stack
-    // vertically so their labels can wrap instead of being squeezed or
-    // truncated in a two-column row.
+    // HIG: stack the two buttons when Dynamic Type reaches accessibility
+    // sizes, or when the measured labels cannot fit side by side inside the
+    // card width. Both buttons then get full-width rows and can wrap.
     final largeText = MediaQuery.textScalerOf(context).scale(17) > 22;
-    if (actions.length == 2 && !largeText) {
+    if (actions.length != 2 || largeText) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ColoredBox(
-            color: design.separator,
-            child: const SizedBox(height: 0.5, width: double.infinity),
-          ),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: _AppleAlertButton(action: actions[0])),
-                ColoredBox(
-                  color: design.separator,
-                  child: const SizedBox(width: 0.5, height: double.infinity),
-                ),
-                Expanded(child: _AppleAlertButton(action: actions[1])),
-              ],
+          for (final action in actions) ...[
+            ColoredBox(
+              color: design.separator,
+              child: const SizedBox(height: 0.5, width: double.infinity),
             ),
-          ),
+            _AppleAlertButton(action: action),
+          ],
         ],
       );
     }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final action in actions) ...[
-          ColoredBox(
-            color: design.separator,
-            child: const SizedBox(height: 0.5, width: double.infinity),
-          ),
-          _AppleAlertButton(action: action),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final style = Theme.of(context).textTheme.bodyLarge ??
+            const TextStyle(fontSize: 17, height: 22 / 17);
+        final scaler = MediaQuery.textScalerOf(context);
+        var required = 0.5;
+        for (final action in actions) {
+          final painter = TextPainter(
+            text: TextSpan(text: action.label, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          // 16 pt horizontal padding on both sides of each button.
+          required += painter.width + 32;
+          painter.dispose();
+        }
+        final stack = constraints.maxWidth < required;
+        if (stack) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final action in actions) ...[
+                ColoredBox(
+                  color: design.separator,
+                  child: const SizedBox(height: 0.5, width: double.infinity),
+                ),
+                _AppleAlertButton(action: action),
+              ],
+            ],
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ColoredBox(
+              color: design.separator,
+              child: const SizedBox(height: 0.5, width: double.infinity),
+            ),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _AppleAlertButton(action: actions[0])),
+                  ColoredBox(
+                    color: design.separator,
+                    child: const SizedBox(width: 0.5, height: double.infinity),
+                  ),
+                  Expanded(child: _AppleAlertButton(action: actions[1])),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -360,9 +398,7 @@ class _AppleAlertButtonState extends State<_AppleAlertButton> {
         : theme.colorScheme.primary;
     void invoke() {
       _setPressed(false);
-      KazumiHaptics.play(
-        action.isDefault ? KazumiHaptic.light : KazumiHaptic.selection,
-      );
+      // Alert buttons intentionally do not play haptics (stage 4 haptic table).
       action.onPressed!.call();
     }
 

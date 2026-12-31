@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
@@ -32,6 +31,9 @@ class IosPressFeedback extends StatefulWidget {
     this.pressedScale = 0.97,
     this.behavior = HitTestBehavior.opaque,
     this.semanticLabel,
+    this.pressedFillColor,
+    this.pressedBorderRadius,
+    this.includeSemantics = true,
   });
 
   final Widget child;
@@ -42,6 +44,17 @@ class IosPressFeedback extends StatefulWidget {
   /// Optional accessibility label. When set, this widget owns the button
   /// semantics; callers should not wrap it in a second `Semantics(button: true)`.
   final String? semanticLabel;
+
+  /// Optional touch-down highlight fill (iOS uses fill/value changes for tab
+  /// bars and segmented controls instead of a large scale animation).
+  final Color? pressedFillColor;
+
+  /// Corner radius used when [pressedFillColor] is painted.
+  final BorderRadius? pressedBorderRadius;
+
+  /// Whether to add the default button semantics wrapper. Set to false when
+  /// the caller already supplies richer semantics (e.g. selected tabs).
+  final bool includeSemantics;
 
   @override
   State<IosPressFeedback> createState() => _IosPressFeedbackState();
@@ -61,7 +74,6 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
   // element.
   bool _disableAnimations = false;
   int? _pointer;
-  Offset? _downPosition;
   bool _pressed = false;
 
   @override
@@ -77,7 +89,6 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
     // leave the surface stuck at the pressed scale once the finger lifts.
     if (widget.onTap == null && _pointer != null) {
       _pointer = null;
-      _downPosition = null;
       _setPressed(false);
     }
   }
@@ -91,6 +102,7 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
   void _setPressed(bool pressed) {
     if (_pressed == pressed) return;
     _pressed = pressed;
+    if (mounted) setState(() {});
     if (_disableAnimations) {
       _scale.value = pressed ? widget.pressedScale : 1.0;
       return;
@@ -114,18 +126,27 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
     );
   }
 
+  bool _isInside(Offset globalPosition) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    final local = box.globalToLocal(globalPosition);
+    return local.dx >= 0 &&
+        local.dy >= 0 &&
+        local.dx <= box.size.width &&
+        local.dy <= box.size.height;
+  }
+
   void _handlePointerDown(PointerDownEvent event) {
     if (widget.onTap == null || _pointer != null) return;
     _pointer = event.pointer;
-    _downPosition = event.position;
     _setPressed(true);
   }
 
   void _handlePointerMove(PointerMoveEvent event) {
-    if (event.pointer != _pointer || _downPosition == null) return;
-    if ((event.position - _downPosition!).distance > kTouchSlop) {
-      _resetPointer();
-    }
+    if (event.pointer != _pointer) return;
+    // iOS controls cancel the pressed look when the finger drags outside and
+    // restore it if the finger drags back in before lifting.
+    _setPressed(_isInside(event.position));
   }
 
   void _handlePointerEnd(PointerEvent event) {
@@ -134,13 +155,43 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
 
   void _resetPointer() {
     _pointer = null;
-    _downPosition = null;
     _setPressed(false);
   }
 
   @override
   Widget build(BuildContext context) {
     final label = widget.semanticLabel;
+    final body = Listener(
+      behavior: widget.behavior,
+      onPointerDown: widget.onTap == null ? null : _handlePointerDown,
+      onPointerMove: _handlePointerMove,
+      onPointerUp: _handlePointerEnd,
+      onPointerCancel: _handlePointerEnd,
+      child: GestureDetector(
+        behavior: widget.behavior,
+        onTap: widget.onTap,
+        child: AnimatedBuilder(
+          animation: _scale,
+          child: widget.child,
+          builder: (context, child) {
+            var content = child!;
+            if (widget.pressedFillColor != null) {
+              content = DecoratedBox(
+                decoration: BoxDecoration(
+                  color: _pressed
+                      ? widget.pressedFillColor
+                      : widget.pressedFillColor!.withValues(alpha: 0),
+                  borderRadius: widget.pressedBorderRadius,
+                ),
+                child: content,
+              );
+            }
+            return Transform.scale(scale: _scale.value, child: content);
+          },
+        ),
+      ),
+    );
+    if (!widget.includeSemantics) return body;
     return Semantics(
       button: true,
       enabled: widget.onTap != null,
@@ -149,23 +200,7 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
       // node must carry the tap action itself or VoiceOver cannot activate it.
       onTap: label != null ? widget.onTap : null,
       excludeSemantics: label != null,
-      child: Listener(
-        behavior: widget.behavior,
-        onPointerDown: widget.onTap == null ? null : _handlePointerDown,
-        onPointerMove: _handlePointerMove,
-        onPointerUp: _handlePointerEnd,
-        onPointerCancel: _handlePointerEnd,
-        child: GestureDetector(
-          behavior: widget.behavior,
-          onTap: widget.onTap,
-          child: AnimatedBuilder(
-            animation: _scale,
-            child: widget.child,
-            builder: (context, child) =>
-                Transform.scale(scale: _scale.value, child: child),
-          ),
-        ),
-      ),
+      child: body,
     );
   }
 }

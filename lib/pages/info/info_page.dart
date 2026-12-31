@@ -10,6 +10,7 @@ import 'package:flutter_modular/flutter_modular.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'package:kazumi/bean/appbar/drag_to_move_bar.dart' as dtb;
+import 'package:kazumi/bean/appbar/kazumi_large_title_bar.dart';
 import 'package:kazumi/bean/card/bangumi_info_card.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
 import 'package:kazumi/bean/dialog/adaptive_bottom_sheet.dart';
@@ -29,6 +30,7 @@ import 'package:kazumi/services/platform/desktop_window_config.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class InfoPage extends StatefulWidget {
   const InfoPage({
@@ -356,6 +358,107 @@ class _InfoPageState extends State<InfoPage>
     }
   }
 
+  Widget _buildAppleLargeTitleBar(
+    BuildContext context, {
+    required double topOffset,
+    required double tabsHeight,
+    required bool showWindowButton,
+    required bool showRating,
+    required bool innerBoxIsScrolled,
+  }) {
+    final name = infoController.bangumiItem.nameCn == ''
+        ? infoController.bangumiItem.name
+        : infoController.bangumiItem.nameCn;
+    final liquidGlass = isLiquidGlassEnabled(context);
+    return KazumiLargeTitleBar(
+      title: name,
+      leadingWidth: liquidGlass ? 60 : null,
+      leading: EmbeddedNativeControlArea(
+        child: liquidGlass
+            ? Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Center(
+                  child: LiquidGlassCapsuleButton(
+                    tooltip: '返回',
+                    onPressed: () => context.maybePop(),
+                    icon: KazumiIcons.arrowBackIosNewRounded.resolve(context),
+                    // Floats over the cover art; clear glass adds its own 35%
+                    // dimming scrim.
+                    variant: LiquidGlassVariant.clear,
+                    width: 40,
+                    height: 40,
+                    iconSize: 17,
+                  ),
+                ),
+              )
+            : IconButton(
+                onPressed: () => context.maybePop(),
+                icon: const Icon(CupertinoIcons.back),
+              ),
+      ),
+      actions: [
+        if (innerBoxIsScrolled)
+          EmbeddedNativeControlArea(
+            child: CollectButton(
+              bangumiItem: infoController.bangumiItem,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        EmbeddedNativeControlArea(
+          child: InfoActionsMenu(bangumiItem: infoController.bangumiItem),
+        ),
+        if (isDesktop() && !showWindowButton)
+          CloseButton(onPressed: () => windowManager.close()),
+        const SizedBox(width: 8),
+      ],
+      toolbarHeight: 48 + topOffset,
+      expandedContentHeight: 308,
+      stretch: true,
+      showNavBarBackground: true,
+      flexibleBackground: Observer(
+        builder: (context) {
+          if (_isShowingBangumiInfoSkeleton) return const SizedBox.shrink();
+          return Padding(
+            padding: EdgeInsets.only(bottom: tabsHeight),
+            child: IgnorePointer(
+              child: _InfoHeaderBackground(
+                imageUrl: infoController.bangumiItem.images['large'] ?? '',
+              ),
+            ),
+          );
+        },
+      ),
+      expandedContent: Observer(
+        builder: (context) {
+          return EmbeddedNativeControlArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: BangumiInfoCardV(
+                  personalRating: infoController.interest?.personalRating,
+                  bangumiItem: infoController.bangumiItem,
+                  isLoading: _isShowingBangumiInfoSkeleton,
+                  showRating: showRating,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(52),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+          child: _AppleInfoTabBar(
+            controller: infoTabController,
+            tabs: _infoTabs,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final showWindowButton = DesktopWindowConfig.showWindowButton;
@@ -368,147 +471,171 @@ class _InfoPageState extends State<InfoPage>
           return <Widget>[
             SliverOverlapAbsorber(
               handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-              sliver: SliverAppBar.medium(
-                title: EmbeddedNativeControlArea(
-                  child: dtb.DragToMoveArea(
-                    child: Container(
-                      width: double.infinity,
-                      alignment: apple
-                          ? Alignment.center
-                          : Alignment.centerLeft,
-                      child: Text(
-                        infoController.bangumiItem.nameCn == ''
-                            ? infoController.bangumiItem.name
-                            : infoController.bangumiItem.nameCn,
-                      ),
-                    ),
-                  ),
-                ),
-                automaticallyImplyLeading: false,
-                scrolledUnderElevation: 0.0,
-                leadingWidth: isLiquidGlassEnabled(context) ? 60 : null,
-                leading: EmbeddedNativeControlArea(
-                  child: isLiquidGlassEnabled(context)
-                      ? Padding(
-                          padding: const EdgeInsets.only(left: 12),
-                          child: Center(
-                            child: LiquidGlassCapsuleButton(
-                              tooltip: '返回',
-                              onPressed: () => context.maybePop(),
-                              icon: Icons.arrow_back_ios_new_rounded,
-                              // Floats over the cover art; clear glass adds
-                              // its own 35% dimming scrim.
-                              variant: LiquidGlassVariant.clear,
-                              width: 40,
-                              height: 40,
-                              iconSize: 17,
+              sliver: apple
+                  ? _buildAppleLargeTitleBar(
+                      context,
+                      topOffset: topOffset,
+                      tabsHeight: tabsHeight,
+                      showWindowButton: showWindowButton,
+                      showRating: showRating,
+                      innerBoxIsScrolled: innerBoxIsScrolled,
+                    )
+                  : SliverAppBar.medium(
+                      title: EmbeddedNativeControlArea(
+                        child: dtb.DragToMoveArea(
+                          child: Container(
+                            width: double.infinity,
+                            alignment: apple
+                                ? Alignment.center
+                                : Alignment.centerLeft,
+                            child: Text(
+                              infoController.bangumiItem.nameCn == ''
+                                  ? infoController.bangumiItem.name
+                                  : infoController.bangumiItem.nameCn,
                             ),
                           ),
-                        )
-                      : IconButton(
-                          onPressed: () {
-                            context.maybePop();
+                        ),
+                      ),
+                      automaticallyImplyLeading: false,
+                      scrolledUnderElevation: 0.0,
+                      leadingWidth: isLiquidGlassEnabled(context) ? 60 : null,
+                      leading: EmbeddedNativeControlArea(
+                        child: isLiquidGlassEnabled(context)
+                            ? Padding(
+                                padding: const EdgeInsets.only(left: 12),
+                                child: Center(
+                                  child: LiquidGlassCapsuleButton(
+                                    tooltip: '返回',
+                                    onPressed: () => context.maybePop(),
+                                    icon: KazumiIcons.arrowBackIosNewRounded
+                                        .resolve(context),
+                                    // Floats over the cover art; clear glass adds
+                                    // its own 35% dimming scrim.
+                                    variant: LiquidGlassVariant.clear,
+                                    width: 40,
+                                    height: 40,
+                                    iconSize: 17,
+                                  ),
+                                ),
+                              )
+                            : IconButton(
+                                onPressed: () {
+                                  context.maybePop();
+                                },
+                                icon: Icon(
+                                  apple
+                                      ? CupertinoIcons.back
+                                      : Icons.arrow_back,
+                                ),
+                              ),
+                      ),
+                      actions: [
+                        if (innerBoxIsScrolled)
+                          EmbeddedNativeControlArea(
+                            child: CollectButton(
+                              bangumiItem: infoController.bangumiItem,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        EmbeddedNativeControlArea(
+                          child: InfoActionsMenu(
+                            bangumiItem: infoController.bangumiItem,
+                          ),
+                        ),
+                        if (isDesktop() && !showWindowButton)
+                          CloseButton(onPressed: () => windowManager.close()),
+                        SizedBox(width: 8),
+                      ],
+                      toolbarHeight: kToolbarHeight + topOffset,
+                      stretch: true,
+                      centerTitle: apple,
+                      expandedHeight:
+                          308 + tabsHeight + kToolbarHeight + topOffset,
+                      collapsedHeight:
+                          tabsHeight +
+                          kToolbarHeight +
+                          MediaQuery.paddingOf(context).top +
+                          topOffset,
+                      flexibleSpace: FlexibleSpaceBar(
+                        collapseMode: CollapseMode.pin,
+                        background: Observer(
+                          builder: (context) {
+                            final showBangumiInfoSkeleton =
+                                _isShowingBangumiInfoSkeleton;
+                            return Stack(
+                              children: [
+                                if (!showBangumiInfoSkeleton)
+                                  Positioned.fill(
+                                    bottom: tabsHeight,
+                                    child: IgnorePointer(
+                                      child: _InfoHeaderBackground(
+                                        imageUrl:
+                                            infoController
+                                                .bangumiItem
+                                                .images['large'] ??
+                                            '',
+                                      ),
+                                    ),
+                                  ),
+                                SafeArea(
+                                  bottom: false,
+                                  child: EmbeddedNativeControlArea(
+                                    child: Align(
+                                      alignment: Alignment.topCenter,
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          16,
+                                          kToolbarHeight,
+                                          16,
+                                          0,
+                                        ),
+                                        child: BangumiInfoCardV(
+                                          personalRating: infoController
+                                              .interest
+                                              ?.personalRating,
+                                          bangumiItem:
+                                              infoController.bangumiItem,
+                                          isLoading: showBangumiInfoSkeleton,
+                                          showRating: showRating,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
                           },
-                          icon: Icon(
-                            apple ? CupertinoIcons.back : Icons.arrow_back,
-                          ),
                         ),
-                ),
-                actions: [
-                  if (innerBoxIsScrolled)
-                    EmbeddedNativeControlArea(
-                      child: CollectButton(
-                        bangumiItem: infoController.bangumiItem,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                    ),
-                  EmbeddedNativeControlArea(
-                    child: InfoActionsMenu(
-                      bangumiItem: infoController.bangumiItem,
-                    ),
-                  ),
-                  if (isDesktop() && !showWindowButton)
-                    CloseButton(onPressed: () => windowManager.close()),
-                  SizedBox(width: 8),
-                ],
-                toolbarHeight: kToolbarHeight + topOffset,
-                stretch: true,
-                centerTitle: apple,
-                expandedHeight: 308 + tabsHeight + kToolbarHeight + topOffset,
-                collapsedHeight:
-                    tabsHeight +
-                    kToolbarHeight +
-                    MediaQuery.paddingOf(context).top +
-                    topOffset,
-                flexibleSpace: FlexibleSpaceBar(
-                  collapseMode: CollapseMode.pin,
-                  background: Observer(
-                    builder: (context) {
-                      final showBangumiInfoSkeleton =
-                          _isShowingBangumiInfoSkeleton;
-                      return Stack(
-                        children: [
-                          if (!showBangumiInfoSkeleton)
-                            Positioned.fill(
-                              bottom: tabsHeight,
-                              child: IgnorePointer(
-                                child: _InfoHeaderBackground(
-                                  imageUrl:
-                                      infoController
-                                          .bangumiItem
-                                          .images['large'] ??
-                                      '',
+                      forceElevated: apple ? false : innerBoxIsScrolled,
+                      bottom: apple
+                          ? PreferredSize(
+                              preferredSize: const Size.fromHeight(52),
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  2,
+                                  16,
+                                  10,
+                                ),
+                                child: _AppleInfoTabBar(
+                                  controller: infoTabController,
+                                  tabs: _infoTabs,
                                 ),
                               ),
+                            )
+                          : TabBar(
+                              controller: infoTabController,
+                              isScrollable: true,
+                              tabAlignment: TabAlignment.center,
+                              dividerHeight: 0,
+                              tabs: _infoTabs
+                                  .map((name) => Tab(text: name))
+                                  .toList(),
                             ),
-                          SafeArea(
-                            bottom: false,
-                            child: EmbeddedNativeControlArea(
-                              child: Align(
-                                alignment: Alignment.topCenter,
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    kToolbarHeight,
-                                    16,
-                                    0,
-                                  ),
-                                  child: BangumiInfoCardV(
-                                    personalRating:
-                                        infoController.interest?.personalRating,
-                                    bangumiItem: infoController.bangumiItem,
-                                    isLoading: showBangumiInfoSkeleton,
-                                    showRating: showRating,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                forceElevated: apple ? false : innerBoxIsScrolled,
-                bottom: apple
-                    ? PreferredSize(
-                        preferredSize: const Size.fromHeight(52),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-                          child: _AppleInfoTabBar(
-                            controller: infoTabController,
-                            tabs: _infoTabs,
-                          ),
-                        ),
-                      )
-                    : TabBar(
-                        controller: infoTabController,
-                        isScrollable: true,
-                        tabAlignment: TabAlignment.center,
-                        dividerHeight: 0,
-                        tabs: _infoTabs.map((name) => Tab(text: name)).toList(),
-                      ),
-              ),
+                    ),
             ),
           ];
         },
@@ -549,7 +676,7 @@ class _InfoPageState extends State<InfoPage>
               prominent: true,
               onPressed: _startWatching,
               label: '开始观看',
-              icon: Icons.play_arrow_rounded,
+              icon: KazumiIcons.playArrowRounded.resolve(context),
               width: 144,
               height: 50,
               iconSize: 16,

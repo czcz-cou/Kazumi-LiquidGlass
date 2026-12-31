@@ -14,7 +14,7 @@ import 'package:kazumi/pages/download/download_detail_page.dart';
 import 'package:kazumi/pages/download/download_widgets.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/format.dart';
-import 'package:kazumi/utils/haptics.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class DownloadPage extends StatefulWidget {
   const DownloadPage({
@@ -112,16 +112,16 @@ class _DownloadPageState extends State<DownloadPage> {
                 icon: Icon(
                   usesAppleDesign(context)
                       ? CupertinoIcons.gear
-                      : Icons.settings_rounded,
+                      : KazumiIcons.settingsRounded.resolve(context),
                 ),
               ),
             ],
           ),
           if (records.isEmpty)
-            const SliverFillRemaining(
+            SliverFillRemaining(
               hasScrollBody: false,
               child: GeneralEmptyState(
-                icon: Icons.download_rounded,
+                icon: KazumiIcons.downloadRounded.resolve(context),
                 title: '还没有下载记录',
               ),
             ),
@@ -162,7 +162,7 @@ class _DownloadPageState extends State<DownloadPage> {
       return LiquidGlassCapsuleButton(
         tooltip: label,
         label: label,
-        icon: summary.isActive ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        icon: summary.isActive ? KazumiIcons.pauseRounded.resolve(context) : KazumiIcons.playArrowRounded.resolve(context),
         width: 136,
         height: 50,
         iconSize: 18,
@@ -170,10 +170,7 @@ class _DownloadPageState extends State<DownloadPage> {
       );
     }
     return IosPressFeedback(
-      onTap: () {
-        KazumiHaptics.play(KazumiHaptic.light);
-        onPressed();
-      },
+      onTap: onPressed,
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: colors.primary,

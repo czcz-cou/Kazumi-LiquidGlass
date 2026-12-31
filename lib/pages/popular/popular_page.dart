@@ -15,9 +15,11 @@ import 'package:window_manager/window_manager.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/services/platform/desktop_window_config.dart';
 import 'package:kazumi/bean/appbar/drag_to_move_bar.dart' as dtb;
+import 'package:kazumi/bean/appbar/kazumi_large_title_bar.dart';
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class PopularPage extends StatefulWidget {
   const PopularPage({super.key, required this.controller});
@@ -52,12 +54,24 @@ class _PopularPageState extends State<PopularPage> {
     super.dispose();
   }
 
+  void _scrollToTop({Duration duration = const Duration(milliseconds: 350)}) {
+    if (!scrollController.hasClients) return;
+    // Reduce Motion: jump straight to the top instead of animating a long
+    // scroll across the whole grid.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      scrollController.jumpTo(0);
+      return;
+    }
+    scrollController.animateTo(0, duration: duration, curve: Curves.easeOut);
+  }
+
   void scrollListener() {
     popularController.scrollOffset = scrollController.offset;
     final position = scrollController.position;
     // HIG: show the back-to-top glass control only after the user has scrolled
     // past one full viewport.
-    final showBackToTop = position.hasViewportDimension &&
+    final showBackToTop =
+        position.hasViewportDimension &&
         position.pixels > position.viewportDimension;
     if (showBackToTop != _showBackToTop && mounted) {
       setState(() => _showBackToTop = showBackToTop);
@@ -156,14 +170,10 @@ class _PopularPageState extends State<PopularPage> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: LiquidGlassCapsuleButton(
                       tooltip: '回到顶部',
-                      onPressed: () => scrollController.animateTo(
-                        0,
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOut,
-                      ),
+                      onPressed: _scrollToTop,
                       icon: usesAppleDesign(context)
                           ? CupertinoIcons.arrow_up
-                          : Icons.arrow_upward_rounded,
+                          : KazumiIcons.arrowUpwardRounded.resolve(context),
                       width: 48,
                       height: 48,
                       iconSize: 18,
@@ -179,7 +189,7 @@ class _PopularPageState extends State<PopularPage> {
               child: Icon(
                 usesAppleDesign(context)
                     ? CupertinoIcons.arrow_up
-                    : Icons.arrow_upward,
+                    : KazumiIcons.arrowUpward.resolve(context),
               ),
             ),
     );
@@ -220,6 +230,7 @@ class _PopularPageState extends State<PopularPage> {
   }
 
   Widget buildSliverAppBar() {
+    if (usesAppleDesign(context)) return _buildAppleSliverAppBar();
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
     // On Apple platforms the title follows the user's Dynamic Type size
@@ -235,9 +246,7 @@ class _PopularPageState extends State<PopularPage> {
         ? math.max(48.0, textScaler.scale(28) * (25 / 20) + 12)
         : 48.0;
     final toolbarHeight = apple ? math.max(72.0, menuHeight + 16) : 72.0;
-    final expandedHeight = apple
-        ? math.max(120.0, toolbarHeight + 48)
-        : 120.0;
+    final expandedHeight = apple ? math.max(120.0, toolbarHeight + 48) : 120.0;
     final collapsible =
         size.width < LayoutBreakpoint.compact['width']! &&
         size.height > size.width;
@@ -323,7 +332,8 @@ class _PopularPageState extends State<PopularPage> {
                                     Icon(
                                       usesAppleDesign(context)
                                           ? CupertinoIcons.chevron_down
-                                          : Icons.expand_more_rounded,
+                                          : KazumiIcons.expandMoreRounded
+                                                .resolve(context),
                                     ),
                                   ],
                                 ),
@@ -340,6 +350,77 @@ class _PopularPageState extends State<PopularPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildAppleSliverAppBar() {
+    final size = MediaQuery.sizeOf(context);
+    final collapsible =
+        size.width < LayoutBreakpoint.compact['width']! &&
+        size.height > size.width;
+    final liquidGlass = isLiquidGlassEnabled(context);
+    final design = KazumiDesignTokens.of(context);
+    return KazumiLargeTitleBar(
+      title: '热门番组',
+      stretch: collapsible,
+      backgroundColor: design.groupedBackground,
+      showNavBarBackground: liquidGlass,
+      actions: buildActions(),
+      titleBuilder: (context, style) {
+        final large = (style.fontSize ?? 34) >= 28;
+        final color = style.color ?? design.label;
+        return Observer(
+          builder: (_) {
+            final bool isTrend = popularController.currentTag == '';
+            final label = isTrend ? '热门番组' : popularController.currentTag;
+            return KazumiMenuButton(
+              animated: true,
+              style: const MenuStyle(
+                maximumSize: WidgetStatePropertyAll(Size(240, 350)),
+              ),
+              menuChildren: [
+                for (final tag in ['', ...defaultAnimeTags])
+                  KazumiMenuItem(
+                    label: tag.isEmpty ? '热门番组' : tag,
+                    selected: tag == popularController.currentTag,
+                    onPressed: () => _selectTag(tag),
+                  ),
+              ],
+              builder: (context, toggle) => Semantics(
+                button: true,
+                label: '$label 切换番剧标签',
+                onTap: toggle,
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: toggle,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: large ? 2 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        CupertinoIcons.chevron_down,
+                        size: MediaQuery.textScalerOf(
+                          context,
+                        ).scale((style.fontSize ?? 17) * 0.58),
+                        color: color,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -397,11 +478,7 @@ class _PopularPageState extends State<PopularPage> {
 
   Future<void> _selectTag(String selected) async {
     if (!mounted || selected == popularController.currentTag) return;
-    scrollController.animateTo(
-      0,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
-    );
+    _scrollToTop(duration: const Duration(milliseconds: 250));
     popularController.setCurrentTag(selected);
     if (selected.isEmpty) {
       popularController.clearBangumiList();

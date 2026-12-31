@@ -26,16 +26,57 @@ const SliderThemeData sliderTheme2024 = SliderThemeData(
   showValueIndicator: ShowValueIndicator.onDrag,
 );
 
+/// iOS Reduce Motion turns page pushes/pops into a cross-fade with no slide;
+/// skipping the transition widget entirely is the closest match on Flutter.
+class ReduceMotionPageTransitionsBuilder implements PageTransitionsBuilder {
+  const ReduceMotionPageTransitionsBuilder(this.delegate);
+
+  final PageTransitionsBuilder delegate;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      delegate.delegatedTransition;
+
+  @override
+  Duration get transitionDuration => delegate.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => delegate.reverseTransitionDuration;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return delegate.buildTransitions<T>(
+      route,
+      context,
+      animation,
+      secondaryAnimation,
+      child,
+    );
+  }
+}
+
 const _pageTransitionBuilders = <TargetPlatform, PageTransitionsBuilder>{
   TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+  TargetPlatform.iOS: ReduceMotionPageTransitionsBuilder(
+    CupertinoPageTransitionsBuilder(),
+  ),
   TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
-  TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+  TargetPlatform.macOS: ReduceMotionPageTransitionsBuilder(
+    CupertinoPageTransitionsBuilder(),
+  ),
   TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
 };
 
-const PageTransitionsTheme pageTransitionsTheme2024 =
-    PageTransitionsTheme(builders: _pageTransitionBuilders);
+const PageTransitionsTheme pageTransitionsTheme2024 = PageTransitionsTheme(
+  builders: _pageTransitionBuilders,
+);
 
 // Applied only to the settings navigator; fullscreen routes use the app theme.
 final PageTransitionsTheme settingsPageTransitionsTheme = PageTransitionsTheme(
@@ -89,7 +130,7 @@ Map<String, String> bangumiHTTPHeader = {
   'user-agent':
       'Predidit/Kazumi/${ApiEndpoints.version} (Android) (https://github.com/Predidit/Kazumi)',
   'referer': '',
-  'content-type': 'application/json'
+  'content-type': 'application/json',
 };
 
 /// 可选硬件解码器
@@ -136,9 +177,7 @@ const List<String> mpvAnime4KShaders = [
 ];
 
 /// 超分辨率滤镜 (仅锐化)
-const List<String> mpvAnime4KShadersSharpen = [
-  'Anime4K_Restore_CNN_S.glsl',
-];
+const List<String> mpvAnime4KShadersSharpen = ['Anime4K_Restore_CNN_S.glsl'];
 
 const List<String> mpvAnime4KShadersSharpenCompute = [
   'Anime4K_Restore_CNN_S_Compute.glsl',

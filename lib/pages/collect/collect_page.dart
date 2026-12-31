@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
+import 'package:kazumi/bean/appbar/kazumi_large_title_bar.dart';
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
@@ -19,12 +20,10 @@ import 'package:kazumi/pages/collect/collect_library_view.dart';
 import 'package:kazumi/pages/collect/collect_sync_dialog.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class CollectPage extends StatefulWidget {
-  const CollectPage({
-    super.key,
-    required this.controller,
-  });
+  const CollectPage({super.key, required this.controller});
 
   final CollectController controller;
 
@@ -42,19 +41,18 @@ class _CollectPageState extends State<CollectPage> with KazumiDialogOwner {
     CollectSyncStep step, {
     required ValueChanged<String> onError,
     required void Function(String message, int current, int total) onProgress,
-  }) =>
-      switch (step) {
-        CollectSyncStep.webDav => collectController.syncCollectibles(
-            onError: onError,
-          ),
-        CollectSyncStep.bangumi => collectController.syncCollectiblesBangumi(
-            onError: onError,
-            onProgress: onProgress,
-          ),
-        CollectSyncStep.upload => collectController.uploadCollectiblesToWebDav(
-            onError: onError,
-          ),
-      };
+  }) => switch (step) {
+    CollectSyncStep.webDav => collectController.syncCollectibles(
+      onError: onError,
+    ),
+    CollectSyncStep.bangumi => collectController.syncCollectiblesBangumi(
+      onError: onError,
+      onProgress: onProgress,
+    ),
+    CollectSyncStep.upload => collectController.uploadCollectiblesToWebDav(
+      onError: onError,
+    ),
+  };
 
   @override
   void initState() {
@@ -87,8 +85,9 @@ class _CollectPageState extends State<CollectPage> with KazumiDialogOwner {
     if (_syncDialogOpen || _pendingIds.isNotEmpty) return;
     final plan = CollectSyncPlan(
       webDavEnabled: GStorage.getSetting(SettingsKeys.webDavEnable),
-      webDavCollectiblesEnabled:
-          GStorage.getSetting(SettingsKeys.webDavEnableCollect),
+      webDavCollectiblesEnabled: GStorage.getSetting(
+        SettingsKeys.webDavEnableCollect,
+      ),
       bangumiEnabled: GStorage.getSetting(SettingsKeys.bangumiSyncEnable),
     );
     await dialogs.run((task) async {
@@ -106,55 +105,58 @@ class _CollectPageState extends State<CollectPage> with KazumiDialogOwner {
     }, errorMessage: '同步未完成，请稍后重试');
   }
 
+  Widget _syncAction(BuildContext context, IconData syncIcon) {
+    if (isLiquidGlassEnabled(context)) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 12),
+        child: Center(
+          child: LiquidGlassCapsuleButton(
+            tooltip: '同步收藏',
+            label: '同步',
+            icon: syncIcon,
+            width: 96,
+            height: 40,
+            iconSize: 15,
+            onPressed: _syncDialogOpen || _pendingIds.isNotEmpty ? null : _sync,
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Center(
+        child: Tooltip(
+          message: '同步收藏',
+          child: StateActionButton.tonal(
+            text: '同步',
+            onPressed: _syncDialogOpen || _pendingIds.isNotEmpty ? null : _sync,
+            icon: syncIcon,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final syncIcon = usesAppleDesign(context)
+    final apple = usesAppleDesign(context);
+    final syncIcon = apple
         ? CupertinoIcons.arrow_2_circlepath
-        : Icons.sync_rounded;
+        : KazumiIcons.syncRounded.resolve(context);
     return Scaffold(
-      appBar: SysAppBar(
-        needTopOffset: false,
-        toolbarHeight: 72,
-        title: Text(
-          '追番',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        actions: [
-          if (isLiquidGlassEnabled(context))
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Center(
-                child: LiquidGlassCapsuleButton(
-                  tooltip: '同步收藏',
-                  label: '同步',
-                  icon: syncIcon,
-                  width: 96,
-                  height: 40,
-                  iconSize: 15,
-                  onPressed: _syncDialogOpen || _pendingIds.isNotEmpty
-                      ? null
-                      : _sync,
+      appBar: apple
+          ? null
+          : SysAppBar(
+              needTopOffset: false,
+              toolbarHeight: 72,
+              title: Text(
+                '追番',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Tooltip(
-                message: '同步收藏',
-                child: StateActionButton.tonal(
-                  text: '同步',
-                  onPressed: _syncDialogOpen || _pendingIds.isNotEmpty
-                      ? null
-                      : _sync,
-                  icon: syncIcon,
-                ),
-              ),
+              actions: [_syncAction(context, syncIcon)],
             ),
-        ],
-      ),
       body: SafeArea(
         top: false,
         bottom: false,
@@ -165,6 +167,12 @@ class _CollectPageState extends State<CollectPage> with KazumiDialogOwner {
                 ? collectController.ratingLabels
                 : const <int, String?>{};
             return CollectLibraryView(
+              leadingSliver: apple
+                  ? KazumiLargeTitleBar(
+                      title: '追番',
+                      actions: [_syncAction(context, syncIcon)],
+                    )
+                  : null,
               entries: collectController.collectibles.toList(),
               ratingLabelOf: (item) => ratings[item.id],
               showRating: showRating,

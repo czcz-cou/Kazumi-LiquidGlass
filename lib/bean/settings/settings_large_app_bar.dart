@@ -48,49 +48,62 @@ class SettingsLargeAppBar extends StatelessWidget {
   }) {
     return _CollapseFade(
       showCollapsed: true,
-      child: centerCollapsedTitle
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: apple ? text.titleMedium : null,
-                ),
-                if (embedded && subtitle != null)
-                  Text(
-                    subtitle,
-                    maxLines: apple ? 1 : null,
-                    overflow: apple ? TextOverflow.ellipsis : null,
-                    style: embeddedSubtitleStyle,
-                  ),
-              ],
-            )
-          : SizedBox(
-              width: double.infinity,
-              child: Column(
+      builder: (context, opacity) {
+        final defaultStyle = DefaultTextStyle.of(context).style;
+        final baseTitleStyle = apple ? text.titleMedium : defaultStyle;
+        final titleColor = baseTitleStyle?.color ??
+            KazumiDesignTokens.of(context).label;
+        final fadedTitleStyle = baseTitleStyle?.copyWith(
+          color: titleColor.withValues(alpha: titleColor.a * opacity),
+        );
+        final subtitleColor = embeddedSubtitleStyle?.color;
+        final fadedSubtitleStyle = embeddedSubtitleStyle?.copyWith(
+          color: subtitleColor?.withValues(alpha: subtitleColor.a * opacity),
+        );
+        return centerCollapsedTitle
+            ? Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
                     title,
-                    maxLines: apple ? 1 : null,
-                    overflow: apple ? TextOverflow.ellipsis : null,
-                    style: apple ? text.titleMedium : null,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: fadedTitleStyle,
                   ),
                   if (embedded && subtitle != null)
                     Text(
                       subtitle,
                       maxLines: apple ? 1 : null,
                       overflow: apple ? TextOverflow.ellipsis : null,
-                      style: embeddedSubtitleStyle,
+                      style: fadedSubtitleStyle,
                     ),
                 ],
-              ),
-            ),
+              )
+            : SizedBox(
+                width: double.infinity,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: apple ? 1 : null,
+                      overflow: apple ? TextOverflow.ellipsis : null,
+                      style: fadedTitleStyle,
+                    ),
+                    if (embedded && subtitle != null)
+                      Text(
+                        subtitle,
+                        maxLines: apple ? 1 : null,
+                        overflow: apple ? TextOverflow.ellipsis : null,
+                        style: fadedSubtitleStyle,
+                      ),
+                  ],
+                ),
+              );
+      },
     );
   }
 
@@ -251,28 +264,46 @@ class SettingsLargeAppBar extends StatelessWidget {
                   maxHeight: double.infinity,
                   child: _CollapseFade(
                     showCollapsed: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: apple ? 3 : 1,
-                            overflow: apple ? null : TextOverflow.ellipsis,
-                            style: largeTitleStyle,
-                          ),
-                          if (subtitle != null)
+                    builder: (context, opacity) {
+                      final largeBase = largeTitleStyle ?? const TextStyle();
+                      final subtitleBase = subtitleStyle ?? const TextStyle();
+                      final largeColor =
+                          largeBase.color ??
+                          KazumiDesignTokens.of(context).label;
+                      final subtitleColor =
+                          subtitleBase.color ??
+                          KazumiDesignTokens.of(context).secondaryLabel;
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              subtitle!,
-                              maxLines: apple ? 2 : 1,
+                              title,
+                              maxLines: apple ? 3 : 1,
                               overflow: apple ? null : TextOverflow.ellipsis,
-                              style: subtitleStyle,
+                              style: largeBase.copyWith(
+                                color: largeColor.withValues(
+                                  alpha: largeColor.a * opacity,
+                                ),
+                              ),
                             ),
-                        ],
-                      ),
-                    ),
+                            if (subtitle != null)
+                              Text(
+                                subtitle!,
+                                maxLines: apple ? 2 : 1,
+                                overflow: apple ? null : TextOverflow.ellipsis,
+                                style: subtitleBase.copyWith(
+                                  color: subtitleColor.withValues(
+                                    alpha: subtitleColor.a * opacity,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -281,25 +312,33 @@ class SettingsLargeAppBar extends StatelessWidget {
   }
 }
 
+/// Fades text by applying alpha directly to its colour, avoiding the
+/// per-frame saveLayer that an [Opacity] widget would introduce while the
+/// large title collapses.
 class _CollapseFade extends StatelessWidget {
-  const _CollapseFade({required this.showCollapsed, required this.child});
+  const _CollapseFade({
+    required this.showCollapsed,
+    required this.builder,
+  });
 
   final bool showCollapsed;
-  final Widget child;
+  final Widget Function(BuildContext context, double opacity) builder;
 
   @override
   Widget build(BuildContext context) {
     final settings = context
         .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
-    if (settings == null) return child;
+    if (settings == null) return builder(context, 1.0);
     final range = settings.maxExtent - settings.minExtent;
     final t = range <= 0
         ? 1.0
         : 1 - ((settings.currentExtent - settings.minExtent) / range);
-    final opacity = showCollapsed ? (t - 0.6) / 0.4 : 1 - t / 0.6;
+    final opacity = (showCollapsed ? (t - 0.6) / 0.4 : 1 - t / 0.6)
+        .clamp(0.0, 1.0)
+        .toDouble();
     return ExcludeSemantics(
       excluding: opacity <= 0,
-      child: Opacity(opacity: opacity.clamp(0, 1), child: child),
+      child: builder(context, opacity),
     );
   }
 }

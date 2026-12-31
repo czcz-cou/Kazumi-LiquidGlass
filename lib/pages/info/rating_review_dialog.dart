@@ -16,6 +16,7 @@ import 'package:kazumi/modules/bangumi/bangumi_interest.dart';
 import 'package:kazumi/modules/bangumi/bangumi_review.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 Future<bool?> showRatingReviewDialog(
   BuildContext context, {
@@ -206,7 +207,8 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
     final discard = await KazumiDialog.show<bool>(
       context: context,
       builder: (dialogContext) => KazumiAlertDialog(
-        icon: Icons.edit_note_rounded,
+        icon: KazumiIcons.editNoteRounded.resolve(context),
+        showIconOnApple: true,
         title: '放弃编辑？',
         message: '未保存的修改将丢失。',
         actions: [
@@ -370,7 +372,7 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
             onPressed: _submitting ? null : _requestClose,
             icon: Icon(usesAppleDesign(context)
                 ? CupertinoIcons.clear
-                : Icons.close_rounded),
+                : KazumiIcons.closeRounded.resolve(context)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -387,7 +389,7 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
           onPressed: _submitting ? null : _requestClose,
           icon: Icon(usesAppleDesign(context)
               ? CupertinoIcons.clear
-              : Icons.close_rounded),
+              : KazumiIcons.closeRounded.resolve(context)),
         ),
       );
 
@@ -514,7 +516,7 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
               icon: Icon(
                 usesAppleDesign(context)
                     ? CupertinoIcons.arrow_counterclockwise
-                    : Icons.restart_alt_rounded,
+                    : KazumiIcons.restartAltRounded.resolve(context),
                 color: colors.onSecondaryContainer,
               ),
             ),
@@ -629,8 +631,8 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
               : ActionChip(
                   avatar: Icon(
                       _showAllTags
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
+                          ? KazumiIcons.expandLessRounded.resolve(context)
+                          : KazumiIcons.expandMoreRounded.resolve(context),
                       size: 18),
                   label: Text(_showAllTags ? '收起' : '更多'),
                   onPressed: _submitting
@@ -650,7 +652,7 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
                         },
                 )
               : ActionChip(
-                  avatar: const Icon(Icons.add_rounded, size: 18),
+                  avatar: Icon(KazumiIcons.addRounded.resolve(context), size: 18),
                   label: const Text('自定义标签'),
                   onPressed: _submitting
                       ? null
@@ -710,7 +712,7 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
                           suffixIcon: IconButton(
                             tooltip: '添加标签',
                             onPressed: _submitting ? null : _addCustomTag,
-                            icon: const Icon(Icons.add_rounded),
+                            icon: Icon(KazumiIcons.addRounded.resolve(context)),
                           ),
                         ),
                       ),
@@ -742,7 +744,7 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
             Icon(
                 usesAppleDesign(context)
                     ? CupertinoIcons.exclamationmark_circle
-                    : Icons.error_outline_rounded,
+                    : KazumiIcons.errorOutlineRounded.resolve(context),
                 color: colors.onErrorContainer),
             const SizedBox(width: 12),
             Expanded(
@@ -788,10 +790,10 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
             icon: _submitError != null
                 ? (usesAppleDesign(context)
                     ? CupertinoIcons.arrow_clockwise
-                    : Icons.refresh_rounded)
+                    : KazumiIcons.refreshRounded.resolve(context))
                 : (usesAppleDesign(context)
                     ? CupertinoIcons.arrow_up
-                    : Icons.arrow_upward_rounded),
+                    : KazumiIcons.arrowUpwardRounded.resolve(context)),
           ),
       ]),
     );

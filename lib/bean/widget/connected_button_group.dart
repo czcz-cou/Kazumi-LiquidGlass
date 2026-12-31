@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/widget/expressive_motion.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/haptics.dart';
 
@@ -40,7 +41,7 @@ class ConnectedButtonGroup<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSelected = this.onSelected;
-    if (KazumiDesignTokens.of(context).apple) {
+    if (usesAppleTouchUI(context)) {
       return _AppleSegmentedControl<T>(
         segments: segments,
         selected: selected,
@@ -213,9 +214,13 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
               },
             ),
           },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: IosPressFeedback(
             onTap: enabled ? activate : null,
+            includeSemantics: false,
+            // Segmented controls lean on a fill highlight, not a big scale.
+            pressedScale: 0.98,
+            pressedFillColor: design.fill,
+            pressedBorderRadius: BorderRadius.circular(_thumbRadius),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
               child: Center(

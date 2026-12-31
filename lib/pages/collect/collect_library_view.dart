@@ -13,8 +13,8 @@ import 'package:kazumi/modules/collect/collect_module.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/pages/collect/collect_library_query.dart';
 import 'package:kazumi/utils/apple_design.dart';
-import 'package:kazumi/utils/haptics.dart';
 import 'package:kazumi/utils/keyboard.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 part 'collect_library_card.dart';
 part 'collect_library_controls.dart';
@@ -39,10 +39,15 @@ class CollectLibraryView extends StatefulWidget {
     required this.layout,
     required this.onLayoutChanged,
     required this.ratingLabelOf,
+    this.leadingSliver,
   });
 
   final List<CollectedBangumi> entries;
   final String? Function(BangumiItem) ratingLabelOf;
+
+  /// Optional pinned sliver (Apple large-title bar) inserted before the
+  /// category header inside the nested scroll view.
+  final Widget? leadingSliver;
   final bool showRating;
   final ValueChanged<BangumiItem> onOpen;
   final void Function(BangumiItem, CollectType) onChangeType;
@@ -60,6 +65,7 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
   final _searchFocus = FocusNode();
   final _libraryFocus = FocusNode();
   final _nestedScrollKey = GlobalKey<NestedScrollViewState>();
+  final _headerOverlapHandle = SliverOverlapAbsorberHandle();
   late TabController _tabController;
   bool? _disableAnimations;
   PageStorageBucket _resultsStorage = PageStorageBucket();
@@ -86,22 +92,24 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
       _tabController.dispose();
     }
     _disableAnimations = disableAnimations;
-    _tabController = TabController(
-      length: _collectCategories.length,
-      initialIndex: _collectCategories.indexOf(_selectedType.value),
-      animationDuration: disableAnimations ? Duration.zero : null,
-      vsync: this,
-    )
-      ..addListener(_syncSelectedType)
-      ..animation!.addListener(_syncSelectedType);
+    _tabController =
+        TabController(
+            length: _collectCategories.length,
+            initialIndex: _collectCategories.indexOf(_selectedType.value),
+            animationDuration: disableAnimations ? Duration.zero : null,
+            vsync: this,
+          )
+          ..addListener(_syncSelectedType)
+          ..animation!.addListener(_syncSelectedType);
   }
 
   void _syncSelectedType() {
     final index = _tabController.indexIsChanging
         ? _tabController.index
-        : _tabController.animation!.value
-            .round()
-            .clamp(0, _collectCategories.length - 1);
+        : _tabController.animation!.value.round().clamp(
+            0,
+            _collectCategories.length - 1,
+          );
     _selectedType.value = _collectCategories[index];
   }
 
@@ -169,65 +177,79 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
       child: Focus(
         focusNode: _libraryFocus,
         autofocus: true,
-        child: LayoutBuilder(builder: (context, constraints) {
-          final compact = constraints.maxWidth < 600;
-          final paged = mobile &&
-              MediaQuery.orientationOf(context) == Orientation.portrait;
-          final width = constraints.maxWidth.clamp(0.0, 1560.0);
-          final inset =
-              (constraints.maxWidth - width) / 2 + (compact ? 16.0 : 32.0);
-          final contentWidth = constraints.maxWidth - inset * 2;
-          final header = _header(query, compact: compact);
-          return PageStorage(
-            bucket: _resultsStorage,
-            child: NotificationListener<ScrollUpdateNotification>(
-              onNotification: (notification) {
-                if (notification.dragDetails != null &&
-                    notification.metrics.axis == Axis.vertical &&
-                    _searchFocus.hasFocus) {
-                  _libraryFocus.requestFocus();
-                }
-                return false;
-              },
-              child: NestedScrollView(
-                key: _nestedScrollKey,
-                physics: const ClampingScrollPhysics(),
-                scrollBehavior: ScrollConfiguration.of(context).copyWith(
-                  overscroll: false,
-                  scrollbars: false,
-                ),
-                headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal: inset),
-                    sliver: SliverToBoxAdapter(child: header),
-                  ),
-                ],
-                body: paged
-                    ? TabBarView(
-                        controller: _tabController,
-                        children: [
-                          for (final type in _collectCategories)
-                            ValueListenableBuilder(
-                              valueListenable: _selectedType,
-                              builder: (context, selected, child) => HeroMode(
-                                enabled: type == selected,
-                                child: child!,
-                              ),
-                              child: _results(query, type,
-                                  inset: inset, contentWidth: contentWidth),
-                            ),
-                        ],
-                      )
-                    : ValueListenableBuilder(
-                        valueListenable: _selectedType,
-                        builder: (context, selected, _) => _results(
-                            query, selected,
-                            inset: inset, contentWidth: contentWidth),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 600;
+            final paged =
+                mobile &&
+                MediaQuery.orientationOf(context) == Orientation.portrait;
+            final width = constraints.maxWidth.clamp(0.0, 1560.0);
+            final inset =
+                (constraints.maxWidth - width) / 2 + (compact ? 16.0 : 32.0);
+            final contentWidth = constraints.maxWidth - inset * 2;
+            final header = _header(query, compact: compact);
+            return PageStorage(
+              bucket: _resultsStorage,
+              child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: (notification) {
+                  if (notification.dragDetails != null &&
+                      notification.metrics.axis == Axis.vertical &&
+                      _searchFocus.hasFocus) {
+                    _libraryFocus.requestFocus();
+                  }
+                  return false;
+                },
+                child: NestedScrollView(
+                  key: _nestedScrollKey,
+                  physics: const ClampingScrollPhysics(),
+                  scrollBehavior: ScrollConfiguration.of(
+                    context,
+                  ).copyWith(overscroll: false, scrollbars: false),
+                  headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                    if (widget.leadingSliver != null)
+                      SliverOverlapAbsorber(
+                        handle: _headerOverlapHandle,
+                        sliver: widget.leadingSliver!,
                       ),
+                    SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: inset),
+                      sliver: SliverToBoxAdapter(child: header),
+                    ),
+                  ],
+                  body: paged
+                      ? TabBarView(
+                          controller: _tabController,
+                          children: [
+                            for (final type in _collectCategories)
+                              ValueListenableBuilder(
+                                valueListenable: _selectedType,
+                                builder: (context, selected, child) => HeroMode(
+                                  enabled: type == selected,
+                                  child: child!,
+                                ),
+                                child: _results(
+                                  query,
+                                  type,
+                                  inset: inset,
+                                  contentWidth: contentWidth,
+                                ),
+                              ),
+                          ],
+                        )
+                      : ValueListenableBuilder(
+                          valueListenable: _selectedType,
+                          builder: (context, selected, _) => _results(
+                            query,
+                            selected,
+                            inset: inset,
+                            contentWidth: contentWidth,
+                          ),
+                        ),
+                ),
               ),
-            ),
-          );
-        }),
+            );
+          },
+        ),
       ),
     );
   }
@@ -283,12 +305,12 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
                 selectedIcon: Icon(
                   usesAppleDesign(context)
                       ? CupertinoIcons.xmark
-                      : Icons.search_off_rounded,
+                      : KazumiIcons.searchOffRounded.resolve(context),
                 ),
                 icon: Icon(
                   usesAppleDesign(context)
                       ? CupertinoIcons.search
-                      : Icons.search_rounded,
+                      : KazumiIcons.searchRounded.resolve(context),
                 ),
                 onPressed: _searchExpanded ? _closeSearch : _focusSearch,
               ),
@@ -312,16 +334,16 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
   }
 
   Widget _countLabel(CollectLibraryQuery query) => ValueListenableBuilder(
-        valueListenable: _selectedType,
-        builder: (context, selected, _) => Text(
-          '${query.count(selected)} 部',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
-      );
+    valueListenable: _selectedType,
+    builder: (context, selected, _) => Text(
+      '${query.count(selected)} 部',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
 
   Widget _searchBar() {
     if (usesAppleDesign(context)) {
@@ -359,7 +381,7 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
       child: SearchBar(
         controller: _searchController,
         focusNode: _searchFocus,
-        leading: const Icon(Icons.search_rounded, size: 22),
+        leading: Icon(KazumiIcons.searchRounded.resolve(context), size: 22),
         trailing: [
           if (_query.isNotEmpty)
             IconButton(
@@ -368,14 +390,16 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
                 _searchController.clear();
                 _search('');
               },
-              icon: const Icon(Icons.close_rounded),
+              icon: Icon(KazumiIcons.closeRounded.resolve(context)),
             ),
         ],
         elevation: const WidgetStatePropertyAll(0),
         backgroundColor: WidgetStatePropertyAll(
-            Theme.of(context).colorScheme.surfaceContainerLow),
+          Theme.of(context).colorScheme.surfaceContainerLow,
+        ),
         padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 16)),
+          EdgeInsets.symmetric(horizontal: 16),
+        ),
         constraints: const BoxConstraints(minHeight: 48),
         onTap: reopenKeyboard,
         onChanged: _search,
@@ -399,6 +423,8 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
             key: PageStorageKey('collect-results-${type?.value ?? 'all'}'),
             semanticChildCount: entries.length,
             slivers: [
+              if (widget.leadingSliver != null)
+                SliverOverlapInjector(handle: _headerOverlapHandle),
               if (entries.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
@@ -482,8 +508,8 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
 
   ValueChanged<CollectType>? _changeTypeFor(CollectedBangumi entry) =>
       widget.canEdit(entry.bangumiItem)
-          ? (type) => widget.onChangeType(entry.bangumiItem, type)
-          : null;
+      ? (type) => widget.onChangeType(entry.bangumiItem, type)
+      : null;
 
   String? _ratingOf(BangumiItem item) =>
       widget.showRating ? widget.ratingLabelOf(item) : null;
@@ -555,11 +581,11 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
     return GeneralEmptyState(
       icon: searching
           ? (usesAppleDesign(context)
-              ? CupertinoIcons.search
-              : Icons.search_off_rounded)
+                ? CupertinoIcons.search
+                : KazumiIcons.searchOffRounded.resolve(context))
           : (usesAppleDesign(context)
-              ? CupertinoIcons.tv
-              : Icons.video_library_outlined),
+                ? CupertinoIcons.tv
+                : KazumiIcons.videoLibraryOutlined.resolve(context)),
       title: title,
     );
   }

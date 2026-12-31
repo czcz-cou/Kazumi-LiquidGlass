@@ -16,6 +16,7 @@ Future<bool> showDestructiveConfirmDialog(
       builder: (context) {
         return KazumiAlertDialog(
           icon: icon,
+          showIconOnApple: true,
           title: title,
           message: message,
           actions: [

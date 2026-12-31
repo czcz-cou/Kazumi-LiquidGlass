@@ -4,7 +4,7 @@ import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/utils/apple_design.dart';
-import 'package:kazumi/utils/haptics.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 enum ExitDialogAction { exit, minimizeToTray }
 
@@ -174,7 +174,7 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog> {
 
   Widget _buildAppleDialog(BuildContext context) {
     return KazumiAlertDialog(
-      icon: Icons.exit_to_app_rounded,
+      icon: KazumiIcons.exitToAppRounded.resolve(context),
       title: '关闭 Kazumi？',
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -223,10 +223,7 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog> {
     final selected = _action == action;
 
     return InkWell(
-      onTap: () {
-        setState(() => _action = action);
-        KazumiHaptics.play(KazumiHaptic.selection);
-      },
+      onTap: () => setState(() => _action = action),
       overlayColor: KazumiDesignTokens.rowOverlay(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

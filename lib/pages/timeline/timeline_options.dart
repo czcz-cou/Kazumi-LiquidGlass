@@ -35,7 +35,7 @@ class _TimelineOptionsButton extends StatelessWidget {
         '${filterCount > 0 ? '已启用 $filterCount 项筛选' : '未启用筛选'}';
     final tuneIcon = usesAppleDesign(context)
         ? CupertinoIcons.slider_horizontal_3
-        : Icons.tune_rounded;
+        : KazumiIcons.tuneRounded.resolve(context);
     if (isLiquidGlassEnabled(context)) {
       final glassLabel = compact
           ? null
@@ -105,13 +105,20 @@ class _TimelineSortPill extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: background,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          overlayColor: KazumiDesignTokens.rowOverlay(context),
+      onTap: onTap,
+      excludeSemantics: true,
+      label: label,
+      child: IosPressFeedback(
+        onTap: onTap,
+        includeSemantics: false,
+        pressedScale: 0.96,
+        pressedFillColor: design.fill,
+        pressedBorderRadius: BorderRadius.circular(20),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(20),
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Text(

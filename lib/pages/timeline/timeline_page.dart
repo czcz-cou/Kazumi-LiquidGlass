@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
+import 'package:kazumi/bean/appbar/kazumi_large_title_bar.dart';
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
 import 'package:kazumi/bean/card/bangumi_timeline_card.dart';
 import 'package:kazumi/bean/dialog/adaptive_bottom_sheet.dart';
@@ -20,15 +21,14 @@ import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/anime_season.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 
 part 'timeline_options.dart';
 part 'timeline_week_selector.dart';
 
 class TimelinePage extends StatefulWidget {
-  const TimelinePage({
-    super.key,
-    required this.controller,
-  });
+  const TimelinePage({super.key, required this.controller});
 
   final TimelineController controller;
 
@@ -39,6 +39,8 @@ class TimelinePage extends StatefulWidget {
 class _TimelinePageState extends State<TimelinePage> {
   TimelineController get _controller => widget.controller;
   late final bool _showRating;
+  final SliverOverlapAbsorberHandle _appleHeaderHandle =
+      SliverOverlapAbsorberHandle();
   // Replaced with the season so its lists start at the top.
   PageStorageBucket _dayOffsets = PageStorageBucket();
 
@@ -79,23 +81,31 @@ class _TimelinePageState extends State<TimelinePage> {
                 return ContentSection(
                   title: '$year',
                   padding: const EdgeInsets.all(8),
-                  child: LayoutBuilder(builder: (context, constraints) {
-                    final columns =
-                        MediaQuery.textScalerOf(context).scale(14) > 21 ? 2 : 4;
-                    return Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: [
-                        for (final month in [1, 4, 7, 10])
-                          SizedBox(
-                            width: (constraints.maxWidth - 4 * (columns - 1)) /
-                                columns,
-                            child: _seasonButton(
-                                context, DateTime(year, month), now),
-                          ),
-                      ],
-                    );
-                  }),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final columns =
+                          MediaQuery.textScalerOf(context).scale(14) > 21
+                          ? 2
+                          : 4;
+                      return Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (final month in [1, 4, 7, 10])
+                            SizedBox(
+                              width:
+                                  (constraints.maxWidth - 4 * (columns - 1)) /
+                                  columns,
+                              child: _seasonButton(
+                                context,
+                                DateTime(year, month),
+                                now,
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                 );
               },
             ),
@@ -112,10 +122,12 @@ class _TimelinePageState extends State<TimelinePage> {
       style: TextButton.styleFrom(
         minimumSize: const Size(0, 48),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-        backgroundColor:
-            selected ? colors.secondaryContainer : Colors.transparent,
-        foregroundColor:
-            selected ? colors.onSecondaryContainer : colors.onSurface,
+        backgroundColor: selected
+            ? colors.secondaryContainer
+            : Colors.transparent,
+        foregroundColor: selected
+            ? colors.onSecondaryContainer
+            : colors.onSurface,
       ),
       onPressed: !date.isAfter(now)
           ? () {
@@ -143,8 +155,9 @@ class _TimelinePageState extends State<TimelinePage> {
     return DefaultTabController(
       length: 7,
       initialIndex: DateTime.now().weekday - 1,
-      animationDuration:
-          MediaQuery.disableAnimationsOf(context) ? Duration.zero : null,
+      animationDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : null,
       child: _buildContent(context),
     );
   }
@@ -152,51 +165,64 @@ class _TimelinePageState extends State<TimelinePage> {
   Widget _buildContent(BuildContext context) {
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    return LayoutBuilder(builder: (context, constraints) {
-      final narrowPortrait = constraints.maxWidth < 600 &&
-          constraints.maxHeight > constraints.maxWidth;
-      final sidePadding = constraints.maxWidth < 600 ? 16.0 : 24.0;
-      final contentWidth =
-          (constraints.maxWidth - sidePadding * 2).clamp(0.0, 1280.0);
-      final inset = (constraints.maxWidth - contentWidth) / 2;
-      final minCardWidth = scaler.scale(16) > 24 ? 440.0 : 340.0;
-      final columns =
-          ((contentWidth + 12) / (minCardWidth + 12)).floor().clamp(1, 3);
-      return Observer(builder: (context) {
-        final loading = _controller.isLoading;
-        final failed = _controller.isTimeOut;
-        final watchingIds = _controller.loadWatchingBangumiIds();
-        final calendar = _controller.filterCalendar(watchingIds);
-        final today = DateTime.now();
-        final currentSeason = isSameSeason(_controller.selectedDate, today);
-        final weekHeight = _TimelineWeekSelector.heightFor(scaler) + 16;
-        final weekSelector = SafeArea(
-          top: false,
-          bottom: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, 16),
-            child: _TimelineWeekSelector(
-              counts: calendar.map((day) => day.length).toList(),
-              todayIndex: currentSeason ? today.weekday - 1 : null,
-              isLoading: loading || failed,
-            ),
-          ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrowPortrait =
+            constraints.maxWidth < 600 &&
+            constraints.maxHeight > constraints.maxWidth;
+        final sidePadding = constraints.maxWidth < 600 ? 16.0 : 24.0;
+        final contentWidth = (constraints.maxWidth - sidePadding * 2).clamp(
+          0.0,
+          1280.0,
         );
-        final liquidGlass = isLiquidGlassEnabled(context);
-        final content = SafeArea(
-          top: false,
-          bottom: !liquidGlass,
-          child: loading && calendar.every((day) => day.isEmpty)
-              ? _buildLoading(constraints.maxHeight)
-              : failed
+        final inset = (constraints.maxWidth - contentWidth) / 2;
+        final minCardWidth = scaler.scale(16) > 24 ? 440.0 : 340.0;
+        final columns = ((contentWidth + 12) / (minCardWidth + 12))
+            .floor()
+            .clamp(1, 3);
+        return Observer(
+          builder: (context) {
+            final loading = _controller.isLoading;
+            final failed = _controller.isTimeOut;
+            final watchingIds = _controller.loadWatchingBangumiIds();
+            final calendar = _controller.filterCalendar(watchingIds);
+            final today = DateTime.now();
+            final currentSeason = isSameSeason(_controller.selectedDate, today);
+            final weekHeight = _TimelineWeekSelector.heightFor(scaler) + 16;
+            final weekSelector = SafeArea(
+              top: false,
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, 16),
+                child: _TimelineWeekSelector(
+                  counts: calendar.map((day) => day.length).toList(),
+                  todayIndex: currentSeason ? today.weekday - 1 : null,
+                  isLoading: loading || failed,
+                ),
+              ),
+            );
+            final apple = usesAppleDesign(context);
+            final liquidGlass = isLiquidGlassEnabled(context);
+            final content = SafeArea(
+              top: false,
+              bottom: !liquidGlass,
+              child: loading && calendar.every((day) => day.isEmpty)
+                  ? _buildLoading(
+                      constraints.maxHeight,
+                      overlapHandle: apple ? _appleHeaderHandle : null,
+                    )
+                  : failed
                   ? CustomScrollView(
                       slivers: [
+                        if (apple)
+                          SliverOverlapInjector(handle: _appleHeaderHandle),
                         SliverPadding(
                           padding: const EdgeInsets.all(24),
                           sliver: SliverToBoxAdapter(
                             child: BangumiMirrorErrorWidget(
-                              onRetry: () => _controller
-                                  .loadSeason(_controller.selectedDate),
+                              onRetry: () => _controller.loadSeason(
+                                _controller.selectedDate,
+                              ),
                               onSettingsReturned: () {
                                 if (mounted) setState(() {});
                               },
@@ -218,119 +244,192 @@ class _TimelinePageState extends State<TimelinePage> {
                               columns: columns,
                               inset: inset,
                               compact: narrowPortrait,
+                              overlapHandle: apple ? _appleHeaderHandle : null,
                             ),
                         ],
                       ),
                     ),
-        );
-        return Scaffold(
-          appBar: SysAppBar(
-            needTopOffset: false,
-            toolbarHeight: 72,
-            notificationPredicate: narrowPortrait
-                ? (notification) => notification.metrics.axis == Axis.vertical
-                : defaultScrollNotificationPredicate,
-            title: narrowPortrait
-                ? _buildSeasonPicker(context, loading: loading, inAppBar: true)
-                : Text(
-                    '时间表',
-                    style: theme.textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-            actions: [
-              Padding(
-                padding: EdgeInsets.only(
-                    right: narrowPortrait ? (isDesktop() ? 8 : inset) : 12),
-                child: _TimelineOptionsButton(
-                  availableWidth: constraints.maxWidth,
-                  sort: _controller.sort,
-                  filterCount: _controller.activeFilterCount,
-                  onPressed: _showOptions,
-                ),
-              ),
-            ],
-            bottom: narrowPortrait
-                ? PreferredSize(
-                    preferredSize: Size.fromHeight(weekHeight),
-                    child: weekSelector,
-                  )
-                : null,
-          ),
-          body: narrowPortrait
-              ? content
-              : NestedScrollView(
+            );
+            if (apple) {
+              return Scaffold(
+                body: NestedScrollView(
                   key: ObjectKey(_dayOffsets),
-                  // Keep the outer viewport clamped and unstretched so tabs stay fixed.
                   physics: const ClampingScrollPhysics(),
-                  scrollBehavior: ScrollConfiguration.of(context).copyWith(
-                    overscroll: false,
-                    scrollbars: false,
-                  ),
+                  scrollBehavior: ScrollConfiguration.of(
+                    context,
+                  ).copyWith(overscroll: false, scrollbars: false),
                   headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                    SliverToBoxAdapter(
-                      child: SafeArea(
-                        top: false,
-                        bottom: false,
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(inset, 8, inset, 20),
-                          child: _buildSeasonHeader(context,
-                              loading: loading,
-                              compact: constraints.maxHeight < 500),
+                    SliverOverlapAbsorber(
+                      handle: _appleHeaderHandle,
+                      sliver: KazumiLargeTitleBar(
+                        title: '时间表',
+                        subtitle: _seasonLabel(_controller.selectedDate),
+                        onSubtitleTap: loading
+                            ? null
+                            : () => _showSeasonBottomSheet(context),
+                        actions: [
+                          Padding(
+                            padding: EdgeInsets.only(
+                              right: narrowPortrait
+                                  ? (isDesktop() ? 8 : inset)
+                                  : 12,
+                            ),
+                            child: Center(
+                              child: _TimelineOptionsButton(
+                                availableWidth: constraints.maxWidth,
+                                sort: _controller.sort,
+                                filterCount: _controller.activeFilterCount,
+                                onPressed: _showOptions,
+                              ),
+                            ),
+                          ),
+                        ],
+                        bottom: PreferredSize(
+                          preferredSize: Size.fromHeight(weekHeight),
+                          child: weekSelector,
                         ),
                       ),
                     ),
-                    SliverOverlapAbsorber(
-                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                          context),
-                      sliver: SliverLayoutBuilder(builder: (context, viewport) {
-                        final docked = viewport.remainingPaintExtent >
-                            viewport.viewportMainAxisExtent - 1;
-                        return SliverPersistentHeader(
-                          pinned: true,
-                          delegate: _WeekHeaderDelegate(
-                            height: weekHeight,
-                            color: docked
-                                ? theme.colorScheme.surfaceContainer
-                                : theme.scaffoldBackgroundColor,
-                            child: weekSelector,
-                          ),
-                        );
-                      }),
-                    ),
                   ],
-                  body: Padding(
-                    padding: EdgeInsets.only(top: weekHeight),
-                    child: content,
-                  ),
+                  body: content,
                 ),
+              );
+            }
+            return Scaffold(
+              appBar: SysAppBar(
+                needTopOffset: false,
+                toolbarHeight: 72,
+                notificationPredicate: narrowPortrait
+                    ? (notification) =>
+                          notification.metrics.axis == Axis.vertical
+                    : defaultScrollNotificationPredicate,
+                title: narrowPortrait
+                    ? _buildSeasonPicker(
+                        context,
+                        loading: loading,
+                        inAppBar: true,
+                      )
+                    : Text(
+                        '时间表',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                actions: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      right: narrowPortrait ? (isDesktop() ? 8 : inset) : 12,
+                    ),
+                    child: _TimelineOptionsButton(
+                      availableWidth: constraints.maxWidth,
+                      sort: _controller.sort,
+                      filterCount: _controller.activeFilterCount,
+                      onPressed: _showOptions,
+                    ),
+                  ),
+                ],
+                bottom: narrowPortrait
+                    ? PreferredSize(
+                        preferredSize: Size.fromHeight(weekHeight),
+                        child: weekSelector,
+                      )
+                    : null,
+              ),
+              body: narrowPortrait
+                  ? content
+                  : NestedScrollView(
+                      key: ObjectKey(_dayOffsets),
+                      // Keep the outer viewport clamped and unstretched so tabs stay fixed.
+                      physics: const ClampingScrollPhysics(),
+                      scrollBehavior: ScrollConfiguration.of(
+                        context,
+                      ).copyWith(overscroll: false, scrollbars: false),
+                      headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                        SliverToBoxAdapter(
+                          child: SafeArea(
+                            top: false,
+                            bottom: false,
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(inset, 8, inset, 20),
+                              child: _buildSeasonHeader(
+                                context,
+                                loading: loading,
+                                compact: constraints.maxHeight < 500,
+                              ),
+                            ),
+                          ),
+                        ),
+                        SliverOverlapAbsorber(
+                          handle:
+                              NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                context,
+                              ),
+                          sliver: SliverLayoutBuilder(
+                            builder: (context, viewport) {
+                              final docked =
+                                  viewport.remainingPaintExtent >
+                                  viewport.viewportMainAxisExtent - 1;
+                              return SliverPersistentHeader(
+                                pinned: true,
+                                delegate: _WeekHeaderDelegate(
+                                  height: weekHeight,
+                                  color: docked
+                                      ? theme.colorScheme.surfaceContainer
+                                      : theme.scaffoldBackgroundColor,
+                                  child: weekSelector,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                      body: Padding(
+                        padding: EdgeInsets.only(top: weekHeight),
+                        child: content,
+                      ),
+                    ),
+            );
+          },
         );
-      });
-    });
+      },
+    );
   }
 
-  Widget _buildLoading(double viewportHeight) {
-    return LayoutBuilder(builder: (context, constraints) {
-      // Center loading in the full viewport, including the scroll headers.
-      final contentHeight = constraints.maxHeight;
-      final headerHeight = viewportHeight - contentHeight;
-      final bottomInset = headerHeight.clamp(
-          0.0, (contentHeight - 48).clamp(0.0, double.infinity));
-      return CustomScrollView(
-        slivers: [
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: bottomInset),
-              child: const Center(child: LoadingIndicator()),
+  Widget _buildLoading(
+    double viewportHeight, {
+    SliverOverlapAbsorberHandle? overlapHandle,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Center loading in the full viewport, including the scroll headers.
+        final contentHeight = constraints.maxHeight;
+        final headerHeight = viewportHeight - contentHeight;
+        final bottomInset = headerHeight.clamp(
+          0.0,
+          (contentHeight - 48).clamp(0.0, double.infinity),
+        );
+        return CustomScrollView(
+          slivers: [
+            if (overlapHandle != null)
+              SliverOverlapInjector(handle: overlapHandle),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: const Center(child: LoadingIndicator()),
+              ),
             ),
-          ),
-        ],
-      );
-    });
+          ],
+        );
+      },
+    );
   }
 
-  Widget _buildSeasonPicker(BuildContext context,
-      {required bool loading, bool inAppBar = false}) {
+  Widget _buildSeasonPicker(
+    BuildContext context, {
+    required bool loading,
+    bool inAppBar = false,
+  }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final label = _seasonLabel(_controller.selectedDate);
@@ -355,17 +454,19 @@ class _TimelinePageState extends State<TimelinePage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
-                  child: Text(label,
-                      maxLines: inAppBar ? 1 : null,
-                      overflow: inAppBar ? TextOverflow.ellipsis : null,
-                      style: style?.copyWith(color: colors.onSurface)),
+                  child: Text(
+                    label,
+                    maxLines: inAppBar ? 1 : null,
+                    overflow: inAppBar ? TextOverflow.ellipsis : null,
+                    style: style?.copyWith(color: colors.onSurface),
+                  ),
                 ),
                 SizedBox(width: inAppBar ? 4 : 12),
                 if (inAppBar)
                   Icon(
                     usesAppleDesign(context)
                         ? CupertinoIcons.chevron_down
-                        : Icons.expand_more_rounded,
+                        : KazumiIcons.expandMoreRounded.resolve(context),
                   )
                 else
                   CircleAvatar(
@@ -375,7 +476,7 @@ class _TimelinePageState extends State<TimelinePage> {
                     child: Icon(
                       usesAppleDesign(context)
                           ? CupertinoIcons.chevron_down
-                          : Icons.expand_more_rounded,
+                          : KazumiIcons.expandMoreRounded.resolve(context),
                       size: 24,
                     ),
                   ),
@@ -387,8 +488,11 @@ class _TimelinePageState extends State<TimelinePage> {
     );
   }
 
-  Widget _buildSeasonHeader(BuildContext context,
-      {required bool loading, required bool compact}) {
+  Widget _buildSeasonHeader(
+    BuildContext context, {
+    required bool loading,
+    required bool compact,
+  }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final date = _controller.selectedDate;
@@ -400,8 +504,9 @@ class _TimelinePageState extends State<TimelinePage> {
         if (!compact)
           Text(
             loading ? '正在加载放送时间表…' : '$startMonth — ${startMonth + 2} 月 · 每周放送',
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(color: colors.onSurfaceVariant),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
           ),
       ],
     );
@@ -415,15 +520,18 @@ class _TimelinePageState extends State<TimelinePage> {
     required int columns,
     required double inset,
     required bool compact,
+    SliverOverlapAbsorberHandle? overlapHandle,
   }) {
     final cardHeight = BangumiTimelineCard.heightFor(
-        MediaQuery.textScalerOf(context),
-        compact: compact);
+      MediaQuery.textScalerOf(context),
+      compact: compact,
+    );
     final rawCalendar = _controller.bangumiCalendar;
     final filteredOut = day < rawCalendar.length && rawCalendar[day].isNotEmpty;
     return CustomScrollView(
       key: PageStorageKey('timeline-day-$day'),
       slivers: [
+        if (overlapHandle != null) SliverOverlapInjector(handle: overlapHandle),
         if (items.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
@@ -431,10 +539,10 @@ class _TimelinePageState extends State<TimelinePage> {
               padding: EdgeInsets.symmetric(horizontal: inset),
               child: GeneralEmptyState(
                 icon: filteredOut
-                    ? Icons.filter_alt_off_rounded
+                    ? KazumiIcons.filterAltOffRounded.resolve(context)
                     : (usesAppleDesign(context)
-                        ? CupertinoIcons.calendar
-                        : Icons.event_available_rounded),
+                          ? CupertinoIcons.calendar
+                          : KazumiIcons.eventAvailableRounded.resolve(context)),
                 title: filteredOut ? '没有符合筛选的番剧' : '这一天暂无放送',
                 actions: [
                   if (filteredOut)
@@ -464,20 +572,17 @@ class _TimelinePageState extends State<TimelinePage> {
                 crossAxisSpacing: 12,
                 mainAxisExtent: cardHeight,
               ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final item = items[index];
-                  return BangumiTimelineCard(
-                    key: ValueKey(item.id),
-                    bangumiItem: item,
-                    compact: compact,
-                    showRating: _showRating,
-                    isWatching: watchingIds.contains(item.id),
-                    onTap: () => context.pushNamed('/info/', arguments: item),
-                  );
-                },
-                childCount: items.length,
-              ),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final item = items[index];
+                return BangumiTimelineCard(
+                  key: ValueKey(item.id),
+                  bangumiItem: item,
+                  compact: compact,
+                  showRating: _showRating,
+                  isWatching: watchingIds.contains(item.id),
+                  onTap: () => context.pushNamed('/info/', arguments: item),
+                );
+              }, childCount: items.length),
             ),
           ),
       ],
@@ -504,9 +609,14 @@ class _WeekHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(
-          BuildContext context, double shrinkOffset, bool overlapsContent) =>
-      Material(
-          color: color, shape: AppBarTheme.of(context).shape, child: child);
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => Material(
+    color: color,
+    shape: AppBarTheme.of(context).shape,
+    child: child,
+  );
 
   @override
   bool shouldRebuild(covariant _WeekHeaderDelegate oldDelegate) =>

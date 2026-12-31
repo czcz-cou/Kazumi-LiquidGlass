@@ -4,11 +4,13 @@ import 'package:flutter_modular/flutter_modular.dart';
 import 'package:flutter/services.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/widget/embedded_native_control_area.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/navigation.dart';
 import 'package:kazumi/pages/menu/route_visibility.dart';
 import 'package:kazumi/pages/router.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 class ScaffoldMenu extends StatefulWidget {
   const ScaffoldMenu({super.key, required this.location});
@@ -234,6 +236,23 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
       topLeft: _PaneAppBarShape.radius,
       bottomLeft: _PaneAppBarShape.radius,
     );
+    if (apple) {
+      final design = KazumiDesignTokens.of(context);
+      return Scaffold(
+        backgroundColor: design.groupedBackground,
+        body: Row(
+          children: [
+            EmbeddedNativeControlArea(
+              child: _AppleSideMenu(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: _selectDestination,
+              ),
+            ),
+            Expanded(child: _outlet(context, borderRadius: borderRadius)),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       body: Row(
@@ -246,28 +265,28 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
                 elevation: 0,
                 heroTag: null,
                 onPressed: () => context.pushNamed('/search/'),
-                child: Icon(apple ? CupertinoIcons.search : Icons.search),
+                child: const Icon(Icons.search),
               ),
               labelType: NavigationRailLabelType.selected,
               destinations: <NavigationRailDestination>[
-                NavigationRailDestination(
-                  selectedIcon: Icon(apple ? CupertinoIcons.house_fill : Icons.home),
-                  icon: Icon(apple ? CupertinoIcons.house : Icons.home_outlined),
+                const NavigationRailDestination(
+                  selectedIcon: Icon(Icons.home),
+                  icon: Icon(Icons.home_outlined),
                   label: Text('推荐'),
                 ),
-                NavigationRailDestination(
-                  selectedIcon: Icon(apple ? CupertinoIcons.calendar : Icons.timeline),
-                  icon: Icon(apple ? CupertinoIcons.calendar : Icons.timeline_outlined),
+                const NavigationRailDestination(
+                  selectedIcon: Icon(Icons.timeline),
+                  icon: Icon(Icons.timeline_outlined),
                   label: Text('时间表'),
                 ),
-                NavigationRailDestination(
-                  selectedIcon: Icon(apple ? CupertinoIcons.heart_fill : Icons.favorite),
-                  icon: Icon(apple ? CupertinoIcons.heart : Icons.favorite_border),
+                const NavigationRailDestination(
+                  selectedIcon: Icon(Icons.favorite),
+                  icon: Icon(Icons.favorite_border),
                   label: Text('追番'),
                 ),
-                NavigationRailDestination(
-                  selectedIcon: Icon(apple ? CupertinoIcons.person_fill : Icons.settings),
-                  icon: Icon(apple ? CupertinoIcons.person : Icons.settings_outlined),
+                const NavigationRailDestination(
+                  selectedIcon: Icon(Icons.settings),
+                  icon: Icon(Icons.settings_outlined),
                   label: Text('我的'),
                 ),
               ],
@@ -277,6 +296,176 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
           ),
           Expanded(child: _outlet(context, borderRadius: borderRadius)),
         ],
+      ),
+    );
+  }
+}
+
+class _AppleSideMenu extends StatelessWidget {
+  const _AppleSideMenu({
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+
+  static const _items = <({
+    IconData icon,
+    IconData selectedIcon,
+    String label,
+  })>[
+    (
+      icon: CupertinoIcons.house,
+      selectedIcon: CupertinoIcons.house_fill,
+      label: '推荐',
+    ),
+    (
+      icon: CupertinoIcons.calendar,
+      selectedIcon: CupertinoIcons.calendar,
+      label: '时间表',
+    ),
+    (
+      icon: CupertinoIcons.heart,
+      selectedIcon: CupertinoIcons.heart_fill,
+      label: '追番',
+    ),
+    (
+      icon: CupertinoIcons.person,
+      selectedIcon: CupertinoIcons.person_fill,
+      label: '我的',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final design = KazumiDesignTokens.of(context);
+    return ColoredBox(
+      color: design.groupedBackground,
+      child: SizedBox(
+        width: 88,
+        child: SafeArea(
+          right: false,
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              LiquidGlassCapsuleButton(
+                tooltip: '搜索',
+                icon: CupertinoIcons.search,
+                width: 44,
+                height: 44,
+                iconSize: 18,
+                onPressed: () => context.pushNamed('/search/'),
+              ),
+              const Spacer(),
+              // iOS inset grouped sidebar: secondarySystemGroupedBackground
+              // card inset from the rail edges with rounded 20 pt corners.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: design.cardBackground,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < _items.length; i++)
+                          _AppleSideDestination(
+                            item: _items[i],
+                            selected: i == selectedIndex,
+                            onTap: () {
+                              if (i != selectedIndex) {
+                                KazumiHaptics.play(KazumiHaptic.selection);
+                                onDestinationSelected(i);
+                              }
+                            },
+                            colors: colors,
+                            design: design,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppleSideDestination extends StatelessWidget {
+  const _AppleSideDestination({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+    required this.colors,
+    required this.design,
+  });
+
+  final ({IconData icon, IconData selectedIcon, String label}) item;
+  final bool selected;
+  final VoidCallback onTap;
+  final ColorScheme colors;
+  final KazumiDesignTokens design;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = selected ? colors.primary : design.secondaryLabel;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: IosPressFeedback(
+        onTap: onTap,
+        includeSemantics: false,
+        pressedScale: 0.98,
+        pressedFillColor: design.fill,
+        pressedBorderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? design.fill : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: SizedBox(
+              width: 60,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      selected ? item.selectedIcon : item.icon,
+                      size: 22,
+                      color: foreground,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: TextScaler.noScaling,
+                      style: AppleTextStyles.caption2.copyWith(
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        color: foreground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

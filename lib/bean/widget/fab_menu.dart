@@ -6,7 +6,7 @@ import 'package:kazumi/bean/widget/expressive_motion.dart';
 import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/utils/apple_design.dart';
-import 'package:kazumi/utils/haptics.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class FabMenuItem {
   const FabMenuItem({
@@ -77,7 +77,7 @@ class _FabMenuState extends State<FabMenu> {
       if (isLiquidGlassEnabled(context)) {
         return LiquidGlassCapsuleButton(
           tooltip: widget.tooltip,
-          icon: Icons.add_rounded,
+          icon: KazumiIcons.addRounded.resolve(context),
           width: 56,
           height: 56,
           iconSize: 24,
@@ -88,12 +88,7 @@ class _FabMenuState extends State<FabMenu> {
         button: true,
         label: widget.tooltip,
         child: IosPressFeedback(
-          onTap: () {
-            // The LiquidGlass capsule plays its own haptic; this tinted
-            // circular button needs the feedback explicitly here.
-            KazumiHaptics.play(KazumiHaptic.light);
-            _showAppleMenu(context);
-          },
+          onTap: () => _showAppleMenu(context),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: colors.primary,
@@ -101,7 +96,7 @@ class _FabMenuState extends State<FabMenu> {
             ),
             child: SizedBox.square(
               dimension: 56,
-              child: Icon(Icons.add_rounded, color: colors.onPrimary, size: 28),
+              child: Icon(KazumiIcons.addRounded.resolve(context), color: colors.onPrimary, size: 28),
             ),
           ),
         ),
@@ -151,7 +146,7 @@ class _FabMenuState extends State<FabMenu> {
                         child: Transform.rotate(
                           angle: spring * math.pi / 4,
                           child: Icon(
-                            Icons.add_rounded,
+                            KazumiIcons.addRounded.resolve(context),
                             color: Color.lerp(
                               colors.onPrimaryContainer,
                               colors.onPrimary,

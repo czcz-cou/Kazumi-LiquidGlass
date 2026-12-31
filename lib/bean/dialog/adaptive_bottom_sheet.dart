@@ -71,10 +71,31 @@ ModalBottomSheetRoute<T> adaptiveBottomSheetRoute<T>({
 }) {
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final localizations = MaterialLocalizations.of(context);
+  final size = MediaQuery.sizeOf(context);
+  // iPadOS presents sheets as centered form sheets (max width 540 pt).
+  // Detents are not part of ModalBottomSheetRoute in this Flutter version,
+  // so this keeps the existing route and only applies the light form-sheet
+  // skin (width, four 32 pt corners, grabber, grouped fill, drag-to-dismiss).
+  final formSheet =
+      usesAppleTouchUI(context) && size.shortestSide >= 600;
+  final constraints = formSheet
+      ? BoxConstraints(
+          maxWidth: 540,
+          maxHeight: size.height * maxHeightFactor,
+        )
+      : _adaptiveBottomSheetConstraints(
+          context,
+          maxHeightFactor: maxHeightFactor,
+          compactLandscapeMaxHeightFactor: compactLandscapeMaxHeightFactor,
+        );
   return ModalBottomSheetRoute<T>(
-    builder: (context) => _MaterialSheetSurface(
-      showDragHandle: enableDrag,
-      child: Builder(builder: builder),
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: formSheet ? 16 : 0),
+      child: _MaterialSheetSurface(
+        showDragHandle: enableDrag,
+        formSheet: formSheet,
+        child: Builder(builder: builder),
+      ),
     ),
     capturedThemes: InheritedTheme.capture(
       from: context,
@@ -89,11 +110,7 @@ ModalBottomSheetRoute<T> adaptiveBottomSheetRoute<T>({
     elevation: 0,
     shape: const RoundedRectangleBorder(),
     clipBehavior: Clip.none,
-    constraints: _adaptiveBottomSheetConstraints(
-      context,
-      maxHeightFactor: maxHeightFactor,
-      compactLandscapeMaxHeightFactor: compactLandscapeMaxHeightFactor,
-    ),
+    constraints: constraints,
     modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
     enableDrag: enableDrag,
     showDragHandle: false,
@@ -128,10 +145,12 @@ Future<T?> showAdaptiveBottomSheet<T>({
 class _MaterialSheetSurface extends StatelessWidget {
   const _MaterialSheetSurface({
     required this.showDragHandle,
+    this.formSheet = false,
     required this.child,
   });
 
   final bool showDragHandle;
+  final bool formSheet;
   final Widget child;
 
   @override
@@ -196,12 +215,15 @@ class _MaterialSheetSurface extends StatelessWidget {
       final highContrast = MediaQuery.highContrastOf(context);
       final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
       final sheet = Material(
+        key: const ValueKey('kazumi-adaptive-sheet-surface'),
         color: background,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(LiquidGlassTokens.sheetTopRadius),
-          ),
+          borderRadius: formSheet
+              ? BorderRadius.circular(LiquidGlassTokens.sheetTopRadius)
+              : const BorderRadius.vertical(
+                  top: Radius.circular(LiquidGlassTokens.sheetTopRadius),
+                ),
           side: highContrast
               ? BorderSide(color: design.separator, width: 1.25)
               : BorderSide.none,

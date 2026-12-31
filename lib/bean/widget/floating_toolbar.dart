@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/expressive_motion.dart';
+import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 const double _barPadding = 8;
 
@@ -102,7 +104,7 @@ class SelectionToolbar extends StatelessWidget {
           onPressed: onToggleAll,
           icon: Icon(apple
               ? CupertinoIcons.check_mark_circled
-              : Icons.select_all_rounded),
+              : KazumiIcons.selectAllRounded.resolve(context)),
         ),
         IconButton(
           tooltip: '删除所选',
@@ -207,48 +209,92 @@ class _ToolbarTab extends StatelessWidget {
   static const _iconSpace = 8.0;
   static const iconExtent = _iconSize + _iconSpace;
 
+  Widget _content() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SpringBuilder(
+          value: selected && showIcon ? 1 : 0,
+          spring: ExpressiveMotion.fastSpatial,
+          builder: (context, reveal, child) => ClipRect(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: math.max(0, reveal),
+              child: Opacity(opacity: reveal.clamp(0, 1), child: child),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: _iconSpace),
+            child: Icon(icon, size: _iconSize),
+          ),
+        ),
+        Text(label),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final design = KazumiDesignTokens.of(context);
     final foreground = selected
         ? colors.onSecondaryContainer
         : colors.onSurfaceVariant;
-    return Semantics(
-      selected: selected,
-      child: TextButton(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(48, 40),
-          tapTargetSize: MaterialTapTargetSize.padded,
-          visualDensity: VisualDensity.standard,
-          padding: EdgeInsets.symmetric(horizontal: padding),
-          shape: const StadiumBorder(),
-          backgroundColor: selected
-              ? colors.secondaryContainer
-              : Colors.transparent,
-          foregroundColor: foreground,
-          iconColor: foreground,
+    if (!usesAppleDesign(context)) {
+      return Semantics(
+        selected: selected,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 40),
+            tapTargetSize: MaterialTapTargetSize.padded,
+            visualDensity: VisualDensity.standard,
+            padding: EdgeInsets.symmetric(horizontal: padding),
+            shape: const StadiumBorder(),
+            backgroundColor: selected
+                ? colors.secondaryContainer
+                : Colors.transparent,
+            foregroundColor: foreground,
+            iconColor: foreground,
+          ),
+          onPressed: onPressed,
+          child: _content(),
         ),
-        onPressed: onPressed,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SpringBuilder(
-              value: selected && showIcon ? 1 : 0,
-              spring: ExpressiveMotion.fastSpatial,
-              builder: (context, reveal, child) => ClipRect(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  widthFactor: math.max(0, reveal),
-                  child: Opacity(opacity: reveal.clamp(0, 1), child: child),
+      );
+    }
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: IosPressFeedback(
+        onTap: onPressed,
+        includeSemantics: false,
+        pressedScale: 0.98,
+        pressedFillColor: design.fill,
+        pressedBorderRadius: BorderRadius.circular(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: selected ? colors.secondaryContainer : Colors.transparent,
+              shape: const StadiumBorder(),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: padding),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: IconTheme.merge(
+                  data: IconThemeData(color: foreground),
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(color: foreground),
+                    child: _content(),
+                  ),
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: _iconSpace),
-                child: Icon(icon, size: _iconSize),
-              ),
             ),
-            Text(label),
-          ],
+          ),
         ),
       ),
     );

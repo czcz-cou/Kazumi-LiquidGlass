@@ -438,7 +438,6 @@ class _CollectEntryMenu extends StatelessWidget {
                   onPressed: () {
                     Navigator.of(sheetContext).pop();
                     if (status != type) {
-                      KazumiHaptics.play(KazumiHaptic.selection);
                       onChanged!(status);
                     }
                   },
@@ -538,7 +537,7 @@ class _CollectEntryMenu extends StatelessWidget {
                   ),
                   onPressed: toggle,
                   iconAlignment: IconAlignment.end,
-                  icon: const Icon(Icons.expand_more_rounded, size: 18),
+                  icon: Icon(KazumiIcons.expandMoreRounded.resolve(context), size: 18),
                   label: Text(type.label),
                 ),
               )
@@ -550,7 +549,7 @@ class _CollectEntryMenu extends StatelessWidget {
                   minimumSize: const Size(48, 48),
                   visualDensity: VisualDensity.standard,
                 ),
-                icon: const Icon(Icons.more_horiz_rounded, size: 20),
+                icon: Icon(KazumiIcons.moreHorizRounded.resolve(context), size: 20),
               );
       },
     );
