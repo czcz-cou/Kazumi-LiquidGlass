@@ -306,8 +306,11 @@ class _StatsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 86),
+          // A fixed height bounds the stretched day-bar row; the card lives in
+          // an unbounded SliverToBoxAdapter, so minHeight alone would forward
+          // infinite height constraints to the Row's children.
+          SizedBox(
+            height: 86,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 6,
