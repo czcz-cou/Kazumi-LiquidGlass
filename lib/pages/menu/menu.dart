@@ -149,17 +149,10 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
     final apple = usesAppleDesign(context);
     if (isLiquidGlassEnabled(context)) {
       final bottomInset = LiquidGlassTabBar.totalHeightFor(context);
-      final mediaQuery = MediaQuery.of(context);
       return Scaffold(
         extendBody: true,
-        body: MediaQuery(
-          data: mediaQuery.copyWith(
-            padding: mediaQuery.padding.copyWith(
-              bottom: bottomInset > mediaQuery.padding.bottom
-                  ? bottomInset
-                  : mediaQuery.padding.bottom,
-            ),
-          ),
+        body: LiquidGlassTabBarInset(
+          bottomInset: bottomInset,
           child: _outlet(context),
         ),
         bottomNavigationBar: LiquidGlassTabBar(

@@ -859,6 +859,40 @@ class _LiquidGlassTabSlot extends StatelessWidget {
 /// Flutter's scene. Using one UIKit platform view per button causes hybrid
 /// composition lag during page transitions and sheet animations, so only the
 /// persistent tab bar and large glass surfaces use the native bridge.
+/// Gives the shell body extra bottom padding for the floating Liquid Glass
+/// tab bar.
+///
+/// Must be built *below* the owning [Scaffold] (e.g. as its `body`): it reads
+/// the caller's [MediaQuery] so the Scaffold has already removed the bottom
+/// keyboard inset. Snapshotting the shell-level MediaQuery instead would hand
+/// the keyboard inset to pages a second time, collapsing any nested page
+/// Scaffold to zero height while a text field is focused.
+class LiquidGlassTabBarInset extends StatelessWidget {
+  const LiquidGlassTabBarInset({
+    super.key,
+    required this.bottomInset,
+    required this.child,
+  });
+
+  final double bottomInset;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    return MediaQuery(
+      data: mediaQuery.copyWith(
+        padding: mediaQuery.padding.copyWith(
+          bottom: bottomInset > mediaQuery.padding.bottom
+              ? bottomInset
+              : mediaQuery.padding.bottom,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 class LiquidGlassCapsuleButton extends StatelessWidget {
   const LiquidGlassCapsuleButton({
     super.key,
