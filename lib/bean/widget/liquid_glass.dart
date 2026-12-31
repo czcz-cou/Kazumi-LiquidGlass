@@ -586,6 +586,16 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
     _syncStyle();
   }
 
+  @override
+  void dispose() {
+    // MethodChannel handlers stay registered in the binding's messenger until
+    // they are cleared; without this the closure keeps this State (and its
+    // widget subtree) alive after the tab bar is rebuilt, e.g. on rotation.
+    _channel?.setMethodCallHandler(null);
+    _channel = null;
+    super.dispose();
+  }
+
   void _syncSelection() {
     final ch = _channel;
     if (ch == null || _lastSelectedIndex == widget.selectedIndex) return;
@@ -660,16 +670,21 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
           Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
         },
         onPlatformViewCreated: (id) {
+          if (!mounted) return;
           final ch = MethodChannel('kazumi/native_tab_bar_$id');
+          if (_channel != null && _channel != ch) {
+            _channel!.setMethodCallHandler(null);
+          }
           _channel = ch;
           _lastSelectedIndex = widget.selectedIndex;
           _lastIsDark = isDark;
           _lastTint = tint;
           ch.setMethodCallHandler((call) async {
+            if (!mounted) return;
             if (call.method == 'valueChanged') {
               final args = call.arguments as Map<Object?, Object?>?;
               final index = (args?['index'] as num?)?.toInt();
-              if (index != null && mounted) {
+              if (index != null) {
                 _lastSelectedIndex = index;
                 widget.onDestinationSelected(index);
               }
