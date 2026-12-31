@@ -172,89 +172,125 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
     final primaryLabel = _finished
         ? (failed ? '重新同步' : '完成')
         : '开始同步';
+
+    final actions = _running
+        ? const <KazumiAlertAction>[]
+        : [
+            if (!_finished || failed)
+              KazumiAlertAction(
+                label: closeLabel,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            if (widget.plan.canSync)
+              KazumiAlertAction(
+                label: primaryLabel,
+                isDefault: true,
+                onPressed: _finished && !failed
+                    ? () => Navigator.of(context).pop()
+                    : _start,
+              ),
+          ];
+
+    final badge = AnimatedSwitcher(
+      duration: duration,
+      child: _running
+          ? LoadingIndicator(
+              key: const ValueKey('syncing'),
+              size: 64,
+              color: colors.primary,
+              semanticsLabel: '正在同步收藏',
+            )
+          : StateIconBadge(
+              key: ValueKey((_finished, failed)),
+              icon: failed
+                  ? Icons.sync_problem_rounded
+                  : _finished
+                      ? Icons.done_all_rounded
+                      : Icons.sync_rounded,
+              size: 64,
+              iconSize: 32,
+              backgroundColor: failed
+                  ? colors.errorContainer
+                  : colors.primaryContainer,
+              foregroundColor: failed
+                  ? colors.onErrorContainer
+                  : colors.onPrimaryContainer,
+            ),
+    );
+
+    final rows = [
+      if (!widget.plan.canSync) ...[
+        _setupRow('WebDAV', '设置服务器，开启收藏同步', Icons.cloud_sync_rounded,
+            first: true),
+        const SizedBox(height: splitListRowGap),
+        _setupRow('Bangumi', '连接账号，开启状态同步', Icons.bookmarks_rounded,
+            last: true),
+      ] else ...[
+        for (var i = 0; i < _steps.length; i++) ...[
+          if (i > 0) const SizedBox(height: splitListRowGap),
+          _stepRow(_steps[i], i),
+        ],
+        if (_phase == _SyncPhase.ready && widget.plan.shouldSyncBangumi) ...[
+          const SizedBox(height: 16),
+          Text(
+            '冲突处理：${widget.priority.label}',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: colors.onSurfaceVariant),
+          ),
+        ],
+      ],
+    ];
+
     return PopScope(
       canPop: !_running,
-      child: KazumiAlertDialog(
-        message: description,
-        content: SizedBox(
-          width: 392,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: AnimatedSwitcher(
-                  duration: duration,
-                  child: _running
-                      ? LoadingIndicator(
-                          key: const ValueKey('syncing'),
-                          size: 64,
-                          color: colors.primary,
-                          semanticsLabel: '正在同步收藏',
-                        )
-                      : StateIconBadge(
-                          key: ValueKey((_finished, failed)),
-                          icon: failed
-                              ? Icons.sync_problem_rounded
-                              : _finished
-                                  ? Icons.done_all_rounded
-                                  : Icons.sync_rounded,
-                          size: 64,
-                          iconSize: 32,
-                          backgroundColor: failed
-                              ? colors.errorContainer
-                              : colors.primaryContainer,
-                          foregroundColor: failed
-                              ? colors.onErrorContainer
-                              : colors.onPrimaryContainer,
-                        ),
+      child: usesAppleDesign(context)
+          ? KazumiAlertDialog(
+              message: description,
+              content: SizedBox(
+                width: 392,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(child: badge),
+                    const SizedBox(height: 24),
+                    ...rows,
+                  ],
                 ),
               ),
-              if (!widget.plan.canSync) ...[
-                const SizedBox(height: 24),
-                _setupRow('WebDAV', '设置服务器，开启收藏同步', Icons.cloud_sync_rounded,
-                    first: true),
-                const SizedBox(height: splitListRowGap),
-                _setupRow('Bangumi', '连接账号，开启状态同步', Icons.bookmarks_rounded,
-                    last: true),
-              ] else ...[
-                const SizedBox(height: 24),
-                for (var i = 0; i < _steps.length; i++) ...[
-                  if (i > 0) const SizedBox(height: splitListRowGap),
-                  _stepRow(_steps[i], i),
-                ],
-                if (_phase == _SyncPhase.ready &&
-                    widget.plan.shouldSyncBangumi) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    '冲突处理：${widget.priority.label}',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: colors.onSurfaceVariant),
-                  ),
-                ],
-              ],
-            ],
-          ),
-        ),
-        title: _title,
-        actions: _running
-            ? const []
-            : [
-                if (!_finished || failed)
-                  KazumiAlertAction(
-                    label: closeLabel,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                if (widget.plan.canSync)
-                  KazumiAlertAction(
-                    label: primaryLabel,
-                    isDefault: true,
-                    onPressed: _finished && !failed
-                        ? () => Navigator.of(context).pop()
-                        : _start,
-                  ),
-              ],
-      ),
+              title: _title,
+              actions: actions,
+            )
+          : AlertDialog(
+              backgroundColor: colors.surfaceContainerHigh,
+              iconPadding: const EdgeInsets.only(top: 24),
+              icon: badge,
+              title: Text(
+                _title,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall,
+              ),
+              content: SizedBox(
+                width: 392,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (description != null) ...[
+                      Text(
+                        description,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: colors.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 20),
+                    ],
+                    ...rows,
+                  ],
+                ),
+              ),
+              actions: kazumiMaterialAlertActions(context, actions),
+            ),
     );
   }
 

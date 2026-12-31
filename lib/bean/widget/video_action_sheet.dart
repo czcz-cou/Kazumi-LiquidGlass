@@ -74,6 +74,9 @@ class _VideoActionSheet<T> extends StatelessWidget {
     final design = KazumiDesignTokens.of(context);
     final dark = theme.brightness == Brightness.dark;
     final surface = dark ? const Color(0xF22C2C2E) : const Color(0xF7F2F2F7);
+    final captionStyle = (theme.textTheme.bodySmall ??
+            const TextStyle(fontSize: 13, height: 18 / 13))
+        .copyWith(color: design.secondaryLabel);
     final header = <Widget>[
       if (title != null)
         Padding(
@@ -81,12 +84,7 @@ class _VideoActionSheet<T> extends StatelessWidget {
           child: Text(
             title!,
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: 13,
-              height: 18 / 13,
-              fontWeight: FontWeight.w600,
-              color: design.secondaryLabel,
-            ),
+            style: captionStyle.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
       if (message != null)
@@ -95,11 +93,7 @@ class _VideoActionSheet<T> extends StatelessWidget {
           child: Text(
             message!,
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: 13,
-              height: 18 / 13,
-              color: design.secondaryLabel,
-            ),
+            style: captionStyle,
           ),
         ),
     ];
@@ -120,67 +114,66 @@ class _VideoActionSheet<T> extends StatelessWidget {
                 children: header,
               ),
             ),
-          for (final action in actions) ...[
-            if (header.isNotEmpty || action != actions.first)
+          for (var i = 0; i < actions.length; i++) ...[
+            // Index-based: two `const` actions with equal fields are
+            // canonicalised into the same instance, so identity checks would
+            // drop the separator between them.
+            if (header.isNotEmpty || i > 0)
               ColoredBox(
                 color: design.separator,
                 child: const SizedBox(height: 0.5, width: double.infinity),
               ),
-            _VideoSheetActionButton<T>(action: action),
+            _VideoSheetActionButton(action: actions[i]),
           ],
         ],
       ),
     );
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            group,
-            const SizedBox(height: 8),
-            Material(
-              color: surface,
-              shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: _VideoSheetActionButton<T>(
-                action: VideoActionSheetAction(
-                  label: cancelLabel,
-                  isDefault: true,
-                  onPressed: () => Navigator.of(context).pop<T>(),
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.4,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              group,
+              const SizedBox(height: 8),
+              Material(
+                color: surface,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: _VideoSheetActionButton(
+                  action: VideoActionSheetAction(
+                    label: cancelLabel,
+                    isDefault: true,
+                    onPressed: () => Navigator.of(context).pop<T>(),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _VideoSheetActionButton<T> extends StatefulWidget {
-  const _VideoSheetActionButton({
-    required this.action,
-    this.popWith,
-  });
+class _VideoSheetActionButton extends StatefulWidget {
+  const _VideoSheetActionButton({required this.action});
 
   final VideoActionSheetAction action;
 
-  /// Value passed to `Navigator.pop` when the action has no custom callback.
-  final T? popWith;
-
   @override
-  State<_VideoSheetActionButton<T>> createState() =>
-      _VideoSheetActionButtonState<T>();
+  State<_VideoSheetActionButton> createState() =>
+      _VideoSheetActionButtonState();
 }
 
-class _VideoSheetActionButtonState<T>
-    extends State<_VideoSheetActionButton<T>> {
+class _VideoSheetActionButtonState extends State<_VideoSheetActionButton> {
   bool _pressed = false;
 
   void _setPressed(bool pressed) {
@@ -192,10 +185,8 @@ class _VideoSheetActionButtonState<T>
     final theme = Theme.of(context);
     final design = KazumiDesignTokens.of(context);
     final action = widget.action;
-    final enabled = action.enabled;
-    final hasHandler = action.onPressed != null || widget.popWith != null;
-    final tappable = enabled && hasHandler;
-    final color = !tappable
+    final enabled = action.enabled && action.onPressed != null;
+    final color = !enabled
         ? design.tertiaryLabel
         : action.isDestructive
             ? theme.colorScheme.error
@@ -205,28 +196,23 @@ class _VideoSheetActionButtonState<T>
       KazumiHaptics.play(
         action.isDefault ? KazumiHaptic.light : KazumiHaptic.selection,
       );
-      final onPressed = action.onPressed;
-      if (onPressed != null) {
-        onPressed();
-      } else {
-        Navigator.of(context).pop<T>(widget.popWith);
-      }
+      action.onPressed!.call();
     }
 
     return Semantics(
       button: true,
-      enabled: tappable,
+      enabled: enabled,
       label: action.label,
       // `excludeSemantics` drops the GestureDetector's action, so the node
       // itself must expose the tap action for VoiceOver.
-      onTap: tappable ? invoke : null,
+      onTap: enabled ? invoke : null,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: tappable ? (_) => _setPressed(true) : null,
-        onTapUp: tappable ? (_) => _setPressed(false) : null,
-        onTapCancel: tappable ? () => _setPressed(false) : null,
-        onTap: tappable ? invoke : null,
+        onTapDown: enabled ? (_) => _setPressed(true) : null,
+        onTapUp: enabled ? (_) => _setPressed(false) : null,
+        onTapCancel: enabled ? () => _setPressed(false) : null,
+        onTap: enabled ? invoke : null,
         child: ColoredBox(
           color: _pressed ? design.fill : const Color(0x00000000),
           child: ConstrainedBox(
@@ -242,12 +228,11 @@ class _VideoSheetActionButtonState<T>
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontSize: 17,
-                    height: 22 / 17,
-                    fontWeight: action.isDefault
-                        ? FontWeight.w600
-                        : FontWeight.w400,
+                  style: (theme.textTheme.bodyLarge ??
+                          const TextStyle(fontSize: 17, height: 22 / 17))
+                      .copyWith(
+                    fontWeight:
+                        action.isDefault ? FontWeight.w600 : FontWeight.w400,
                     color: color,
                   ),
                 ),

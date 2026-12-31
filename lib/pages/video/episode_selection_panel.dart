@@ -122,7 +122,9 @@ class EpisodeSelectionPanelState extends State<EpisodeSelectionPanel>
 
   double _rangeStripHeight(BuildContext context) =>
       (MediaQuery.textScalerOf(context).scale(16) + 20)
-          .clamp(36.0, double.infinity);
+          // The strip's visual pills stay compact, but the row reserves the
+          // 44 pt minimum tappable hit area.
+          .clamp(44.0, double.infinity);
 
   double _pinnedHeaderHeight(BuildContext context, {required bool hasRanges}) =>
       _toolbarHeight(context) +

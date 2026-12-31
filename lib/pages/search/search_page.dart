@@ -195,14 +195,12 @@ class _SearchPageState extends State<SearchPage> {
   Widget _appleSearchAction({
     required String tooltip,
     required IconData icon,
-    required String sfSymbol,
     required VoidCallback onPressed,
   }) {
     if (isLiquidGlassEnabled(context)) {
       return LiquidGlassCapsuleButton(
         tooltip: tooltip,
         icon: icon,
-        sfSymbol: sfSymbol,
         width: 40,
         height: 40,
         iconSize: 19,
@@ -232,7 +230,6 @@ class _SearchPageState extends State<SearchPage> {
           _appleSearchAction(
             tooltip: '返回',
             icon: CupertinoIcons.back,
-            sfSymbol: 'chevron.backward',
             onPressed: () => Navigator.maybePop(context),
           ),
           const SizedBox(width: 8),
@@ -270,7 +267,6 @@ class _SearchPageState extends State<SearchPage> {
           _appleSearchAction(
             tooltip: '以图搜番',
             icon: CupertinoIcons.photo_on_rectangle,
-            sfSymbol: 'photo.on.rectangle',
             onPressed: _imageSearch,
           ),
         ],

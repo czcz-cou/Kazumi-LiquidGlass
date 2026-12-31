@@ -138,7 +138,9 @@ class _CollectButtonState extends State<CollectButton> {
         },
       );
     } finally {
-      widget.onClose?.call();
+      // The external callback may setState on the caller; only fire it while
+      // this widget is still mounted.
+      if (mounted) widget.onClose?.call();
     }
   }
 

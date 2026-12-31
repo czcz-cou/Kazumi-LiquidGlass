@@ -15,18 +15,59 @@ import 'package:kazumi/utils/haptics.dart';
 /// - [clear]: For compact controls floating over rich imagery/media.
 enum LiquidGlassVariant { regular, clear }
 
+/// First iOS major version that ships UIKit's Liquid Glass APIs
+/// (`UIGlassEffect` / `UICornerConfiguration`).
+const int minNativeLiquidGlassIosMajorVersion = 26;
+
+int? _cachedIosMajorVersion;
+
+/// Extracts the major version from [Platform.operatingSystemVersion] strings
+/// such as `Version 26.1 (Build 23B77)` or `iPhone OS 18.5`.
+@visibleForTesting
+int parseIosMajorVersion(String operatingSystemVersion) {
+  final match = RegExp(r'\d+').firstMatch(operatingSystemVersion);
+  return match == null ? 0 : int.parse(match.group(0)!);
+}
+
+/// Whether this host runs an iOS version that provides native Liquid Glass.
+///
+/// Parsed once from [Platform.operatingSystemVersion] and cached. False on
+/// non-iOS hosts (including macOS and the web) and on iOS < 26, where the
+/// Flutter-rendered Liquid Glass fallback is used instead.
+bool get isNativeLiquidGlassSupported {
+  if (kIsWeb || !Platform.isIOS) return false;
+  final major = _cachedIosMajorVersion ??=
+      parseIosMajorVersion(Platform.operatingSystemVersion);
+  return major >= minNativeLiquidGlassIosMajorVersion;
+}
+
 /// Allows overriding Liquid Glass availability (primarily for widget tests and
 /// previewing iOS 27 appearance on non-iOS hosts).
+///
+/// Production wraps the app once in [AppWidget]; the scope carries the user's
+/// "Liquid Glass" preference ([enabled]), whether native platform views are
+/// permitted ([useNativeViews]) and whether this OS provides native Liquid
+/// Glass at all ([nativeAvailable], iOS 26+). Tests can override any of them.
 class LiquidGlassScope extends InheritedWidget {
   const LiquidGlassScope({
     super.key,
     required this.enabled,
     this.useNativeViews = false,
+    this.nativeAvailable = true,
     required super.child,
   });
 
+  /// Master switch for Liquid Glass styling. When false, surfaces fall back to
+  /// opaque platform chrome.
   final bool enabled;
+
+  /// Whether native `UiKitView` Liquid Glass bridges may be used when the OS
+  /// supports them.
   final bool useNativeViews;
+
+  /// Whether the host OS provides native Liquid Glass (iOS 26+). Kept explicit
+  /// so widget tests can exercise the iOS < 26 gating on any host.
+  final bool nativeAvailable;
 
   static LiquidGlassScope? maybeScopeOf(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<LiquidGlassScope>();
@@ -37,22 +78,35 @@ class LiquidGlassScope extends InheritedWidget {
   @override
   bool updateShouldNotify(LiquidGlassScope oldWidget) =>
       enabled != oldWidget.enabled ||
-      useNativeViews != oldWidget.useNativeViews;
+      useNativeViews != oldWidget.useNativeViews ||
+      nativeAvailable != oldWidget.nativeAvailable;
 }
+
+/// Whether this host renders Liquid Glass chrome by default: iOS only, since
+/// macOS keeps the Apple design language without glass chrome and every other
+/// platform stays Material.
+bool get isLiquidGlassHostPlatform => !kIsWeb && Platform.isIOS;
 
 /// Returns true when iOS Liquid Glass styling should be active.
+///
+/// Every iOS version keeps the Flutter-rendered Liquid Glass appearance; only
+/// the native `UiKitView` bridge is gated to iOS 26+ (see
+/// [useNativeLiquidGlassViews]).
 bool isLiquidGlassEnabled(BuildContext context) {
-  return LiquidGlassScope.maybeOf(context) ?? (!kIsWeb && Platform.isIOS);
+  return LiquidGlassScope.maybeOf(context) ?? isLiquidGlassHostPlatform;
 }
 
-/// Returns true when real UIKit iOS 26/27 Liquid Glass `UiKitView` bridges
+/// Returns true when real UIKit iOS 26+ Liquid Glass `UiKitView` bridges
 /// should be rendered instead of the Flutter fallback.
+///
+/// Requires Liquid Glass to be enabled, native views to be permitted by the
+/// scope (or by default on iOS), and the host to run iOS 26 or newer.
 bool useNativeLiquidGlassViews(BuildContext context) {
   final scope = LiquidGlassScope.maybeScopeOf(context);
-  if (scope != null) return scope.enabled && scope.useNativeViews;
-  return !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.iOS &&
-      Platform.isIOS;
+  if (scope != null) {
+    return scope.enabled && scope.useNativeViews && scope.nativeAvailable;
+  }
+  return isLiquidGlassEnabled(context) && isNativeLiquidGlassSupported;
 }
 
 /// Design tokens for the iOS 27 Liquid Glass functional layer.
@@ -235,7 +289,12 @@ class LiquidGlassSurface extends StatelessWidget {
                 ),
               ),
             ),
-          paddedChild,
+          // Clip the body to the glass shape so opaque children cannot paint
+          // square corners outside the native rounded backdrop.
+          if (shape == BoxShape.circle)
+            ClipOval(child: paddedChild)
+          else
+            ClipRRect(borderRadius: effectiveRadius!, child: paddedChild),
         ],
       );
     }
@@ -391,11 +450,15 @@ class _NativeLiquidGlassBackdrop extends StatefulWidget {
 class _NativeLiquidGlassBackdropState
     extends State<_NativeLiquidGlassBackdrop> {
   MethodChannel? _channel;
-  bool? _lastIsDark;
-  int? _lastTint;
-  String? _lastStyle;
-  bool? _lastInteractive;
-  bool? _lastCapsule;
+
+  /// Props most recently sent to (or created with) the native view. Compared
+  /// as a whole so every field, including all four corner radii, stays in sync.
+  Map<String, dynamic>? _lastSentProps;
+
+  /// Props captured during build/didChangeDependencies. The async
+  /// `onPlatformViewCreated` callback only reads this cache, never the
+  /// (possibly deactivated) widget context.
+  Map<String, dynamic> _cachedProps = const <String, dynamic>{};
 
   Map<String, dynamic> _propsFor(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -415,23 +478,12 @@ class _NativeLiquidGlassBackdropState
   void _syncIfNeeded() {
     final ch = _channel;
     if (ch == null || !mounted) return;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tintArgb = widget.tint?.toARGB32();
-    final style =
-        widget.variant == LiquidGlassVariant.clear ? 'clear' : 'regular';
-    if (_lastIsDark == isDark &&
-        _lastTint == tintArgb &&
-        _lastStyle == style &&
-        _lastInteractive == widget.interactive &&
-        _lastCapsule == widget.capsule) {
-      return;
-    }
-    _lastIsDark = isDark;
-    _lastTint = tintArgb;
-    _lastStyle = style;
-    _lastInteractive = widget.interactive;
-    _lastCapsule = widget.capsule;
-    ch.invokeMethod<void>('setProps', _propsFor(context));
+    final props = _propsFor(context);
+    _cachedProps = props;
+    final last = _lastSentProps;
+    if (last != null && mapEquals(last, props)) return;
+    _lastSentProps = props;
+    ch.invokeMethod<void>('setProps', props);
   }
 
   @override
@@ -448,18 +500,16 @@ class _NativeLiquidGlassBackdropState
 
   @override
   Widget build(BuildContext context) {
+    final props = _propsFor(context);
+    _cachedProps = props;
     return UiKitView(
       viewType: 'kazumi/native_glass_surface',
-      creationParams: _propsFor(context),
+      creationParams: props,
       creationParamsCodec: const StandardMessageCodec(),
       onPlatformViewCreated: (id) {
+        if (!mounted) return;
         _channel = MethodChannel('kazumi/native_glass_surface_$id');
-        _lastIsDark = Theme.of(context).brightness == Brightness.dark;
-        _lastTint = widget.tint?.toARGB32();
-        _lastStyle =
-            widget.variant == LiquidGlassVariant.clear ? 'clear' : 'regular';
-        _lastInteractive = widget.interactive;
-        _lastCapsule = widget.capsule;
+        _lastSentProps = _cachedProps;
       },
     );
   }
@@ -662,6 +712,8 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
           child: SizedBox(
             height: LiquidGlassTokens.tabBarHeight,
             child: LiquidGlassSurface(
+              // Fallback path only; the native tab bar is built separately.
+              useNative: false,
               variant: LiquidGlassVariant.regular,
               capsule: true,
               borderRadius: BorderRadius.circular(
@@ -708,7 +760,7 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
                                 unselectedColor: unselectedColor,
                                 onTap: () {
                                   if (i != widget.selectedIndex) {
-                                    HapticFeedback.selectionClick();
+                                    KazumiHaptics.play(KazumiHaptic.selection);
                                   }
                                   widget.onDestinationSelected(i);
                                 },
@@ -812,7 +864,6 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     required this.icon,
-    this.sfSymbol,
     this.label,
     this.tooltip,
     this.prominent = false,
@@ -823,9 +874,6 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
 
   final VoidCallback? onPressed;
   final IconData icon;
-
-  /// Retained for API compatibility with callers that provide SF Symbol names.
-  final String? sfSymbol;
   final String? label;
   final String? tooltip;
 
@@ -837,6 +885,14 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
   final double? height;
   final double? iconSize;
 
+  static const double _horizontalPadding = 14;
+  static const double _iconGap = 7;
+  static const TextStyle _labelStyle = TextStyle(
+    fontSize: 16,
+    height: 1.1,
+    fontWeight: FontWeight.w600,
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -846,21 +902,36 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
     final foreground = prominent ? colors.onPrimary : colors.onSurface;
     final visualHeight = height ?? (isCircular ? 44.0 : 50.0);
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final visualWidth = math.min(
-      width ??
-          (isCircular
-              ? visualHeight
-              : (label!.length * 18.0 + 72.0).clamp(visualHeight, screenWidth)),
-      screenWidth - 16,
-    );
     final effectiveIconSize = iconSize ?? (isCircular ? 18.0 : 16.0);
+    final textScaler =
+        MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.35);
+    final maxWidth = math.max(visualHeight, screenWidth - 16);
+
+    // Measure the real label instead of estimating from character count so
+    // Latin labels get a snug pill while long CJK labels still fit and clamp.
+    double naturalWidth;
+    if (isCircular) {
+      naturalWidth = visualHeight;
+    } else {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: _labelStyle),
+        maxLines: 1,
+        textDirection: Directionality.of(context),
+        textScaler: textScaler,
+      )..layout();
+      naturalWidth = _horizontalPadding * 2 +
+          effectiveIconSize +
+          _iconGap +
+          painter.width.ceilToDouble();
+    }
+    final visualWidth = width != null
+        ? math.min(width!, screenWidth - 16)
+        : math.min(math.max(naturalWidth, visualHeight), maxWidth);
     // Visual height can be as small as 40 pt (compact toolbar buttons), but
     // the tappable surface always stays at Apple's 44 pt minimum.
     const minTarget = LiquidGlassTokens.minTouchTarget;
     final targetWidth = math.max(visualWidth, minTarget);
     final targetHeight = math.max(visualHeight, minTarget);
-    final textScaler =
-        MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.35);
 
     final surface = SizedBox(
       width: visualWidth,
@@ -879,13 +950,13 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
           child: Padding(
             padding: isCircular
                 ? EdgeInsets.zero
-                : const EdgeInsets.symmetric(horizontal: 14),
+                : const EdgeInsets.symmetric(horizontal: _horizontalPadding),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, size: effectiveIconSize, color: foreground),
                 if (!isCircular) ...[
-                  const SizedBox(width: 7),
+                  const SizedBox(width: _iconGap),
                   Flexible(
                     child: Text(
                       label!,
@@ -893,12 +964,7 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
                       softWrap: false,
                       overflow: TextOverflow.ellipsis,
                       textScaler: textScaler,
-                      style: TextStyle(
-                        color: foreground,
-                        fontSize: 16,
-                        height: 1.1,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: _labelStyle.copyWith(color: foreground),
                     ),
                   ),
                 ],
@@ -937,17 +1003,14 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
   }
 }
 
-/// Soft top scroll-edge fade matching iOS 26/27 `scrollEdgeEffectStyle(.soft)`
-/// (used in `MD16Politics`). Avoids painting a flat frosted rectangle behind
-/// the navigation bar so circular native Liquid Glass buttons float freely.
+/// Soft top scroll-edge fade matching iOS 26/27 `scrollEdgeEffectStyle(.soft)`.
+/// Avoids painting a flat frosted rectangle behind the navigation bar so
+/// circular Liquid Glass controls float freely over scrolling content.
 class LiquidGlassBarBackground extends StatelessWidget {
-  const LiquidGlassBarBackground({super.key, this.scrolled = true});
-
-  final bool scrolled;
+  const LiquidGlassBarBackground({super.key});
 
   @override
   Widget build(BuildContext context) {
-    if (!scrolled) return const SizedBox.shrink();
     final bg = Theme.of(context).scaffoldBackgroundColor;
     return IgnorePointer(
       child: DecoratedBox(

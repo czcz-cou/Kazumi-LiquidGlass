@@ -45,7 +45,6 @@ class _TimelineOptionsButton extends StatelessWidget {
           tooltip: '$_timelineOptionsTitle：$summary',
           onPressed: onPressed,
           icon: tuneIcon,
-          sfSymbol: 'slider.horizontal.3',
           label: glassLabel,
           width: compact ? 40 : (filterCount > 0 ? 136 : 118),
           height: 40,

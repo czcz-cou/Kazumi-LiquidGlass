@@ -13,11 +13,9 @@ on:
     branches:
       - main
 
-env:
-  DANDANAPI_APPID: ${{ secrets.DANDANAPI_APPID }}
-  DANDANAPI_KEY: ${{ secrets.DANDANAPI_KEY }}
-  KAZUMI_APPID: ${{ secrets.KAZUMI_APPID }}
-  KAZUMI_KEY: ${{ secrets.KAZUMI_KEY }}
+# No workflow-level `env:`: API credentials are injected only into the two
+# build steps that actually need them. The `check` job, `flutter pub get` and
+# third-party build hooks never receive secrets.
 
 jobs:
   check:
@@ -36,11 +34,12 @@ jobs:
 
   build-ios:
     name: Build Unsigned iOS IPA
-    if: github.event_name != 'pull_request'
+    # Never run the self-hosted runner for forks or pull requests.
+    if: github.event_name != 'pull_request' && github.repository_owner == 'czcz-cou'
     needs: check
     runs-on: xcode-27
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2.16.0
@@ -49,7 +48,22 @@ jobs:
       - run: flutter pub get
       - name: Install native build tools
         run: brew install cmake ninja
+      - name: Read app version
+        id: version
+        run: |
+          version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1 | sed 's/+.*$//')
+          if [ -z "$version" ]; then
+            echo "::error::Could not read version from pubspec.yaml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "App version: $version"
       - name: Verify API credentials
+        env:
+          DANDANAPI_APPID: ${{ secrets.DANDANAPI_APPID }}
+          DANDANAPI_KEY: ${{ secrets.DANDANAPI_KEY }}
+          KAZUMI_APPID: ${{ secrets.KAZUMI_APPID }}
+          KAZUMI_KEY: ${{ secrets.KAZUMI_KEY }}
         run: |
           if [ -z "$DANDANAPI_APPID" ] || [ -z "$DANDANAPI_KEY" ]; then
             echo "::error::DANDANAPI_APPID / DANDANAPI_KEY repository secrets are missing; DanDanPlay danmaku search would fail with HTTP 403."
@@ -58,7 +72,15 @@ jobs:
           if [ -z "$KAZUMI_APPID" ] || [ -z "$KAZUMI_KEY" ]; then
             echo "::warning::KAZUMI_APPID / KAZUMI_KEY repository secrets are missing; Bangumi mirror search may be degraded."
           fi
+      # The unsigned IPA embeds the API keys via --dart-define, so it is never
+      # attached to a public GitHub Release. It is only uploaded as a short-lived
+      # workflow artifact for the repository owner to download.
       - name: Build iOS release (no codesign)
+        env:
+          DANDANAPI_APPID: ${{ secrets.DANDANAPI_APPID }}
+          DANDANAPI_KEY: ${{ secrets.DANDANAPI_KEY }}
+          KAZUMI_APPID: ${{ secrets.KAZUMI_APPID }}
+          KAZUMI_KEY: ${{ secrets.KAZUMI_KEY }}
         run: >-
           flutter build ios --release --no-codesign
           "--dart-define=DANDANAPI_APPID=$DANDANAPI_APPID"
@@ -71,10 +93,10 @@ jobs:
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
           find Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
           zip -q -r Kazumi_ios_LiquidGlass_no_sign.ipa Payload
-      - name: Publish Private Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: lg-2.5.2-b${{ github.run_number }}
-          name: Kazumi Liquid Glass (iOS 27) - Build #${{ github.run_number }}
-          body: Unsigned iOS IPA built from `czcz-cou/Kazumi-LiquidGlass` (`${{ github.sha }}`) with iOS 27 Liquid Glass UI adaptation.
-          files: Kazumi_ios_LiquidGlass_no_sign.ipa
+          name: Kazumi_ios_LiquidGlass_no_sign-${{ steps.version.outputs.version }}-b${{ github.run_number }}
+          path: Kazumi_ios_LiquidGlass_no_sign.ipa
+          retention-days: 3
+          if-no-files-found: error

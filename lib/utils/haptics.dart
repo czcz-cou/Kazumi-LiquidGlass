@@ -25,10 +25,28 @@ abstract final class KazumiHaptics {
   static bool get _supported =>
       !kIsWeb && (Platform.isIOS || Platform.isAndroid);
 
+  static bool _prepared = false;
+
+  /// Warms the native Taptic Engine generators so the first haptic does not
+  /// wait for them to spin up. Call once at app launch; [play] also calls it
+  /// as a safety net. Subsequent calls are no-ops.
+  static Future<void> prepare() async {
+    if (!_supported || !Platform.isIOS || _prepared) return;
+    _prepared = true;
+    try {
+      await _channel.invokeMethod<void>('prepare');
+    } on MissingPluginException {
+      // No native handler (unit tests, flutter_test host) — ignore.
+    } catch (_) {
+      // Haptics must never break an interaction.
+    }
+  }
+
   static Future<void> play(KazumiHaptic haptic) async {
     if (!_supported) return;
 
     if (Platform.isIOS) {
+      await prepare();
       try {
         await _channel.invokeMethod<void>('play', haptic.name);
         return;

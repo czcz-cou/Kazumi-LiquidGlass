@@ -226,6 +226,11 @@ class SettingsKeys {
     'default',
     group: SettingGroup.theme,
   );
+  static const liquidGlassEnabled = SettingKey<bool>(
+    _SettingBoxKey.liquidGlassEnabled,
+    true,
+    group: SettingGroup.theme,
+  );
   static const privateMode = SettingKey<bool>(
     _SettingBoxKey.privateMode,
     false,
@@ -618,6 +623,7 @@ class SettingsKeys {
     danmakuFollowSpeed,
     themeMode,
     themeColor,
+    liquidGlassEnabled,
     privateMode,
     autoPlay,
     autoPlayNext,
@@ -738,6 +744,7 @@ class _SettingBoxKey {
       danmakuFollowSpeed = 'danmakuFollowSpeed',
       themeMode = 'themeMode',
       themeColor = 'themeColor',
+      liquidGlassEnabled = 'liquidGlassEnabled',
       privateMode = 'privateMode',
       autoPlay = 'autoPlay',
       autoPlayNext = 'autoPlayNext',

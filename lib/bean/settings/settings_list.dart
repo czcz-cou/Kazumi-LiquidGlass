@@ -561,15 +561,20 @@ class SettingsTile<T> extends StatelessWidget {
       ),
     );
     if (!isRadio) return row;
-    // Apple drops the Material Radio widget, so restore the single-choice
-    // group semantics, checked state and disabled state for VoiceOver and
-    // keyboard navigation.
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: radioSelected,
-      selected: radioSelected,
-      enabled: enabled,
-      child: row,
+    // The Material branch renders an internal Radio<T>, which already provides
+    // the single-choice semantics; wrapping it again would duplicate the node.
+    // On Apple the checkmark replaces that radio, so restore the mutually
+    // exclusive group, checked and disabled state here. MergeSemantics folds
+    // the InkWell tap action into the one exposed node; `selected` is not set
+    // (checked is the radio state).
+    if (!KazumiDesignTokens.of(context).apple) return row;
+    return MergeSemantics(
+      child: Semantics(
+        inMutuallyExclusiveGroup: true,
+        checked: radioSelected,
+        enabled: enabled,
+        child: row,
+      ),
     );
   }
 }

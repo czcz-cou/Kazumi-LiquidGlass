@@ -115,7 +115,6 @@ class _HistoryPageState extends State<HistoryPage> {
             tooltip: '完成',
             label: '完成',
             icon: Icons.check_rounded,
-            sfSymbol: 'checkmark',
             width: 86,
             height: 40,
             iconSize: 14,
@@ -125,7 +124,6 @@ class _HistoryPageState extends State<HistoryPage> {
           LiquidGlassCapsuleButton(
             tooltip: '清空全部历史记录',
             icon: CupertinoIcons.delete,
-            sfSymbol: 'trash',
             width: 40,
             height: 40,
             iconSize: 16,
@@ -135,7 +133,6 @@ class _HistoryPageState extends State<HistoryPage> {
           LiquidGlassCapsuleButton(
             tooltip: '管理历史记录',
             icon: CupertinoIcons.pencil,
-            sfSymbol: 'square.and.pencil',
             width: 40,
             height: 40,
             iconSize: 16,

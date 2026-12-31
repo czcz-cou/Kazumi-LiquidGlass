@@ -118,6 +118,55 @@ class _VerifyDialogFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    if (!usesAppleDesign(context)) {
+      // Material keeps the bespoke left-aligned header: leading icon above the
+      // plugin name and title, matching the pre-adaptation dialog.
+      return AlertDialog(
+        title: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(Icons.verified_user_outlined, color: colors.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (pluginName.trim().isNotEmpty)
+                    Text(
+                      pluginName,
+                      style: theme.textTheme.labelLarge
+                          ?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  Text(title, style: theme.textTheme.headlineSmall),
+                ],
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (description != null) ...[
+                Text(
+                  description!,
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(color: colors.onSurfaceVariant),
+                ),
+                const SizedBox(height: 24),
+              ],
+              child,
+            ],
+          ),
+        ),
+        actions: kazumiMaterialAlertActions(context, actions),
+      );
+    }
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -143,9 +192,7 @@ class _VerifyDialogFrame extends StatelessWidget {
       ],
     );
     return KazumiAlertDialog(
-      icon: usesAppleDesign(context)
-          ? CupertinoIcons.checkmark_shield
-          : Icons.verified_user_outlined,
+      icon: CupertinoIcons.checkmark_shield,
       title: title,
       content: body,
       actions: actions,

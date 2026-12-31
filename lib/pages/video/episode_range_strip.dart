@@ -196,47 +196,54 @@ class _RangePill extends StatelessWidget {
     );
 
     if (apple) {
+      // The visual pill keeps its compact padding; the 44 pt hit area lives on
+      // the outer transparent layer so edge taps register without stretching
+      // the capsule or painting the press state outside its rounded corners.
       return Semantics(
         button: true,
         selected: selected,
         label: label,
-        // excludeSemantics drops the InkWell action; expose it on the node.
+        // excludeSemantics drops the GestureDetector action; expose it on the node.
         onTap: onTap,
         excludeSemantics: true,
-        child: Center(
-          child: Material(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(16),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              overlayColor: KazumiDesignTokens.rowOverlay(context),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (showDot) ...[
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: colors.primary,
-                          shape: BoxShape.circle,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Material(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (showDot) ...[
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: labelStyle,
                         ),
                       ),
-                      const SizedBox(width: 6),
                     ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: labelStyle,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

@@ -274,6 +274,40 @@ class SyncTextField extends StatefulWidget {
 
 class _SyncTextFieldState extends State<SyncTextField> {
   late bool _obscured = widget.secret;
+  final _fieldKey = GlobalKey<FormFieldState<String>>();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_handleControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant SyncTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_handleControllerChanged);
+      widget.controller.addListener(_handleControllerChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_handleControllerChanged);
+    super.dispose();
+  }
+
+  // Programmatic controller changes (clearing, autofill, preset switch) must
+  // flow back into the FormField state so validate() uses the current text.
+  // User typing already calls didChange from onChanged, so only sync a value
+  // that actually differs to avoid a duplicated rebuild/validation cycle.
+  void _handleControllerChanged() {
+    final state = _fieldKey.currentState;
+    if (state == null) return;
+    if (state.value != widget.controller.text) {
+      state.didChange(widget.controller.text);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -332,11 +366,15 @@ class _SyncTextFieldState extends State<SyncTextField> {
           )
         : null;
     return FormField<String>(
+      key: _fieldKey,
       initialValue: widget.controller.text,
       validator: widget.validator,
       enabled: widget.enabled,
       builder: (state) {
-        final error = state.hasError ? state.errorText : widget.errorText;
+        // Equivalent to TextFormField.forceErrorText: an externally supplied
+        // error takes priority over validator errors and is always shown.
+        final error =
+            widget.errorText ?? (state.hasError ? state.errorText : null);
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(

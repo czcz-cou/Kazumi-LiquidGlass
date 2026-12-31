@@ -74,7 +74,6 @@ class SettingsLargeAppBar extends StatelessWidget {
                     onPressed:
                         scope?.onBack ?? () => Navigator.maybePop(context),
                     icon: CupertinoIcons.back,
-                    sfSymbol: 'chevron.backward',
                     width: 40,
                     height: 40,
                     iconSize: 17,

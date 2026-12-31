@@ -13,6 +13,7 @@ class KazumiAlertAction {
     this.isDefault = false,
     this.isDestructive = false,
     this.enabled = true,
+    this.autofocus = false,
   });
 
   final String label;
@@ -25,15 +26,58 @@ class KazumiAlertAction {
   final bool isDestructive;
 
   final bool enabled;
+
+  /// Requests keyboard focus when the dialog opens. Material forwards it to
+  /// the button's `autofocus`; Apple focuses the action row and activates it
+  /// on Enter / Space.
+  final bool autofocus;
+}
+
+/// Material action buttons for [KazumiAlertAction]s, matching the Material
+/// branch of [KazumiAlertDialog].
+///
+/// Exposed so dialogs that keep a bespoke Material layout (custom header or
+/// large icon badge) can reuse the exact same action styling and semantics.
+List<Widget> kazumiMaterialAlertActions(
+  BuildContext context,
+  List<KazumiAlertAction> actions,
+) {
+  final colors = Theme.of(context).colorScheme;
+  return [
+    for (final action in actions)
+      if (action.isDefault)
+        FilledButton(
+          autofocus: action.autofocus,
+          style: action.isDestructive
+              ? FilledButton.styleFrom(
+                  backgroundColor: colors.error,
+                  foregroundColor: colors.onError,
+                )
+              : null,
+          onPressed: action.enabled ? action.onPressed : null,
+          child: Text(action.label),
+        )
+      else
+        TextButton(
+          autofocus: action.autofocus,
+          style: action.isDestructive
+              ? TextButton.styleFrom(foregroundColor: colors.error)
+              : null,
+          onPressed: action.enabled ? action.onPressed : null,
+          child: Text(action.label),
+        ),
+  ];
 }
 
 /// Adaptive alert dialog.
 ///
 /// On Apple platforms it renders the native `UIAlertController` look: a
-/// compact translucent card, a centred 17 pt semibold title, 13 pt message,
-/// hairline separators and tinted 44 pt buttons (two actions sit side by
-/// side, three or more stack vertically). Every other platform keeps the
-/// Material [AlertDialog] with the same semantics.
+/// compact translucent card, a centred semibold title (Apple `titleMedium`,
+/// 17 pt at default Dynamic Type), a message in Apple `bodySmall` (13 pt), a
+/// body in Dynamic Type styles clamped to 1.5x, hairline separators and
+/// tinted 44 pt buttons (two actions sit side by side, three or more stack
+/// vertically). Every other platform keeps the Material [AlertDialog] with
+/// the same semantics.
 ///
 /// Use [content] for rich bodies (forms, option lists). On iOS the body sits
 /// below the title/message inside the same card.
@@ -45,7 +89,7 @@ class KazumiAlertDialog extends StatelessWidget {
     this.message,
     this.content,
     required this.actions,
-    this.scrollable = true,
+    this.scrollable,
     this.constraints,
   });
 
@@ -61,9 +105,12 @@ class KazumiAlertDialog extends StatelessWidget {
 
   final List<KazumiAlertAction> actions;
 
-  /// Whether the iOS card scrolls when its body exceeds the available height.
-  /// Material forwards this to [AlertDialog.scrollable].
-  final bool scrollable;
+  /// Whether the card scrolls when its body exceeds the available height.
+  ///
+  /// Defaults per platform: Material keeps [AlertDialog]'s non-scrolling body
+  /// (`false`), while the compact Apple card scrolls (`true`) so tall bodies
+  /// stay reachable inside the 84% height cap.
+  final bool? scrollable;
 
   /// Optional width/height limits. Defaults match the platform conventions.
   final BoxConstraints? constraints;
@@ -78,7 +125,6 @@ class KazumiAlertDialog extends StatelessWidget {
   }
 
   Widget _buildMaterial(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     Widget? body;
     if (message != null && content != null) {
       body = Column(
@@ -92,34 +138,13 @@ class KazumiAlertDialog extends StatelessWidget {
       body = Text(message!);
     }
     return AlertDialog(
-      scrollable: scrollable,
+      scrollable: scrollable ?? false,
       constraints: constraints ??
           const BoxConstraints(minWidth: 280, maxWidth: 440),
       icon: icon == null ? null : Icon(icon),
       title: title == null ? null : Text(title!),
       content: body,
-      actions: [
-        for (final action in actions)
-          if (action.isDefault)
-            FilledButton(
-              style: action.isDestructive
-                  ? FilledButton.styleFrom(
-                      backgroundColor: colors.error,
-                      foregroundColor: colors.onError,
-                    )
-                  : null,
-              onPressed: action.enabled ? action.onPressed : null,
-              child: Text(action.label),
-            )
-          else
-            TextButton(
-              style: action.isDestructive
-                  ? TextButton.styleFrom(foregroundColor: colors.error)
-                  : null,
-              onPressed: action.enabled ? action.onPressed : null,
-              child: Text(action.label),
-            ),
-      ],
+      actions: kazumiMaterialAlertActions(context, actions),
     );
   }
 
@@ -135,6 +160,15 @@ class KazumiAlertDialog extends StatelessWidget {
         ? math.min(constraints!.maxWidth, screen.width - 40)
         : math.min(preferredWidth, screen.width - 64);
 
+    // Use the Apple theme's Dynamic Type ramp instead of hard-coded point
+    // sizes; the card clamps text scaling so large accessibility sizes stay
+    // inside the narrow alert without overflowing.
+    final titleStyle = (theme.textTheme.titleMedium ??
+            const TextStyle(fontSize: 17, height: 22 / 17))
+        .copyWith(fontWeight: FontWeight.w600, color: colors.onSurface);
+    final messageStyle = (theme.textTheme.bodySmall ??
+            const TextStyle(fontSize: 13, height: 18 / 13))
+        .copyWith(color: colors.onSurface.withValues(alpha: 0.86));
     final header = <Widget>[
       if (icon != null) ...[
         Container(
@@ -152,23 +186,14 @@ class KazumiAlertDialog extends StatelessWidget {
         Text(
           title!,
           textAlign: TextAlign.center,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontSize: 17,
-            height: 22 / 17,
-            fontWeight: FontWeight.w600,
-            color: colors.onSurface,
-          ),
+          style: titleStyle,
         ),
       if (message != null) ...[
         if (title != null) const SizedBox(height: 4),
         Text(
           message!,
           textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontSize: 13,
-            height: 18 / 13,
-            color: colors.onSurface.withValues(alpha: 0.86),
-          ),
+          style: messageStyle,
         ),
       ],
       if (hasRichBody) ...[
@@ -202,7 +227,7 @@ class KazumiAlertDialog extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Flexible(
-            child: scrollable
+            child: (scrollable ?? true)
                 ? SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
                     child: body,
@@ -249,7 +274,10 @@ class KazumiAlertDialog extends StatelessWidget {
                 maxWidth: maxWidth,
                 maxHeight: availableHeight * 0.84,
               ),
-              child: card,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.5,
+                child: card,
+              ),
             ),
           ),
         ),
@@ -349,34 +377,45 @@ class _AppleAlertButtonState extends State<_AppleAlertButton> {
       // itself must expose the tap action for VoiceOver.
       onTap: enabled ? invoke : null,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => _setPressed(true) : null,
-        onTapUp: enabled ? (_) => _setPressed(false) : null,
-        onTapCancel: enabled ? () => _setPressed(false) : null,
-        onTap: enabled ? invoke : null,
-        child: ColoredBox(
-          color: _pressed ? design.fill : const Color(0x00000000),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 11,
-                ),
-                child: Text(
-                  action.label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontSize: 17,
-                    height: 22 / 17,
-                    fontWeight: action.isDefault
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                    color: color,
+      child: FocusableActionDetector(
+        autofocus: action.autofocus,
+        enabled: enabled,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              invoke();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (_) => _setPressed(true) : null,
+          onTapUp: enabled ? (_) => _setPressed(false) : null,
+          onTapCancel: enabled ? () => _setPressed(false) : null,
+          onTap: enabled ? invoke : null,
+          child: ColoredBox(
+            color: _pressed ? design.fill : const Color(0x00000000),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 11,
+                  ),
+                  child: Text(
+                    action.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: (theme.textTheme.bodyLarge ??
+                            const TextStyle(fontSize: 17, height: 22 / 17))
+                        .copyWith(
+                      fontWeight:
+                          action.isDefault ? FontWeight.w600 : FontWeight.w400,
+                      color: color,
+                    ),
                   ),
                 ),
               ),

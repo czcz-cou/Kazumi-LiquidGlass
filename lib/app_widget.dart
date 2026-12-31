@@ -13,8 +13,10 @@ import 'package:window_manager/window_manager.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/exit_confirmation_dialog.dart';
 import 'package:kazumi/bean/settings/theme_provider.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/navigation.dart';
 import 'package:kazumi/utils/device.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 class AppWidget extends StatefulWidget {
   const AppWidget({super.key});
@@ -35,6 +37,8 @@ class _AppWidgetState extends State<AppWidget>
     trayManager.addListener(this);
     windowManager.addListener(this);
     WidgetsBinding.instance.addObserver(this);
+    // Warm the native haptic generators once the engine is ready.
+    KazumiHaptics.prepare();
     _initializePlatformIntegrations();
   }
 
@@ -185,21 +189,31 @@ class _AppWidgetState extends State<AppWidget>
   @override
   Widget build(BuildContext context) {
     final ThemeProvider themeProvider = context.watch<ThemeProvider>();
+    // Liquid Glass is an iOS design: the setting can turn it off (falling back
+    // to opaque chrome) and native UiKitView bridges additionally require
+    // iOS 26+. Other platforms never receive an enabling scope.
+    final liquidGlass = isLiquidGlassHostPlatform &&
+        themeProvider.liquidGlassEnabled;
 
-    return MaterialApp.router(
-      title: "Kazumi",
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [
-        Locale.fromSubtags(
-            languageCode: 'zh', scriptCode: 'Hans', countryCode: "CN")
-      ],
-      locale: const Locale.fromSubtags(
-          languageCode: 'zh', scriptCode: 'Hans', countryCode: "CN"),
-      theme: themeProvider.light,
-      darkTheme: themeProvider.dark,
-      themeMode: themeProvider.themeMode,
-      scaffoldMessengerKey: rootScaffoldMessengerKey,
-      routerConfig: ModularApp.routerConfigOf(context),
+    return LiquidGlassScope(
+      enabled: liquidGlass,
+      useNativeViews: liquidGlass,
+      nativeAvailable: isNativeLiquidGlassSupported,
+      child: MaterialApp.router(
+        title: "Kazumi",
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [
+          Locale.fromSubtags(
+              languageCode: 'zh', scriptCode: 'Hans', countryCode: "CN")
+        ],
+        locale: const Locale.fromSubtags(
+            languageCode: 'zh', scriptCode: 'Hans', countryCode: "CN"),
+        theme: themeProvider.light,
+        darkTheme: themeProvider.dark,
+        themeMode: themeProvider.themeMode,
+        scaffoldMessengerKey: rootScaffoldMessengerKey,
+        routerConfig: ModularApp.routerConfigOf(context),
+      ),
     );
   }
 }

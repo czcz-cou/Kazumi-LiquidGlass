@@ -130,7 +130,6 @@ class _CollectPageState extends State<CollectPage> with KazumiDialogOwner {
                   tooltip: '同步收藏',
                   label: '同步',
                   icon: syncIcon,
-                  sfSymbol: 'arrow.triangle.2.circlepath',
                   width: 96,
                   height: 40,
                   iconSize: 15,

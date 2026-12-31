@@ -44,6 +44,8 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
     final provider = context.watch<ThemeProvider>();
     final apple = usesAppleDesign(context);
     final oledEnhance = GStorage.getSetting(SettingsKeys.oledEnhance);
+    final liquidGlassEnabled =
+        GStorage.getSetting(SettingsKeys.liquidGlassEnabled);
     final useSystemFont = GStorage.getSetting(SettingsKeys.useSystemFont);
     final showWindowButton = GStorage.getSetting(SettingsKeys.showWindowButton);
     final trailingIcon = Icon(
@@ -109,6 +111,17 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
             value: Text(_schemeLabel(provider)),
             trailing: trailingIcon,
           ),
+          // Liquid Glass is iOS-only chrome: macOS shares the Apple design
+          // language but does not render glass surfaces, so the switch is
+          // offered where it actually takes effect.
+          if (Platform.isIOS)
+            SettingsTile.switchTile(
+              onToggle: (value) => _update(
+                  SettingsKeys.liquidGlassEnabled, value ?? !liquidGlassEnabled),
+              title: const Text('Liquid Glass 效果'),
+              description: const Text('关闭后使用不透明界面，需重启页面生效'),
+              initialValue: liquidGlassEnabled,
+            ),
         ],
       ),
       if (displayTiles.isNotEmpty)

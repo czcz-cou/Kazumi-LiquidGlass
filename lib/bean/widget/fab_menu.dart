@@ -78,7 +78,6 @@ class _FabMenuState extends State<FabMenu> {
         return LiquidGlassCapsuleButton(
           tooltip: widget.tooltip,
           icon: Icons.add_rounded,
-          sfSymbol: 'plus',
           width: 56,
           height: 56,
           iconSize: 24,
