@@ -26,7 +26,12 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
 
   /// The shell sits at the bottom of the root stack and stays mounted while
   /// other pages cover it, so it publishes that state for its subtree.
-  bool _isCovered = false;
+  ///
+  /// Held in a notifier rather than widget state: flipping it with `setState`
+  /// rebuilt the whole shell (Scaffold, tab bar, outlet) on the very frame a
+  /// pushed page's transition starts (and again on pop), adding work to the
+  /// first transition frame. Only [RouteVisibility] and its dependents react.
+  final ValueNotifier<bool> _covered = ValueNotifier<bool>(false);
 
   @override
   void didUpdateWidget(covariant ScaffoldMenu oldWidget) {
@@ -48,6 +53,7 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
   @override
   void dispose() {
     rootRouteObserver.unsubscribe(this);
+    _covered.dispose();
     super.dispose();
   }
 
@@ -58,10 +64,10 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
   void didPopNext() => _setCovered(false);
 
   void _setCovered(bool value) {
-    if (!mounted || _isCovered == value) {
+    if (!mounted) {
       return;
     }
-    setState(() => _isCovered = value);
+    _covered.value = value;
   }
 
   void _selectDestination(int index) {
@@ -101,8 +107,12 @@ class _ScaffoldMenu extends State<ScaffoldMenu> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    return RouteVisibility(
-      isCovered: _isCovered,
+    return ValueListenableBuilder<bool>(
+      valueListenable: _covered,
+      builder: (context, covered, child) => RouteVisibility(
+        isCovered: covered,
+        child: child!,
+      ),
       child: PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
