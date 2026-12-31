@@ -79,7 +79,6 @@ class _EmptyHistoryRepository implements ISearchHistoryRepository {
 void main() {
   final appleLight = KazumiAppleTheme.build(
     brightness: Brightness.light,
-    seedColor: Colors.green,
   ).copyWith(platform: TargetPlatform.iOS);
 
   late Directory directory;

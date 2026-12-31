@@ -29,28 +29,19 @@ class MyAppleView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final design = KazumiDesignTokens.of(context);
-    final brightness = Theme.of(context).brightness;
-    final dark = brightness == Brightness.dark;
+    final palette = design.palette;
     final bottomInset = isLiquidGlassEnabled(context)
         ? MediaQuery.paddingOf(context).bottom
         : 0.0;
 
-    Color systemColor(Color light, Color darkColor) => dark ? darkColor : light;
-
-    final blue = systemColor(
-        AppleSystemColors.systemBlue, const Color(0xFF0A84FF));
-    final green = systemColor(
-        AppleSystemColors.systemGreen, const Color(0xFF30D158));
-    final orange = systemColor(
-        AppleSystemColors.systemOrange, const Color(0xFFFF9F0A));
-    final indigo = systemColor(
-        AppleSystemColors.systemIndigo, const Color(0xFF5E5CE6));
-    final purple = systemColor(
-        AppleSystemColors.systemPurple, const Color(0xFFBF5AF2));
-    final teal = systemColor(
-        AppleSystemColors.systemTeal, const Color(0xFF40C8E0));
-    final gray = systemColor(
-        const Color(0xFF8E8E93), const Color(0xFF98989D));
+    // System accent colors resolved for the active appearance/contrast.
+    final blue = palette.systemBlue;
+    final green = palette.systemGreen;
+    final orange = palette.systemOrange;
+    final indigo = palette.systemIndigo;
+    final purple = palette.systemPurple;
+    final teal = palette.systemTeal;
+    final gray = palette.systemGray;
 
     return Center(
       child: ConstrainedBox(
@@ -288,11 +279,9 @@ class _StatsCard extends StatelessWidget {
             children: [
               Text(
                 '$total',
-                style: theme.textTheme.displayMedium?.copyWith(
-                  fontSize: 34,
+                style: theme.textTheme.displayLarge?.copyWith(
                   height: 1.1,
                   letterSpacing: -0.6,
-                  fontWeight: FontWeight.w700,
                   color: theme.colorScheme.onSurface,
                 ),
               ),
@@ -308,9 +297,14 @@ class _StatsCard extends StatelessWidget {
           const SizedBox(height: 12),
           // A fixed height bounds the stretched day-bar row; the card lives in
           // an unbounded SliverToBoxAdapter, so minHeight alone would forward
-          // infinite height constraints to the Row's children.
+          // infinite height constraints to the Row's children. The height
+          // grows with Dynamic Type so the two caption rows above and below
+          // the bars keep full-size labels instead of clipping them.
           SizedBox(
-            height: 86,
+            height:
+                86 +
+                math.max(0.0, MediaQuery.textScalerOf(context).scale(11) - 11) *
+                    2,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 6,
@@ -333,11 +327,7 @@ class _StatsCard extends StatelessWidget {
 }
 
 class _DayBar extends StatelessWidget {
-  const _DayBar({
-    required this.day,
-    required this.most,
-    required this.today,
-  });
+  const _DayBar({required this.day, required this.most, required this.today});
 
   final WatchedDay day;
   final int most;
@@ -356,15 +346,17 @@ class _DayBar extends StatelessWidget {
       excludeSemantics: true,
       child: Column(
         children: [
-          Text(
-            '${day.episodes}',
-            maxLines: 1,
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontSize: 11,
-              color: day.episodes == 0
-                  ? design.tertiaryLabel
-                  : (today ? primary : design.secondaryLabel),
-              fontWeight: today ? FontWeight.w600 : FontWeight.w500,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${day.episodes}',
+              maxLines: 1,
+              style: AppleTextStyles.caption2.copyWith(
+                color: day.episodes == 0
+                    ? design.tertiaryLabel
+                    : (today ? primary : design.secondaryLabel),
+                fontWeight: today ? FontWeight.w600 : FontWeight.w500,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -406,9 +398,10 @@ class _DayBar extends StatelessWidget {
             child: Text(
               label,
               maxLines: 1,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 11,
-                color: today ? theme.colorScheme.onSurface : design.secondaryLabel,
+              style: AppleTextStyles.caption2.copyWith(
+                color: today
+                    ? theme.colorScheme.onSurface
+                    : design.secondaryLabel,
                 fontWeight: today ? FontWeight.w600 : FontWeight.w500,
               ),
             ),

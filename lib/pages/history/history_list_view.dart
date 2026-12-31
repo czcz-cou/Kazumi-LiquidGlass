@@ -241,9 +241,10 @@ class _HistoryListViewState extends State<HistoryListView> {
       width: double.infinity,
       child: CupertinoSlidingSegmentedControl<HistorySourceFilter>(
         groupValue: _source,
-        backgroundColor:
-            dark ? const Color(0x3D787880) : const Color(0x1F787880),
-        thumbColor: dark ? const Color(0xFF636366) : const Color(0xFFFFFFFF),
+        backgroundColor: design.tertiaryFill,
+        thumbColor: dark
+            ? design.palette.systemGray2
+            : design.palette.systemBackground,
         padding: const EdgeInsets.all(2),
         onValueChanged: (value) {
           if (value == null || value == _source) return;
@@ -256,8 +257,7 @@ class _HistoryListViewState extends State<HistoryListView> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Text(
                 source.label,
-                style: TextStyle(
-                  fontSize: 13,
+                style: AppleTextStyles.footnoteMedium.copyWith(
                   fontWeight:
                       _source == source ? FontWeight.w600 : FontWeight.w500,
                   color: _source == source

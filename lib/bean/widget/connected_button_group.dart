@@ -129,8 +129,7 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontSize: 13,
+              style: theme.textTheme.labelSmall?.copyWith(
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 color: color,
               ),
@@ -250,8 +249,8 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
     final visualHeight = height - _gutter * 2;
     final track = design.tertiaryFill;
     final thumbColor = theme.brightness == Brightness.dark
-        ? const Color(0xFF636366)
-        : const Color(0xFFFFFFFF);
+        ? design.palette.systemGray2
+        : design.palette.systemBackground;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 220);

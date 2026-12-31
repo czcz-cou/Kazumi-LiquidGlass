@@ -1,11 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import 'package:kazumi/bean/widget/expressive_motion.dart';
-
-const double _itemExtent = 52;
+import 'package:kazumi/utils/apple_design.dart';
 
 // The wheel wraps by repeating the options over a list long enough that its
 // ends are never reached.
@@ -29,9 +30,36 @@ class ScrollField extends StatefulWidget {
   final ValueChanged<int> onChanged;
 
   static const double height = 120;
+  static const double baseItemExtent = 52;
 
-  /// Display type no longer fits the fixed slots beyond this text scale.
-  static const double maxTextScaleFactor = 1.3;
+  /// Legacy clamp kept for non-Apple platforms so their appearance stays
+  /// unchanged; Apple platforms follow Dynamic Type without clamping.
+  static const double legacyMaxTextScaleFactor = 1.3;
+
+  /// How far the wheel slot grows with Dynamic Type relative to the theme's
+  /// display-large size. At the default text size this is always 1.0, so the
+  /// wheel is unchanged; non-Apple platforms stay at the fixed 120 pt wheel.
+  static double _scaleFactor(BuildContext context) {
+    if (!usesAppleDesign(context)) return 1.0;
+    final scaler = MediaQuery.textScalerOf(context);
+    final fontSize = Theme.of(context).textTheme.displayLarge?.fontSize ?? 57;
+    return math.max(1.0, scaler.scale(fontSize) / fontSize);
+  }
+
+  static double extentFor(BuildContext context) =>
+      baseItemExtent * _scaleFactor(context);
+
+  static double widthFor(BuildContext context) {
+    if (!usesAppleDesign(context)) return 100.0;
+    final scaler = MediaQuery.textScalerOf(context);
+    final fontSize = Theme.of(context).textTheme.displayLarge?.fontSize ?? 57;
+    return math.max(100.0, scaler.scale(fontSize) * 1.35);
+  }
+
+  /// Wheel height for the current text size: the same three-row window, with
+  /// every row scaled so digits are never clipped.
+  static double heightFor(BuildContext context) =>
+      math.max(height, extentFor(context) * 2);
 
   @override
   State<ScrollField> createState() => _ScrollFieldState();
@@ -45,6 +73,7 @@ class _ScrollFieldState extends State<ScrollField> {
   /// accumulate instead of restarting from the page under the center.
   int? _scrollTarget;
   bool _showFocusRing = false;
+  double _extent = ScrollField.baseItemExtent;
 
   @override
   void initState() {
@@ -52,8 +81,23 @@ class _ScrollFieldState extends State<ScrollField> {
     const middle = _pageCount ~/ 2;
     _currentPage = ValueNotifier<int>(middle - middle % widget.itemCount);
     _controller = ScrollController(
-      initialScrollOffset: _currentPage.value * _itemExtent,
+      initialScrollOffset: _currentPage.value * _extent,
     )..addListener(_handleScroll);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final extent = ScrollField.extentFor(context);
+    if (extent == _extent) return;
+    final page = _currentPage.value;
+    _extent = extent;
+    // Keep the same option centered after the slot height changes with the
+    // user's text size.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      _controller.jumpTo(page * _extent);
+    });
   }
 
   @override
@@ -68,14 +112,14 @@ class _ScrollFieldState extends State<ScrollField> {
   }
 
   void _handleScroll() {
-    final page = (_controller.offset / _itemExtent).round();
+    final page = (_controller.offset / _extent).round();
     if (page == _currentPage.value) return;
     _currentPage.value = page;
     widget.onChanged(page % widget.itemCount);
   }
 
   void _scrollToPage(int page) {
-    final offset = page * _itemExtent;
+    final offset = page * _extent;
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.jumpTo(offset);
       return;
@@ -83,13 +127,13 @@ class _ScrollFieldState extends State<ScrollField> {
     _scrollTarget = page;
     _controller
         .animateTo(
-      offset,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
-    )
+          offset,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+        )
         .whenComplete(() {
-      if (_scrollTarget == page) _scrollTarget = null;
-    });
+          if (_scrollTarget == page) _scrollTarget = null;
+        });
   }
 
   void _step(int delta) {
@@ -100,6 +144,8 @@ class _ScrollFieldState extends State<ScrollField> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final scrollBehavior = ScrollConfiguration.of(context);
+    final height = ScrollField.heightFor(context);
+    final width = ScrollField.widthFor(context);
 
     final wheel = ScrollConfiguration(
       behavior: scrollBehavior.copyWith(
@@ -109,11 +155,9 @@ class _ScrollFieldState extends State<ScrollField> {
       ),
       child: ListView.builder(
         controller: _controller,
-        physics: const _ScrollFieldPhysics(),
-        padding: const EdgeInsets.symmetric(
-          vertical: (ScrollField.height - _itemExtent) / 2,
-        ),
-        itemExtent: _itemExtent,
+        physics: _ScrollFieldPhysics(extent: _extent),
+        padding: EdgeInsets.symmetric(vertical: (height - _extent) / 2),
+        itemExtent: _extent,
         itemCount: _pageCount,
         itemBuilder: (context, page) {
           return GestureDetector(
@@ -134,8 +178,8 @@ class _ScrollFieldState extends State<ScrollField> {
     );
 
     return SizedBox(
-      width: 100,
-      height: ScrollField.height,
+      width: width,
+      height: height,
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.arrowUp): () => _step(-1),
@@ -169,10 +213,12 @@ class _ScrollFieldState extends State<ScrollField> {
                       ? BorderSide(color: colors.secondary, width: 3)
                       : BorderSide.none,
                 ),
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: ScrollField.maxTextScaleFactor,
-                  child: wheel,
-                ),
+                child: usesAppleDesign(context)
+                    ? wheel
+                    : MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: ScrollField.legacyMaxTextScaleFactor,
+                        child: wheel,
+                      ),
               ),
             ),
           ),
@@ -230,7 +276,9 @@ class _ScrollFieldItem extends StatelessWidget {
 
 /// Lets a fling keep its momentum and lands it exactly on an item.
 class _ScrollFieldPhysics extends ScrollPhysics {
-  const _ScrollFieldPhysics({super.parent});
+  const _ScrollFieldPhysics({required this.extent, super.parent});
+
+  final double extent;
 
   // Critically damped, as stiff as the Compose pager snap.
   static final SpringDescription _snapSpring =
@@ -238,7 +286,7 @@ class _ScrollFieldPhysics extends ScrollPhysics {
 
   @override
   _ScrollFieldPhysics applyTo(ScrollPhysics? ancestor) {
-    return _ScrollFieldPhysics(parent: buildParent(ancestor));
+    return _ScrollFieldPhysics(extent: extent, parent: buildParent(ancestor));
   }
 
   @override
@@ -246,7 +294,7 @@ class _ScrollFieldPhysics extends ScrollPhysics {
     ScrollMetrics position,
     double velocity,
   ) {
-    double snap(double pixels) => (pixels / _itemExtent).round() * _itemExtent;
+    double snap(double pixels) => (pixels / extent).round() * extent;
 
     final natural = super.createBallisticSimulation(position, velocity);
     final target = snap(natural?.x(double.infinity) ?? position.pixels);

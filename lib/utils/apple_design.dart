@@ -6,6 +6,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import 'package:kazumi/utils/system_colors.dart';
+
+export 'package:kazumi/utils/system_colors.dart'
+    show AppleColorSet, AppleSystemPalette;
+
 /// Whether this host should render Kazumi's Apple (iOS HIG) design language.
 bool get isAppleDesignPlatform =>
     !kIsWeb && (Platform.isIOS || Platform.isMacOS);
@@ -26,143 +31,6 @@ bool usesAppleTouchUI(BuildContext context) =>
     usesAppleDesign(context) &&
     Theme.of(context).platform != TargetPlatform.macOS;
 
-/// Apple Human Interface Guidelines system colors.
-///
-/// Values mirror the HIG Color reference (iOS 18+ / iOS 26) in sRGB. Opaque
-/// labels are pre-composited over their expected backgrounds because Flutter
-/// paints text without the system's vibrancy blending.
-abstract final class AppleSystemColors {
-  // Light
-  static const Color lightLabel = Color(0xFF000000);
-  static const Color lightSecondaryLabel = Color(0x993C3C43);
-  static const Color lightTertiaryLabel = Color(0x4D3C3C43);
-  static const Color lightQuaternaryLabel = Color(0x2E3C3C43);
-  static const Color lightSeparator = Color(0x4A3C3C43);
-  static const Color lightOpaqueSeparator = Color(0xFFC6C6C8);
-  static const Color lightSystemBackground = Color(0xFFFFFFFF);
-  static const Color lightSecondarySystemBackground = Color(0xFFF2F2F7);
-  static const Color lightTertiarySystemBackground = Color(0xFFFFFFFF);
-  static const Color lightGroupedBackground = Color(0xFFF2F2F7);
-  static const Color lightSecondaryGroupedBackground = Color(0xFFFFFFFF);
-  static const Color lightTertiaryGroupedBackground = Color(0xFFF2F2F7);
-  static const Color lightFill = Color(0x33787880);
-  static const Color lightSecondaryFill = Color(0x29787880);
-  static const Color lightTertiaryFill = Color(0x1F787880);
-  static const Color lightQuaternaryFill = Color(0x14787880);
-
-  // Dark
-  static const Color darkLabel = Color(0xFFFFFFFF);
-  static const Color darkSecondaryLabel = Color(0x99EBEBF5);
-  static const Color darkTertiaryLabel = Color(0x4DEBEBF5);
-  static const Color darkQuaternaryLabel = Color(0x2EEBEBF5);
-  static const Color darkSeparator = Color(0xA6545458);
-  static const Color darkOpaqueSeparator = Color(0xFF38383A);
-  static const Color darkSystemBackground = Color(0xFF000000);
-  static const Color darkSecondarySystemBackground = Color(0xFF1C1C1E);
-  static const Color darkTertiarySystemBackground = Color(0xFF2C2C2E);
-  static const Color darkGroupedBackground = Color(0xFF000000);
-  static const Color darkSecondaryGroupedBackground = Color(0xFF1C1C1E);
-  static const Color darkTertiaryGroupedBackground = Color(0xFF2C2C2E);
-  static const Color darkFill = Color(0x5C787880);
-  static const Color darkSecondaryFill = Color(0x52787880);
-  static const Color darkTertiaryFill = Color(0x3D787880);
-  static const Color darkQuaternaryFill = Color(0x2E787880);
-
-  // System accents (light / dark pairs)
-  static const Color systemBlue = Color(0xFF007AFF);
-  static const Color systemGreen = Color(0xFF34C759);
-  static const Color systemTeal = Color(0xFF30B0C7);
-  static const Color systemIndigo = Color(0xFF5856D6);
-  static const Color systemPurple = Color(0xFFAF52DE);
-  static const Color systemPink = Color(0xFFFF2D55);
-  static const Color systemYellow = Color(0xFFFFCC00);
-  static const Color systemOrange = Color(0xFFFF9500);
-  static const Color systemRed = Color(0xFFFF3B30);
-
-  static Color label(Brightness brightness) =>
-      brightness == Brightness.dark ? darkLabel : lightLabel;
-
-  static Color secondaryLabel(Brightness brightness) =>
-      brightness == Brightness.dark ? darkSecondaryLabel : lightSecondaryLabel;
-
-  static Color tertiaryLabel(Brightness brightness) =>
-      brightness == Brightness.dark ? darkTertiaryLabel : lightTertiaryLabel;
-
-  static Color quaternaryLabel(Brightness brightness) =>
-      brightness == Brightness.dark ? darkQuaternaryLabel : lightQuaternaryLabel;
-
-  static Color separator(Brightness brightness) =>
-      brightness == Brightness.dark ? darkSeparator : lightSeparator;
-
-  static Color opaqueSeparator(Brightness brightness) =>
-      brightness == Brightness.dark
-          ? darkOpaqueSeparator
-          : lightOpaqueSeparator;
-
-  static Color systemBackground(Brightness brightness) =>
-      brightness == Brightness.dark
-          ? darkSystemBackground
-          : lightSystemBackground;
-
-  static Color secondarySystemBackground(Brightness brightness) =>
-      brightness == Brightness.dark
-          ? darkSecondarySystemBackground
-          : lightSecondarySystemBackground;
-
-  static Color groupedBackground(Brightness brightness) =>
-      brightness == Brightness.dark
-          ? darkGroupedBackground
-          : lightGroupedBackground;
-
-  static Color secondaryGroupedBackground(Brightness brightness) =>
-      brightness == Brightness.dark
-          ? darkSecondaryGroupedBackground
-          : lightSecondaryGroupedBackground;
-
-  static Color fill(Brightness brightness) =>
-      brightness == Brightness.dark ? darkFill : lightFill;
-
-  static Color secondaryFill(Brightness brightness) =>
-      brightness == Brightness.dark ? darkSecondaryFill : lightSecondaryFill;
-
-  static Color tertiaryFill(Brightness brightness) =>
-      brightness == Brightness.dark ? darkTertiaryFill : lightTertiaryFill;
-
-  static Color quaternaryFill(Brightness brightness) =>
-      brightness == Brightness.dark ? darkQuaternaryFill : lightQuaternaryFill;
-}
-
-/// Maps Kazumi's Material seed presets onto Apple's system accents so the
-/// default green and the theme picker read as native iOS colors.
-const Map<int, (Color light, Color dark)> _appleAccentPresets = {
-  0xFF4CAF50: (AppleSystemColors.systemGreen, Color(0xFF30D158)),
-  0xFF009688: (AppleSystemColors.systemTeal, Color(0xFF40C8E0)),
-  0xFF2196F3: (AppleSystemColors.systemBlue, Color(0xFF0A84FF)),
-  0xFF3F51B5: (AppleSystemColors.systemIndigo, Color(0xFF5E5CE6)),
-  0xFF6750A4: (AppleSystemColors.systemPurple, Color(0xFFBF5AF2)),
-  0xFFE91E63: (AppleSystemColors.systemPink, Color(0xFFFF375F)),
-  0xFFF44336: (AppleSystemColors.systemRed, Color(0xFFFF453A)),
-  0xFFFFEB3B: (AppleSystemColors.systemYellow, Color(0xFFFFD60A)),
-  0xFFFF9800: (AppleSystemColors.systemOrange, Color(0xFFFF9F0A)),
-  0xFFFF5722: (Color(0xFFFF6B22), Color(0xFFFF7A1A)),
-};
-
-/// Resolves a user seed into the Apple accent used for this brightness.
-Color appleAccentFor(Color seed, Brightness brightness) {
-  final preset = _appleAccentPresets[seed.toARGB32()];
-  if (preset != null) {
-    return brightness == Brightness.dark ? preset.$2 : preset.$1;
-  }
-  if (brightness == Brightness.dark) {
-    return seed.computeLuminance() < 0.32
-        ? Color.lerp(seed, const Color(0xFFFFFFFF), 0.28)!
-        : seed;
-  }
-  return seed.computeLuminance() > 0.72
-      ? Color.lerp(seed, const Color(0xFF000000), 0.18)!
-      : seed;
-}
-
 /// WCAG 2.1 contrast ratio between two opaque colors.
 double appleContrastRatio(Color a, Color b) {
   final la = a.computeLuminance();
@@ -172,106 +40,182 @@ double appleContrastRatio(Color a, Color b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/// Returns [accent] adjusted toward black or white until it reaches
-/// [minRatio] contrast against [background].
-///
-/// Apple's semantic system accents are tuned for large glyphs and filled
-/// controls; painted as body text or toolbar labels on light surfaces they
-/// fall well below WCAG AA (systemGreen on white is ~1.9:1). Foregrounds use
-/// this accessible variant while fills keep the brand accent.
-Color appleAccessibleAccent(
-  Color accent,
-  Color background, {
-  double minRatio = 4.5,
-}) {
-  if (appleContrastRatio(accent, background) >= minRatio) return accent;
-  final backgroundIsLight = background.computeLuminance() > 0.5;
-  final target =
-      backgroundIsLight ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
-  var low = 0.0;
-  var high = 1.0;
-  var best = target;
-  for (var i = 0; i < 14; i++) {
-    final mid = (low + high) / 2;
-    final candidate = Color.lerp(accent, target, mid)!;
-    if (appleContrastRatio(candidate, background) >= minRatio) {
-      best = candidate;
-      high = mid;
-    } else {
-      low = mid;
-    }
-  }
-  return best;
-}
-
 /// Text color that stays legible on top of [background].
 Color appleContrastingColor(Color background) =>
     ThemeData.estimateBrightnessForColor(background) == Brightness.dark
-        ? const Color(0xFFFFFFFF)
-        : const Color(0xFF000000);
+    ? const Color(0xFFFFFFFF)
+    : const Color(0xFF000000);
 
-/// [appleAccessibleAccent] that stays readable on every listed [backgrounds].
+/// Apple's SF Pro text styles (HIG Typography, default "Large" Dynamic Type
+/// sizes).
 ///
-/// Accents are painted on both inset cards and the grouped page background;
-/// adjusting against the harder of the two guarantees contrast everywhere.
-Color _appleAccessibleAccentOn(
-  Color accent,
-  List<Color> backgrounds,
-  double minRatio,
-) {
-  var candidate = accent;
-  for (var pass = 0; pass < 2; pass++) {
-    for (final background in backgrounds) {
-      candidate = appleAccessibleAccent(
-        candidate,
-        background,
-        minRatio: minRatio,
-      );
-    }
-  }
-  return candidate;
+/// Sizes, line heights and tracking mirror UIKit's text styles. Widgets that
+/// need a specific SF style read these directly instead of hard-coding sizes;
+/// scaling still comes from the ambient [MediaQuery] text scaler, so every
+/// style participates in Dynamic Type.
+abstract final class AppleTextStyles {
+  static const TextStyle largeTitle = TextStyle(
+    fontSize: 34,
+    height: 41 / 34,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.4,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle largeTitleEmphasized = TextStyle(
+    fontSize: 34,
+    height: 41 / 34,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.4,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle title1 = TextStyle(
+    fontSize: 28,
+    height: 34 / 28,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.36,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle title2 = TextStyle(
+    fontSize: 22,
+    height: 28 / 22,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.35,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle title3 = TextStyle(
+    fontSize: 20,
+    height: 25 / 20,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.38,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle title3Emphasized = TextStyle(
+    fontSize: 20,
+    height: 25 / 20,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.38,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle headline = TextStyle(
+    fontSize: 17,
+    height: 22 / 17,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.41,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle body = TextStyle(
+    fontSize: 17,
+    height: 22 / 17,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.41,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle bodyEmphasized = TextStyle(
+    fontSize: 17,
+    height: 22 / 17,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.41,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle callout = TextStyle(
+    fontSize: 16,
+    height: 21 / 16,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.32,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle subheadline = TextStyle(
+    fontSize: 15,
+    height: 20 / 15,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.24,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle subheadlineEmphasized = TextStyle(
+    fontSize: 15,
+    height: 20 / 15,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.24,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle subheadlineMedium = TextStyle(
+    fontSize: 15,
+    height: 20 / 15,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.24,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle footnote = TextStyle(
+    fontSize: 13,
+    height: 18 / 13,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.08,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle footnoteMedium = TextStyle(
+    fontSize: 13,
+    height: 18 / 13,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.08,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle caption1 = TextStyle(
+    fontSize: 12,
+    height: 16 / 12,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle caption2 = TextStyle(
+    fontSize: 11,
+    height: 13 / 11,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.07,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
 }
 
-/// Apple's Dynamic Type ramp mapped onto Material's [TextTheme] slots.
-TextTheme appleTextTheme() {
-  TextStyle style(
-    double size,
-    double lineHeight,
-    FontWeight weight, [
-    double tracking = 0,
-  ]) =>
-      TextStyle(
-        fontSize: size,
-        height: lineHeight / size,
-        fontWeight: weight,
-        letterSpacing: tracking,
-        leadingDistribution: TextLeadingDistribution.even,
-      );
+/// Apple's SF Pro ramp mapped onto Material's [TextTheme] slots.
+///
+/// [boldText] mirrors the iOS "Bold Text" accessibility setting (emphasized
+/// weights bump one step); sizes stay untouched so Dynamic Type still scales
+/// them from the ambient text scaler.
+TextTheme appleTextTheme({bool boldText = false}) {
+  TextStyle styleOf(TextStyle base) {
+    if (!boldText) return base;
+    final weight = base.fontWeight ?? FontWeight.w400;
+    final bumped = switch (weight) {
+      FontWeight.w400 || FontWeight.w500 => FontWeight.w600,
+      FontWeight.w600 => FontWeight.w700,
+      _ => weight,
+    };
+    return base.copyWith(fontWeight: bumped);
+  }
 
   return TextTheme(
-    // Large Title / Title 1 / Title 2
-    displayLarge: style(34, 41, FontWeight.w700, -0.4),
-    displayMedium: style(28, 34, FontWeight.w700, -0.3),
-    displaySmall: style(34, 41, FontWeight.w700, -0.4),
-    headlineLarge: style(28, 34, FontWeight.w700, -0.3),
-    headlineMedium: style(22, 28, FontWeight.w700, -0.2),
-    // Title 3 / Headline / Subheadline
-    headlineSmall: style(20, 25, FontWeight.w600, -0.1),
-    titleLarge: style(20, 25, FontWeight.w600),
-    titleMedium: style(17, 22, FontWeight.w600),
-    titleSmall: style(15, 20, FontWeight.w600),
-    // Body / Callout / Subheadline / Footnote
-    bodyLarge: style(17, 22, FontWeight.w400),
-    bodyMedium: style(15, 20, FontWeight.w400),
-    bodySmall: style(13, 18, FontWeight.w400),
-    // Buttons & labels
-    labelLarge: style(17, 22, FontWeight.w600),
-    labelMedium: style(15, 20, FontWeight.w500),
-    labelSmall: style(13, 18, FontWeight.w500),
+    displayLarge: styleOf(AppleTextStyles.largeTitleEmphasized),
+    displayMedium: styleOf(AppleTextStyles.title1),
+    displaySmall: styleOf(AppleTextStyles.title2),
+    headlineLarge: styleOf(AppleTextStyles.title2),
+    headlineMedium: styleOf(AppleTextStyles.title3Emphasized),
+    headlineSmall: styleOf(AppleTextStyles.title3Emphasized),
+    titleLarge: styleOf(AppleTextStyles.headline),
+    titleMedium: styleOf(AppleTextStyles.headline),
+    titleSmall: styleOf(AppleTextStyles.subheadlineEmphasized),
+    bodyLarge: styleOf(AppleTextStyles.body),
+    bodyMedium: styleOf(AppleTextStyles.subheadline),
+    bodySmall: styleOf(AppleTextStyles.footnote),
+    labelLarge: styleOf(AppleTextStyles.bodyEmphasized),
+    labelMedium: styleOf(AppleTextStyles.subheadlineMedium),
+    labelSmall: styleOf(AppleTextStyles.footnoteMedium),
   );
 }
 
 /// Semantic design tokens shared by Kazumi's Apple-styled widgets.
+///
+/// Every colour is read from [AppleColorSet] (iOS semantic dynamic colours),
+/// so light mode, dark mode and increased contrast come from one palette
+/// instead of per-widget hex values.
 ///
 /// On non-Apple platforms [KazumiDesignTokens.of] derives fallback values from
 /// the Material [ColorScheme], so widgets can always read tokens.
@@ -279,17 +223,7 @@ TextTheme appleTextTheme() {
 class KazumiDesignTokens extends ThemeExtension<KazumiDesignTokens> {
   const KazumiDesignTokens({
     required this.apple,
-    required this.secondaryLabel,
-    required this.tertiaryLabel,
-    required this.quaternaryLabel,
-    required this.separator,
-    required this.opaqueSeparator,
-    required this.groupedBackground,
-    required this.cardBackground,
-    required this.fill,
-    required this.secondaryFill,
-    required this.tertiaryFill,
-    required this.quaternaryFill,
+    required this.palette,
     this.pageInset = 16,
     this.sectionSpacing = 28,
     this.cardRadius = 16,
@@ -297,37 +231,49 @@ class KazumiDesignTokens extends ThemeExtension<KazumiDesignTokens> {
     this.sheetRadius = 32,
   });
 
-  /// Kazumi's Apple design tokens for [brightness].
-  factory KazumiDesignTokens.apple({required Brightness brightness}) {
-    final card = AppleSystemColors.secondaryGroupedBackground(brightness);
-    return KazumiDesignTokens(
-      apple: true,
-      secondaryLabel: AppleSystemColors.secondaryLabel(brightness),
-      tertiaryLabel: AppleSystemColors.tertiaryLabel(brightness),
-      quaternaryLabel: AppleSystemColors.quaternaryLabel(brightness),
-      separator: AppleSystemColors.separator(brightness),
-      opaqueSeparator: AppleSystemColors.opaqueSeparator(brightness),
-      groupedBackground: AppleSystemColors.groupedBackground(brightness),
-      cardBackground: card,
-      fill: AppleSystemColors.fill(brightness),
-      secondaryFill: AppleSystemColors.secondaryFill(brightness),
-      tertiaryFill: AppleSystemColors.tertiaryFill(brightness),
-      quaternaryFill: AppleSystemColors.quaternaryFill(brightness),
-    );
-  }
+  /// Kazumi's Apple design tokens for [brightness] via the active system
+  /// palette (UIKit colors on iOS, Cupertino fallback elsewhere).
+  factory KazumiDesignTokens.apple({
+    required Brightness brightness,
+    bool highContrast = false,
+  }) => KazumiDesignTokens(
+    apple: true,
+    palette: AppleSystemPalette.current.resolve(
+      brightness,
+      highContrast: highContrast,
+    ),
+  );
 
   final bool apple;
-  final Color secondaryLabel;
-  final Color tertiaryLabel;
-  final Color quaternaryLabel;
-  final Color separator;
-  final Color opaqueSeparator;
-  final Color groupedBackground;
-  final Color cardBackground;
-  final Color fill;
-  final Color secondaryFill;
-  final Color tertiaryFill;
-  final Color quaternaryFill;
+  final AppleColorSet palette;
+
+  // Foreground semantics.
+  Color get label => palette.label;
+  Color get secondaryLabel => palette.secondaryLabel;
+  Color get tertiaryLabel => palette.tertiaryLabel;
+  Color get quaternaryLabel => palette.quaternaryLabel;
+  Color get placeholderText => palette.placeholderText;
+  Color get separator => palette.separator;
+  Color get opaqueSeparator => palette.opaqueSeparator;
+  Color get link => palette.link;
+
+  // Background semantics.
+  Color get groupedBackground => palette.systemGroupedBackground;
+  Color get cardBackground => palette.secondarySystemGroupedBackground;
+  Color get systemBackground => palette.systemBackground;
+  Color get secondarySystemBackground => palette.secondarySystemBackground;
+  Color get tertiarySystemBackground => palette.tertiarySystemBackground;
+  Color get tertiaryGroupedBackground =>
+      palette.tertiarySystemGroupedBackground;
+
+  // Fill semantics.
+  Color get fill => palette.systemFill;
+  Color get secondaryFill => palette.secondarySystemFill;
+  Color get tertiaryFill => palette.tertiarySystemFill;
+  Color get quaternaryFill => palette.quaternarySystemFill;
+
+  /// The single accent colour of the Apple design language.
+  Color get accent => palette.systemBlue;
 
   /// Horizontal margin for grouped content.
   final double pageInset;
@@ -351,17 +297,10 @@ class KazumiDesignTokens extends ThemeExtension<KazumiDesignTokens> {
     final scheme = theme.colorScheme;
     return KazumiDesignTokens(
       apple: false,
-      secondaryLabel: scheme.onSurfaceVariant,
-      tertiaryLabel: scheme.onSurfaceVariant.withValues(alpha: 0.7),
-      quaternaryLabel: scheme.onSurfaceVariant.withValues(alpha: 0.5),
-      separator: scheme.outlineVariant,
-      opaqueSeparator: scheme.outline,
-      groupedBackground: theme.scaffoldBackgroundColor,
-      cardBackground: scheme.surfaceContainerLow,
-      fill: scheme.surfaceContainerHighest,
-      secondaryFill: scheme.surfaceContainerHigh,
-      tertiaryFill: scheme.surfaceContainer,
-      quaternaryFill: scheme.surfaceContainerLow,
+      palette: AppleColorSet.fromColorScheme(
+        scheme,
+        theme.scaffoldBackgroundColor,
+      ),
       cardRadius: 16,
     );
   }
@@ -390,17 +329,7 @@ class KazumiDesignTokens extends ThemeExtension<KazumiDesignTokens> {
   @override
   KazumiDesignTokens copyWith({
     bool? apple,
-    Color? secondaryLabel,
-    Color? tertiaryLabel,
-    Color? quaternaryLabel,
-    Color? separator,
-    Color? opaqueSeparator,
-    Color? groupedBackground,
-    Color? cardBackground,
-    Color? fill,
-    Color? secondaryFill,
-    Color? tertiaryFill,
-    Color? quaternaryFill,
+    AppleColorSet? palette,
     double? pageInset,
     double? sectionSpacing,
     double? cardRadius,
@@ -409,17 +338,7 @@ class KazumiDesignTokens extends ThemeExtension<KazumiDesignTokens> {
   }) {
     return KazumiDesignTokens(
       apple: apple ?? this.apple,
-      secondaryLabel: secondaryLabel ?? this.secondaryLabel,
-      tertiaryLabel: tertiaryLabel ?? this.tertiaryLabel,
-      quaternaryLabel: quaternaryLabel ?? this.quaternaryLabel,
-      separator: separator ?? this.separator,
-      opaqueSeparator: opaqueSeparator ?? this.opaqueSeparator,
-      groupedBackground: groupedBackground ?? this.groupedBackground,
-      cardBackground: cardBackground ?? this.cardBackground,
-      fill: fill ?? this.fill,
-      secondaryFill: secondaryFill ?? this.secondaryFill,
-      tertiaryFill: tertiaryFill ?? this.tertiaryFill,
-      quaternaryFill: quaternaryFill ?? this.quaternaryFill,
+      palette: palette ?? this.palette,
       pageInset: pageInset ?? this.pageInset,
       sectionSpacing: sectionSpacing ?? this.sectionSpacing,
       cardRadius: cardRadius ?? this.cardRadius,
@@ -436,18 +355,7 @@ class KazumiDesignTokens extends ThemeExtension<KazumiDesignTokens> {
     if (other is! KazumiDesignTokens) return this;
     return KazumiDesignTokens(
       apple: t < 0.5 ? apple : other.apple,
-      secondaryLabel: Color.lerp(secondaryLabel, other.secondaryLabel, t)!,
-      tertiaryLabel: Color.lerp(tertiaryLabel, other.tertiaryLabel, t)!,
-      quaternaryLabel: Color.lerp(quaternaryLabel, other.quaternaryLabel, t)!,
-      separator: Color.lerp(separator, other.separator, t)!,
-      opaqueSeparator: Color.lerp(opaqueSeparator, other.opaqueSeparator, t)!,
-      groupedBackground:
-          Color.lerp(groupedBackground, other.groupedBackground, t)!,
-      cardBackground: Color.lerp(cardBackground, other.cardBackground, t)!,
-      fill: Color.lerp(fill, other.fill, t)!,
-      secondaryFill: Color.lerp(secondaryFill, other.secondaryFill, t)!,
-      tertiaryFill: Color.lerp(tertiaryFill, other.tertiaryFill, t)!,
-      quaternaryFill: Color.lerp(quaternaryFill, other.quaternaryFill, t)!,
+      palette: AppleColorSet.lerp(palette, other.palette, t),
       pageInset: lerpDouble(pageInset, other.pageInset, t)!,
       sectionSpacing: lerpDouble(sectionSpacing, other.sectionSpacing, t)!,
       cardRadius: lerpDouble(cardRadius, other.cardRadius, t)!,
@@ -463,102 +371,89 @@ abstract final class KazumiAppleTheme {
     Radius.circular(14),
   );
 
-  static ColorScheme _colorScheme(Brightness brightness, Color accent) {
+  static ColorScheme _colorScheme(Brightness brightness, AppleColorSet c) {
     final dark = brightness == Brightness.dark;
-    final base = ColorScheme.fromSeed(
-      seedColor: accent,
-      brightness: brightness,
-    );
-    final label = AppleSystemColors.label(brightness);
-    final card = AppleSystemColors.secondaryGroupedBackground(brightness);
+    final resolvedAccent = c.systemBlue;
+    final onAccent = appleContrastingColor(resolvedAccent);
+    final card = c.secondarySystemGroupedBackground;
     final accentSoft = Color.alphaBlend(
-      accent.withValues(alpha: dark ? 0.24 : 0.14),
+      resolvedAccent.withValues(alpha: dark ? 0.24 : 0.14),
       card,
     );
-    final accentOnSoft = appleAccessibleAccent(accent, accentSoft);
-    final error = dark
-        ? const Color(0xFFFF453A)
-        : const Color(0xFFFF3B30);
-    return base.copyWith(
-      primary: accent,
-      onPrimary: appleContrastingColor(accent),
-      secondary: accent,
-      onSecondary: appleContrastingColor(accent),
-      tertiary: accent,
-      onTertiary: appleContrastingColor(accent),
+    final error = c.systemRed;
+    return ColorScheme(
+      brightness: brightness,
+      primary: resolvedAccent,
+      onPrimary: onAccent,
+      primaryContainer: accentSoft,
+      onPrimaryContainer: c.label,
+      secondary: resolvedAccent,
+      onSecondary: onAccent,
+      secondaryContainer: accentSoft,
+      onSecondaryContainer: c.label,
+      tertiary: resolvedAccent,
+      onTertiary: onAccent,
+      tertiaryContainer: accentSoft,
+      onTertiaryContainer: c.label,
       error: error,
-      onError: const Color(0xFFFFFFFF),
+      onError: appleContrastingColor(error),
       errorContainer: Color.alphaBlend(
         error.withValues(alpha: dark ? 0.22 : 0.14),
         card,
       ),
       onErrorContainer: error,
       surface: card,
-      onSurface: label,
-      onSurfaceVariant: AppleSystemColors.secondaryLabel(brightness),
-      surfaceDim: dark ? const Color(0xFF000000) : const Color(0xFFE5E5EA),
-      surfaceBright: card,
-      surfaceContainerLowest:
-          dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+      onSurface: c.label,
+      onSurfaceVariant: c.secondaryLabel,
+      surfaceDim: dark ? c.systemBackground : c.systemGray5,
+      surfaceBright: c.tertiarySystemBackground,
+      surfaceContainerLowest: c.systemBackground,
       surfaceContainerLow: card,
-      surfaceContainer: dark
-          ? const Color(0xFF1C1C1E)
-          : const Color(0xFFF2F2F7),
-      surfaceContainerHigh:
-          dark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA),
-      surfaceContainerHighest:
-          dark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA),
-      outline: AppleSystemColors.opaqueSeparator(brightness),
-      outlineVariant: AppleSystemColors.separator(brightness),
+      surfaceContainer: dark ? c.secondarySystemBackground : c.systemGray6,
+      surfaceContainerHigh: dark ? c.tertiarySystemBackground : c.systemGray5,
+      surfaceContainerHighest: dark ? c.systemGray4 : c.systemGray5,
+      outline: c.opaqueSeparator,
+      outlineVariant: c.separator,
       surfaceTint: Colors.transparent,
       shadow: const Color(0xFF000000),
       scrim: const Color(0xFF000000),
-      inverseSurface:
-          dark ? const Color(0xFFF2F2F7) : const Color(0xFF1C1C1E),
-      onInverseSurface:
-          dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
-      inversePrimary: accent,
-      primaryContainer: accentSoft,
-      onPrimaryContainer: accentOnSoft,
-      secondaryContainer: accentSoft,
-      onSecondaryContainer: accentOnSoft,
-      tertiaryContainer: accentSoft,
-      onTertiaryContainer: accentOnSoft,
+      inverseSurface: c.label,
+      onInverseSurface: c.systemBackground,
+      inversePrimary: resolvedAccent,
     );
   }
 
-  /// Resolves the Apple [ColorScheme] for [seedColor] without building a
-  /// full [ThemeData] (used by theme previews).
+  /// Resolves the Apple [ColorScheme] without building a full [ThemeData]
+  /// (used by theme previews).
   static ColorScheme colorSchemeFor({
     required Brightness brightness,
-    required Color seedColor,
-  }) =>
-      _colorScheme(brightness, appleAccentFor(seedColor, brightness));
+    bool highContrast = false,
+  }) {
+    final palette = AppleSystemPalette.current.resolve(
+      brightness,
+      highContrast: highContrast,
+    );
+    return _colorScheme(brightness, palette);
+  }
 
   static ThemeData build({
     required Brightness brightness,
-    required Color seedColor,
+    bool highContrast = false,
+    bool boldText = false,
   }) {
     final dark = brightness == Brightness.dark;
-    final accent = appleAccentFor(seedColor, brightness);
-    final scheme = _colorScheme(brightness, accent);
-    final label = AppleSystemColors.label(brightness);
-    final text = appleTextTheme().apply(bodyColor: label, displayColor: label);
-    final design = KazumiDesignTokens.apple(brightness: brightness);
+    final palette = AppleSystemPalette.current.resolve(
+      brightness,
+      highContrast: highContrast,
+    );
+    final accent = palette.systemBlue;
+    final scheme = _colorScheme(brightness, palette);
+    final label = palette.label;
+    final text = appleTextTheme(
+      boldText: boldText,
+    ).apply(bodyColor: label, displayColor: label);
+    final design = KazumiDesignTokens(apple: true, palette: palette);
     final onAccent = scheme.onPrimary;
-    // Accents used as text / glyph colours: Apple's system accents are tuned
-    // for large glyphs and fail WCAG AA on light surfaces, so darken (or
-    // lighten in dark mode) until they reach 4.5:1 for text and 3:1 for icons.
-    final accentText = _appleAccessibleAccentOn(
-      accent,
-      [design.cardBackground, design.groupedBackground],
-      4.5,
-    );
-    final accentUi = _appleAccessibleAccentOn(
-      accent,
-      [design.cardBackground, design.groupedBackground],
-      3.0,
-    );
     final superellipseControls = RoundedSuperellipseBorder(
       borderRadius: _controlShapeRadius,
     );
@@ -572,37 +467,41 @@ abstract final class KazumiAppleTheme {
       required Color foreground,
       BorderSide? side,
       double elevation = 0,
-    }) =>
-        ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(44, 48)),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          ),
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.disabled)
-                ? scheme.onSurface.withValues(alpha: 0.12)
-                : background,
-          ),
-          foregroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.disabled)
-                ? scheme.onSurface.withValues(alpha: 0.38)
-                : foreground,
-          ),
-          overlayColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.pressed)
-                ? foreground.withValues(alpha: 0.12)
-                : null,
-          ),
-          side: side == null ? null : WidgetStatePropertyAll(side),
-          elevation:
-              elevation == 0 ? null : WidgetStatePropertyAll(elevation),
-          textStyle: WidgetStatePropertyAll(buttonTextStyle),
-          shape: WidgetStatePropertyAll(superellipseControls),
-          visualDensity: VisualDensity.standard,
-        );
+    }) => ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(44, 48)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      ),
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? scheme.onSurface.withValues(alpha: 0.12)
+            : background,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? scheme.onSurface.withValues(alpha: 0.38)
+            : foreground,
+      ),
+      overlayColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.pressed)
+            ? foreground.withValues(alpha: 0.12)
+            : null,
+      ),
+      side: side == null ? null : WidgetStatePropertyAll(side),
+      elevation: elevation == 0 ? null : WidgetStatePropertyAll(elevation),
+      textStyle: WidgetStatePropertyAll(buttonTextStyle),
+      shape: WidgetStatePropertyAll(superellipseControls),
+      visualDensity: VisualDensity.standard,
+    );
 
-    final cardSurface = dark ? const Color(0xFF1C1C1E) : Colors.white;
-    final alertSurface = dark ? const Color(0xFF2C2C2E) : Colors.white;
+    final cardSurface = design.cardBackground;
+    final alertSurface = palette.tertiarySystemBackground;
+    // Toast surfaces are UIKit-like dark HUDs in light mode and elevated
+    // tertiary surfaces in dark mode; text flips to stay legible.
+    final toastSurface = dark
+        ? palette.tertiarySystemBackground
+        : palette.label;
+    final toastForeground = dark ? palette.label : palette.systemBackground;
 
     return ThemeData(
       useMaterial3: true,
@@ -628,8 +527,8 @@ abstract final class KazumiAppleTheme {
       primaryIconTheme: IconThemeData(color: label),
       cupertinoOverrideTheme: CupertinoThemeData(
         brightness: brightness,
-        primaryColor: accentText,
-        primaryContrastingColor: appleContrastingColor(accentText),
+        primaryColor: accent,
+        primaryContrastingColor: appleContrastingColor(accent),
         scaffoldBackgroundColor: design.groupedBackground,
         barBackgroundColor: design.cardBackground,
       ),
@@ -642,15 +541,12 @@ abstract final class KazumiAppleTheme {
         centerTitle: true,
         titleTextStyle: text.titleMedium,
         toolbarTextStyle: text.bodyMedium,
-        iconTheme: IconThemeData(color: accentUi, size: 24),
-        actionsIconTheme: IconThemeData(color: accentUi, size: 24),
+        iconTheme: IconThemeData(color: accent, size: 24),
+        actionsIconTheme: IconThemeData(color: accent, size: 24),
       ),
-      dividerTheme: DividerThemeData(
-        color: design.separator,
-        thickness: 0.5,
-      ),
+      dividerTheme: DividerThemeData(color: design.separator, thickness: 0.5),
       listTileTheme: ListTileThemeData(
-        iconColor: accentUi,
+        iconColor: accent,
         textColor: label,
         titleTextStyle: text.bodyLarge,
         subtitleTextStyle: text.bodySmall?.copyWith(
@@ -678,10 +574,7 @@ abstract final class KazumiAppleTheme {
           color: design.secondaryLabel,
         ),
         barrierColor: Colors.black.withValues(alpha: 0.32),
-        insetPadding: const EdgeInsets.symmetric(
-          horizontal: 40,
-          vertical: 24,
-        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: cardSurface,
@@ -698,13 +591,9 @@ abstract final class KazumiAppleTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: dark
-            ? const Color(0xFF2C2C2E)
-            : const Color(0xFF1C1C1E),
-        contentTextStyle: text.bodyMedium?.copyWith(
-          color: const Color(0xFFFFFFFF),
-        ),
-        actionTextColor: appleAccessibleAccent(accent, const Color(0xFF1C1C1E)),
+        backgroundColor: toastSurface,
+        contentTextStyle: text.bodyMedium?.copyWith(color: toastForeground),
+        actionTextColor: accent,
         elevation: 0,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(22),
@@ -719,10 +608,10 @@ abstract final class KazumiAppleTheme {
       sliderTheme: SliderThemeData(
         trackHeight: 4,
         activeTrackColor: accent,
-        inactiveTrackColor: dark
-            ? const Color(0xFF3A3A3C)
-            : const Color(0xFFE5E5EA),
-        thumbColor: const Color(0xFFFFFFFF),
+        inactiveTrackColor: dark ? palette.systemGray4 : palette.systemGray5,
+        // The knob is the physical slider thumb: white in both appearances,
+        // as in UIKit.
+        thumbColor: Colors.white,
         overlayColor: accent.withValues(alpha: 0.12),
         thumbShape: const RoundSliderThumbShape(
           enabledThumbRadius: 13,
@@ -735,13 +624,11 @@ abstract final class KazumiAppleTheme {
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: dark
-              ? const Color(0xFF3A3A3C)
-              : const Color(0xFF1C1C1E),
+          color: toastSurface,
           borderRadius: BorderRadius.circular(10),
         ),
         textStyle: text.bodySmall?.copyWith(
-          color: const Color(0xFFFFFFFF),
+          color: toastForeground,
           fontWeight: FontWeight.w500,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -767,7 +654,7 @@ abstract final class KazumiAppleTheme {
         ),
         hintStyle: text.bodyLarge?.copyWith(color: design.tertiaryLabel),
         labelStyle: text.bodyLarge?.copyWith(color: design.secondaryLabel),
-        floatingLabelStyle: text.bodyMedium?.copyWith(color: accentText),
+        floatingLabelStyle: text.bodyMedium?.copyWith(color: accent),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(design.controlRadius - 2),
           borderSide: BorderSide.none,
@@ -778,7 +665,7 @@ abstract final class KazumiAppleTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(design.controlRadius - 2),
-          borderSide: BorderSide(color: accentUi, width: 1.5),
+          borderSide: BorderSide(color: accent, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(design.controlRadius - 2),
@@ -795,9 +682,9 @@ abstract final class KazumiAppleTheme {
         selectedColor: scheme.primaryContainer,
         disabledColor: design.quaternaryFill,
         side: BorderSide.none,
-        shape: StadiumBorder(side: BorderSide.none),
+        shape: const StadiumBorder(side: BorderSide.none),
         labelStyle: text.bodyMedium?.copyWith(color: label),
-        secondaryLabelStyle: text.bodyMedium?.copyWith(color: accentText),
+        secondaryLabelStyle: text.bodyMedium?.copyWith(color: accent),
         pressElevation: 0,
         elevation: 0,
       ),
@@ -810,7 +697,7 @@ abstract final class KazumiAppleTheme {
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.disabled)
                 ? scheme.onSurface.withValues(alpha: 0.38)
-                : accentText,
+                : accent,
           ),
           // Ink splash is disabled on iOS, so the pressed state needs an
           // explicit Apple-style tint highlight on touch-down.
@@ -818,9 +705,9 @@ abstract final class KazumiAppleTheme {
             (states) => states.contains(WidgetState.pressed)
                 ? accent.withValues(alpha: 0.14)
                 : states.contains(WidgetState.hovered) ||
-                        states.contains(WidgetState.focused)
-                    ? accent.withValues(alpha: 0.06)
-                    : null,
+                      states.contains(WidgetState.focused)
+                ? accent.withValues(alpha: 0.06)
+                : null,
           ),
           textStyle: WidgetStatePropertyAll(plainTextStyle),
           shape: WidgetStatePropertyAll(superellipseControls),
@@ -832,15 +719,15 @@ abstract final class KazumiAppleTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: buttonStyle(
           background: cardSurface,
-          foreground: accentText,
+          foreground: accent,
           elevation: 1,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: buttonStyle(
           background: Colors.transparent,
-          foreground: accentText,
-          side: BorderSide(color: accentUi.withValues(alpha: 0.6)),
+          foreground: accent,
+          side: BorderSide(color: accent.withValues(alpha: 0.6)),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -857,9 +744,9 @@ abstract final class KazumiAppleTheme {
             (states) => states.contains(WidgetState.pressed)
                 ? label.withValues(alpha: 0.10)
                 : states.contains(WidgetState.hovered) ||
-                        states.contains(WidgetState.focused)
-                    ? label.withValues(alpha: 0.05)
-                    : null,
+                      states.contains(WidgetState.focused)
+                ? label.withValues(alpha: 0.05)
+                : null,
           ),
           shape: WidgetStatePropertyAll(
             const RoundedSuperellipseBorder(
@@ -887,12 +774,10 @@ abstract final class KazumiAppleTheme {
           if (states.contains(WidgetState.disabled)) {
             return design.tertiaryLabel;
           }
-          if (states.contains(WidgetState.selected)) return accentUi;
+          if (states.contains(WidgetState.selected)) return accent;
           return design.tertiaryLabel;
         }),
-        overlayColor: WidgetStatePropertyAll(
-          accent.withValues(alpha: 0.12),
-        ),
+        overlayColor: WidgetStatePropertyAll(accent.withValues(alpha: 0.12)),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
@@ -909,12 +794,8 @@ abstract final class KazumiAppleTheme {
         ),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const Color(0xFFFFFFFF);
-          }
-          return const Color(0xFFF4F4F4);
-        }),
+        // UISwitch's thumb stays white in both appearances.
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return accent;
           return design.fill;

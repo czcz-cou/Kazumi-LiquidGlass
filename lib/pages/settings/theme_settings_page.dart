@@ -44,8 +44,9 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
     final provider = context.watch<ThemeProvider>();
     final apple = usesAppleDesign(context);
     final oledEnhance = GStorage.getSetting(SettingsKeys.oledEnhance);
-    final liquidGlassEnabled =
-        GStorage.getSetting(SettingsKeys.liquidGlassEnabled);
+    final liquidGlassEnabled = GStorage.getSetting(
+      SettingsKeys.liquidGlassEnabled,
+    );
     final useSystemFont = GStorage.getSetting(SettingsKeys.useSystemFont);
     final showWindowButton = GStorage.getSetting(SettingsKeys.showWindowButton);
     final trailingIcon = Icon(
@@ -76,7 +77,9 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
         SettingsTile.switchTile(
           onToggle: (value) async {
             await GStorage.putSetting(
-                SettingsKeys.showWindowButton, value ?? !showWindowButton);
+              SettingsKeys.showWindowButton,
+              value ?? !showWindowButton,
+            );
             if (mounted) setState(() {});
           },
           title: const Text('使用系统标题栏'),
@@ -84,51 +87,56 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
           initialValue: showWindowButton,
         ),
     ];
-    return SettingsListPage(title: '外观', sections: [
-      SettingsSection(
-        tiles: [
-          SettingsDropdownTile<String>(
-            title: const Text('深色模式'),
-            value: GStorage.getSetting(SettingsKeys.themeMode),
-            fallbackLabel: '跟随系统',
-            options: const {'system': '跟随系统', 'light': '浅色', 'dark': '深色'},
-            onChanged: (value) => _update(SettingsKeys.themeMode, value),
-          ),
-          // Apple dark surfaces are already pure black, and the Material OLED
-          // override breaks Apple button contrast, so the switch is only
-          // offered on Material platforms.
-          if (!isAppleDesignPlatform)
-            SettingsTile.switchTile(
-              onToggle: (value) =>
-                  _update(SettingsKeys.oledEnhance, value ?? !oledEnhance),
-              title: const Text('OLED 优化'),
-              description: const Text('深色模式下使用纯黑背景'),
-              initialValue: oledEnhance,
-            ),
-          SettingsTile(
-            onPressed: (_) => context.pushNamed('/settings/theme/color'),
-            title: const Text('配色方案'),
-            value: Text(_schemeLabel(provider)),
-            trailing: trailingIcon,
-          ),
-          // Liquid Glass is iOS-only chrome: macOS shares the Apple design
-          // language but does not render glass surfaces, so the switch is
-          // offered where it actually takes effect.
-          if (Platform.isIOS)
-            SettingsTile.switchTile(
-              onToggle: (value) => _update(
-                  SettingsKeys.liquidGlassEnabled, value ?? !liquidGlassEnabled),
-              title: const Text('Liquid Glass 效果'),
-              description: const Text('关闭后使用不透明界面，需重启页面生效'),
-              initialValue: liquidGlassEnabled,
-            ),
-        ],
-      ),
-      if (displayTiles.isNotEmpty)
+    return SettingsListPage(
+      title: '外观',
+      sections: [
         SettingsSection(
-          title: const Text('显示'),
-          tiles: displayTiles,
+          tiles: [
+            SettingsDropdownTile<String>(
+              title: const Text('深色模式'),
+              value: GStorage.getSetting(SettingsKeys.themeMode),
+              fallbackLabel: '跟随系统',
+              options: const {'system': '跟随系统', 'light': '浅色', 'dark': '深色'},
+              onChanged: (value) => _update(SettingsKeys.themeMode, value),
+            ),
+            // Apple dark surfaces are already pure black, and the Material OLED
+            // override breaks Apple button contrast, so the switch is only
+            // offered on Material platforms.
+            if (!isAppleDesignPlatform)
+              SettingsTile.switchTile(
+                onToggle: (value) =>
+                    _update(SettingsKeys.oledEnhance, value ?? !oledEnhance),
+                title: const Text('OLED 优化'),
+                description: const Text('深色模式下使用纯黑背景'),
+                initialValue: oledEnhance,
+              ),
+            // iOS hides the multi-colour scheme picker: Apple platforms always
+            // use the single system accent (system blue) and semantic colors.
+            if (!isAppleDesignPlatform)
+              SettingsTile(
+                onPressed: (_) => context.pushNamed('/settings/theme/color'),
+                title: const Text('配色方案'),
+                value: Text(_schemeLabel(provider)),
+                trailing: trailingIcon,
+              ),
+            // Liquid Glass is iOS-only chrome: macOS shares the Apple design
+            // language but does not render glass surfaces, so the switch is
+            // offered where it actually takes effect.
+            if (Platform.isIOS)
+              SettingsTile.switchTile(
+                onToggle: (value) => _update(
+                  SettingsKeys.liquidGlassEnabled,
+                  value ?? !liquidGlassEnabled,
+                ),
+                title: const Text('Liquid Glass 效果'),
+                description: const Text('关闭后使用不透明界面，需重启页面生效'),
+                initialValue: liquidGlassEnabled,
+              ),
+          ],
         ),
-    ]);
+        if (displayTiles.isNotEmpty)
+          SettingsSection(title: const Text('显示'), tiles: displayTiles),
+      ],
+    );
   }
 }

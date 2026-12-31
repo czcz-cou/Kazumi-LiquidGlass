@@ -137,7 +137,8 @@ class BangumiContent extends StatelessWidget {
             fontWeight: FontWeight.w500,
             letterSpacing: 0.3,
           );
-          final textScaler = ts.clamp(maxScaleFactor: 1.1);
+          final apple = usesAppleDesign(context);
+          final textScaler = apple ? ts : ts.clamp(maxScaleFactor: 1.1);
           final painter = TextPainter(
             text: TextSpan(text: bangumiItem.nameCn, style: style),
             textDirection: Directionality.of(context),
@@ -145,7 +146,7 @@ class BangumiContent extends StatelessWidget {
           );
           final lines = (constraints.maxHeight / painter.preferredLineHeight)
               .floor()
-              .clamp(1, 3);
+              .clamp(1, apple ? 4 : 3);
           painter.dispose();
           return Text(
             bangumiItem.nameCn,

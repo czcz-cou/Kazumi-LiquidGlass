@@ -24,16 +24,14 @@ class _ThemeColorPageState extends State<ThemeColorPage> {
   Brightness? _brightness;
   late List<ColorScheme> _seedSchemes;
 
-  /// Previews the scheme the app will actually use for [seed]: Apple system
-  /// accents on Apple platforms, Material tonal palettes elsewhere. Only the
-  /// scheme is resolved, never a throwaway [ThemeData].
+  /// Previews the scheme the app will actually use for [seed]: the fixed
+  /// Apple system-blue scheme on Apple platforms (Apple ignores seeds), the
+  /// Material tonal palette for [seed] elsewhere. Only the scheme is resolved,
+  /// never a throwaway [ThemeData].
   ColorScheme _previewScheme(Color seed, Brightness brightness) =>
       isAppleDesignPlatform
-          ? KazumiAppleTheme.colorSchemeFor(
-              brightness: brightness,
-              seedColor: seed,
-            )
-          : ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+      ? KazumiAppleTheme.colorSchemeFor(brightness: brightness)
+      : ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
 
   @override
   void didChangeDependencies() {
@@ -74,8 +72,8 @@ class _ThemeColorPageState extends State<ThemeColorPage> {
     final systemPreview = systemScheme == null
         ? null
         : (isAppleDesignPlatform
-            ? _previewScheme(systemScheme.primary, brightness)
-            : systemScheme);
+              ? _previewScheme(systemScheme.primary, brightness)
+              : systemScheme);
     final seed = provider.useDynamicColor
         ? null
         : provider.seedColor.toARGB32();
@@ -84,6 +82,25 @@ class _ThemeColorPageState extends State<ThemeColorPage> {
       0.0,
       MediaQuery.textScalerOf(context).scale(20) - 20,
     );
+
+    if (isAppleDesignPlatform) {
+      // Apple platforms use the single system accent (system blue) and the
+      // semantic system palette; the multi-colour picker is iOS-hidden.
+      return SettingsListPage(
+        title: '配色方案',
+        sections: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text(
+              'iOS 使用系统强调色（系统蓝）和系统语义色，并自动适配暗色模式与增强对比度，无需手动选择配色。',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: KazumiDesignTokens.of(context).secondaryLabel,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return SettingsListPage(
       title: '配色方案',

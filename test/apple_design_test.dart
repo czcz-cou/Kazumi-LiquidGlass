@@ -10,32 +10,59 @@ import 'package:kazumi/bean/widget/tonal_card.dart';
 import 'package:kazumi/utils/apple_design.dart';
 
 void main() {
-  final light = KazumiAppleTheme.build(
-    brightness: Brightness.light,
-    seedColor: Colors.green,
-  );
-  final dark = KazumiAppleTheme.build(
-    brightness: Brightness.dark,
-    seedColor: Colors.green,
-  );
+  final light = KazumiAppleTheme.build(brightness: Brightness.light);
+  final dark = KazumiAppleTheme.build(brightness: Brightness.dark);
+  final lightPalette = AppleSystemPalette.current.resolve(Brightness.light);
+  final darkPalette = AppleSystemPalette.current.resolve(Brightness.dark);
 
   group('KazumiAppleTheme', () {
-    test('uses Apple system colors and the SF type ramp in light mode', () {
+    test('uses Apple semantic colors and the SF type ramp in light mode', () {
       expect(light.platform, TargetPlatform.iOS);
-      expect(light.scaffoldBackgroundColor, AppleSystemColors.lightGroupedBackground);
-      expect(light.colorScheme.primary, AppleSystemColors.systemGreen);
-      expect(light.colorScheme.onSurface, AppleSystemColors.lightLabel);
+      expect(
+          light.scaffoldBackgroundColor, lightPalette.systemGroupedBackground);
+      expect(light.colorScheme.primary, lightPalette.systemBlue);
+      expect(light.colorScheme.onSurface, lightPalette.label);
       expect(light.colorScheme.surfaceContainerLow,
-          AppleSystemColors.lightSecondaryGroupedBackground);
+          lightPalette.secondarySystemGroupedBackground);
       expect(light.splashFactory, NoSplash.splashFactory);
 
-      expect(light.textTheme.displaySmall?.fontSize, 34);
-      expect(light.textTheme.displaySmall?.fontWeight, FontWeight.w700);
+      // Every Material slot maps onto the SF Pro ramp.
+      expect(light.textTheme.displayLarge?.fontSize, 34);
+      expect(light.textTheme.displayLarge?.fontWeight, FontWeight.w700);
+      expect(light.textTheme.displayMedium?.fontSize, 28);
+      expect(light.textTheme.displaySmall?.fontSize, 22);
+      expect(light.textTheme.headlineLarge?.fontSize, 22);
+      expect(light.textTheme.headlineMedium?.fontSize, 20);
+      expect(light.textTheme.headlineSmall?.fontSize, 20);
+      expect(light.textTheme.titleMedium?.fontSize, 17);
+      expect(light.textTheme.titleMedium?.fontWeight, FontWeight.w600);
       expect(light.textTheme.bodyLarge?.fontSize, 17);
       expect(light.textTheme.bodyMedium?.fontSize, 15);
       expect(light.textTheme.bodySmall?.fontSize, 13);
-      expect(light.textTheme.titleMedium?.fontSize, 17);
-      expect(light.textTheme.titleMedium?.fontWeight, FontWeight.w600);
+      expect(light.textTheme.labelLarge?.fontSize, 17);
+      expect(light.textTheme.labelSmall?.fontSize, 13);
+      expect(AppleTextStyles.largeTitle.fontSize, 34);
+      expect(AppleTextStyles.title1.fontSize, 28);
+      expect(AppleTextStyles.title2.fontSize, 22);
+      expect(AppleTextStyles.title3.fontSize, 20);
+      expect(AppleTextStyles.headline.fontSize, 17);
+      expect(AppleTextStyles.callout.fontSize, 16);
+      expect(AppleTextStyles.subheadline.fontSize, 15);
+      expect(AppleTextStyles.footnote.fontSize, 13);
+      expect(AppleTextStyles.caption1.fontSize, 12);
+      expect(AppleTextStyles.caption2.fontSize, 11);
+    });
+
+    test('uses one fixed system-blue accent regardless of themes', () {
+      expect(light.colorScheme.primary, lightPalette.systemBlue);
+      expect(light.colorScheme.secondary, lightPalette.systemBlue);
+      expect(light.colorScheme.tertiary, lightPalette.systemBlue);
+      expect(dark.colorScheme.primary, darkPalette.systemBlue);
+      expect(
+          KazumiAppleTheme.colorSchemeFor(brightness: Brightness.dark).primary,
+          darkPalette.systemBlue);
+      expect(light.textButtonTheme.style!.foregroundColor!.resolve({}),
+          lightPalette.systemBlue);
     });
 
     test('carries Kazumi design tokens through the theme extension', () {
@@ -43,32 +70,97 @@ void main() {
       expect(tokens, isNotNull);
       expect(tokens!.apple, isTrue);
       expect(tokens.cardBackground,
-          AppleSystemColors.lightSecondaryGroupedBackground);
-      expect(tokens.separator, AppleSystemColors.lightSeparator);
+          lightPalette.secondarySystemGroupedBackground);
+      expect(tokens.separator, lightPalette.separator);
       expect(tokens.pageInset, 16);
       expect(tokens.cardRadius, 16);
+      expect(tokens.label, lightPalette.label);
     });
 
     test('adapts to dark mode', () {
       expect(dark.brightness, Brightness.dark);
-      expect(dark.scaffoldBackgroundColor, AppleSystemColors.darkGroupedBackground);
-      expect(dark.colorScheme.primary, const Color(0xFF30D158));
-      expect(dark.colorScheme.onSurface, AppleSystemColors.darkLabel);
-      expect(dark.colorScheme.onSurfaceVariant,
-          AppleSystemColors.darkSecondaryLabel);
+      expect(
+          dark.scaffoldBackgroundColor, darkPalette.systemGroupedBackground);
+      expect(dark.colorScheme.primary, darkPalette.systemBlue);
+      expect(dark.colorScheme.onSurface, darkPalette.label);
+      expect(dark.colorScheme.onSurfaceVariant, darkPalette.secondaryLabel);
       final tokens = dark.extension<KazumiDesignTokens>()!;
       expect(tokens.cardBackground,
-          AppleSystemColors.darkSecondaryGroupedBackground);
-      expect(tokens.fill, AppleSystemColors.darkFill);
+          darkPalette.secondarySystemGroupedBackground);
+      expect(tokens.fill, darkPalette.systemFill);
     });
 
-    test('maps every preset seed onto an Apple system accent', () {
-      expect(appleAccentFor(Colors.blue, Brightness.light),
-          AppleSystemColors.systemBlue);
-      expect(appleAccentFor(Colors.blue, Brightness.dark),
-          const Color(0xFF0A84FF));
-      expect(appleAccentFor(Colors.pink, Brightness.light),
-          AppleSystemColors.systemPink);
+    test('resolves the increased-contrast palette and custom palettes', () {
+      final hc = KazumiAppleTheme.build(
+        brightness: Brightness.light,
+        highContrast: true,
+      );
+      final hcPalette = AppleSystemPalette.current
+          .resolve(Brightness.light, highContrast: true);
+      expect(hc.colorScheme.primary, hcPalette.systemBlue);
+      expect(hc.scaffoldBackgroundColor, hcPalette.systemGroupedBackground);
+
+      const customValue = Color(0xFF123456);
+      final custom = AppleColorSet({
+        for (final key in AppleColorSet.keys) key: customValue,
+      });
+      AppleSystemPalette.debugOverride(AppleSystemPalette(
+        light: custom,
+        dark: custom,
+        lightHighContrast: custom,
+        darkHighContrast: custom,
+      ));
+      try {
+        final built = KazumiAppleTheme.build(
+          brightness: Brightness.light,
+          highContrast: true,
+        );
+        expect(built.colorScheme.primary, customValue);
+        expect(built.scaffoldBackgroundColor, customValue);
+        expect(
+          built.extension<KazumiDesignTokens>()!.secondaryLabel,
+          customValue,
+        );
+      } finally {
+        AppleSystemPalette.debugOverride(null);
+      }
+    });
+
+    test('parses channel payloads and rejects incomplete payloads', () {
+      final raw = <String, int>{
+        for (final key in AppleColorSet.keys) key: 0xFF336699,
+      };
+      final parsed = AppleColorSet.fromChannelMap(raw);
+      expect(parsed.systemBlue, const Color(0xFF336699));
+      expect(parsed.isComplete, isTrue);
+      expect(
+        () => AppleColorSet.fromChannelMap({'label': 0xFF000000}),
+        throwsFormatException,
+      );
+    });
+
+    test('bold text raises the SF weights without changing sizes', () {
+      final regular = appleTextTheme();
+      final bold = appleTextTheme(boldText: true);
+      expect(regular.bodyLarge?.fontSize, bold.bodyLarge?.fontSize);
+      expect(regular.bodyLarge?.fontWeight, FontWeight.w400);
+      expect(bold.bodyLarge?.fontWeight, FontWeight.w600);
+      expect(regular.titleMedium?.fontWeight, FontWeight.w600);
+      expect(bold.titleMedium?.fontWeight, FontWeight.w700);
+      expect(bold.displayLarge?.fontWeight, FontWeight.w700);
+    });
+
+    test('semantic text colors stay legible on their system surfaces', () {
+      for (final palette in [lightPalette, darkPalette]) {
+        expect(
+          appleContrastRatio(palette.label, palette.systemGroupedBackground),
+          greaterThanOrEqualTo(7.0),
+        );
+        expect(
+          appleContrastRatio(palette.systemBackground, palette.systemBlue),
+          greaterThanOrEqualTo(3.0),
+        );
+      }
     });
   });
 
@@ -189,7 +281,7 @@ void main() {
         of: find.byType(TonalCard),
         matching: find.byType(Material),
       ));
-      expect(material.color, AppleSystemColors.lightSecondaryGroupedBackground);
+      expect(material.color, lightPalette.secondarySystemGroupedBackground);
     });
   });
 }

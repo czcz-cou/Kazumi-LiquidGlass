@@ -22,10 +22,10 @@ class _CollectCategories extends StatelessWidget {
     // color and the selected label turns bold once per category change.
     final labelStyle =
         theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500);
-    final trackColor = apple
-        ? (dark ? const Color(0x3D787880) : const Color(0x1F787880))
-        : Colors.transparent;
-    final thumbColor = dark ? const Color(0xFF636366) : Colors.white;
+    final trackColor = apple ? design.tertiaryFill : Colors.transparent;
+    final thumbColor = dark
+        ? design.palette.systemGray2
+        : design.palette.systemBackground;
     final tabs = [
       for (final type in _collectCategories)
         Tab(

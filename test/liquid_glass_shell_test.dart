@@ -7,7 +7,6 @@ import 'package:kazumi/utils/apple_design.dart';
 void main() {
   final appleLight = KazumiAppleTheme.build(
     brightness: Brightness.light,
-    seedColor: Colors.green,
   );
 
   // Regression: the Liquid Glass shell used to snapshot the shell-level

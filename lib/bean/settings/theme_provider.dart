@@ -20,6 +20,12 @@ class ThemeProvider extends ChangeNotifier {
   late ThemeData light;
   late ThemeData dark;
 
+  /// Apple-only increased-contrast variants, picked up by
+  /// `MaterialApp.highContrastTheme` when the system accessibility setting is
+  /// enabled.
+  late ThemeData highContrastLight;
+  late ThemeData highContrastDark;
+
   /// Always false when the system offers no palette.
   late bool useDynamicColor;
 
@@ -30,8 +36,8 @@ class ThemeProvider extends ChangeNotifier {
 
   ColorScheme? systemScheme(Brightness brightness) =>
       brightness == Brightness.light
-          ? _systemSchemes?.light
-          : _systemSchemes?.dark;
+      ? _systemSchemes?.light
+      : _systemSchemes?.dark;
 
   /// Returns true if the effective theme is dark mode.
   /// Automatically gets platform brightness when themeMode is ThemeMode.system.
@@ -59,9 +65,35 @@ class ThemeProvider extends ChangeNotifier {
     seedColor = storedColor == 'default'
         ? defaultThemeSeed
         : Color(int.parse(storedColor, radix: 16));
-    useDynamicColor = _systemSchemes != null &&
+    useDynamicColor =
+        _systemSchemes != null &&
         GStorage.getSetting(SettingsKeys.useDynamicColor);
     liquidGlassEnabled = GStorage.getSetting(SettingsKeys.liquidGlassEnabled);
+
+    if (isAppleDesignPlatform) {
+      // Apple platforms use the iOS HIG design system: UIKit semantic colors
+      // (light/dark, normal/increased contrast), the SF Pro type ramp with
+      // Dynamic Type, and system-blue as the single accent. The Material
+      // OLED override and user seeds are intentionally ignored here.
+      final boldText = SchedulerBinding
+          .instance
+          .platformDispatcher
+          .accessibilityFeatures
+          .boldText;
+      light = _appleTheme(Brightness.light, boldText: boldText);
+      dark = _appleTheme(Brightness.dark, boldText: boldText);
+      highContrastLight = _appleTheme(
+        Brightness.light,
+        highContrast: true,
+        boldText: boldText,
+      );
+      highContrastDark = _appleTheme(
+        Brightness.dark,
+        highContrast: true,
+        boldText: boldText,
+      );
+      return;
+    }
 
     light = _themeOf(Brightness.light);
     final darkTheme = _themeOf(Brightness.dark);
@@ -69,31 +101,35 @@ class ThemeProvider extends ChangeNotifier {
     // and the Material-oriented OLED override rewrites onPrimary to black,
     // which destroys contrast on the Apple theme's filled buttons. Only apply
     // the OLED optimisation to the Material theme.
-    dark = !isAppleDesignPlatform &&
-            GStorage.getSetting(SettingsKeys.oledEnhance)
+    dark = GStorage.getSetting(SettingsKeys.oledEnhance)
         ? oledDarkTheme(darkTheme)
         : darkTheme;
+    highContrastLight = light;
+    highContrastDark = dark;
+  }
+
+  ThemeData _appleTheme(
+    Brightness brightness, {
+    bool highContrast = false,
+    bool boldText = false,
+  }) {
+    return KazumiAppleTheme.build(
+      brightness: brightness,
+      highContrast: highContrast,
+      boldText: boldText,
+    ).copyWith(pageTransitionsTheme: pageTransitionsTheme2024);
   }
 
   ThemeData _themeOf(Brightness brightness) {
-    // Apple platforms use the iOS HIG design system: SF typography, system
-    // colors, grouped backgrounds and native-feeling controls. Other
-    // platforms keep the Material 3 appearance.
-    if (isAppleDesignPlatform) {
-      final dynamicScheme =
-          useDynamicColor ? systemScheme(brightness) : null;
-      return KazumiAppleTheme.build(
-        brightness: brightness,
-        seedColor: dynamicScheme?.primary ?? seedColor,
-      ).copyWith(pageTransitionsTheme: pageTransitionsTheme2024);
-    }
+    // Non-Apple platforms keep the Material 3 appearance.
     return ThemeData(
       useMaterial3: true,
       fontFamily: GStorage.getSetting(SettingsKeys.useSystemFont)
           ? null
           : customAppFontFamily,
       brightness: brightness,
-      colorScheme: (useDynamicColor ? systemScheme(brightness) : null) ??
+      colorScheme:
+          (useDynamicColor ? systemScheme(brightness) : null) ??
           ColorScheme.fromSeed(seedColor: seedColor, brightness: brightness),
       progressIndicatorTheme: progressIndicatorTheme2024,
       sliderTheme: sliderTheme2024,

@@ -78,8 +78,10 @@ abstract class _TimedShutdownService with Store {
     try {
       _onExpiredCallback?.call();
     } catch (e) {
-      KazumiLogger()
-          .e('TimedShutdownService: onExpired callback failed', error: e);
+      KazumiLogger().e(
+        'TimedShutdownService: onExpired callback failed',
+        error: e,
+      );
     }
 
     _showTimerExpiredDialog();
@@ -139,21 +141,15 @@ abstract class _TimedShutdownService with Store {
     }
   }
 
-  static void showCustomTimerDialog({
-    VoidCallback? onExpired,
-  }) {
+  static void showCustomTimerDialog({VoidCallback? onExpired}) {
     KazumiDialog.show(
-      builder: (context) => _CustomTimerDialog(
-        onExpired: onExpired,
-      ),
+      builder: (context) => _CustomTimerDialog(onExpired: onExpired),
     );
   }
 }
 
 class _CustomTimerDialog extends StatefulWidget {
-  const _CustomTimerDialog({
-    required this.onExpired,
-  });
+  const _CustomTimerDialog({required this.onExpired});
 
   final VoidCallback? onExpired;
 
@@ -208,7 +204,7 @@ class _CustomTimerDialogState extends State<_CustomTimerDialog> {
     final theme = Theme.of(context);
     return SizedBox(
       width: 16,
-      height: ScrollField.height,
+      height: ScrollField.heightFor(context),
       child: OverflowBox(
         minWidth: 0,
         minHeight: 0,
@@ -219,9 +215,11 @@ class _CustomTimerDialogState extends State<_CustomTimerDialog> {
           child: ExcludeSemantics(
             child: Text(
               ':',
-              textScaler: MediaQuery.textScalerOf(context).clamp(
-                maxScaleFactor: ScrollField.maxTextScaleFactor,
-              ),
+              textScaler: usesAppleDesign(context)
+                  ? null
+                  : MediaQuery.textScalerOf(context).clamp(
+                      maxScaleFactor: ScrollField.legacyMaxTextScaleFactor,
+                    ),
               style: theme.textTheme.displayLarge?.copyWith(
                 color: theme.colorScheme.onSurface,
               ),
@@ -242,28 +240,34 @@ class _CustomTimerDialogState extends State<_CustomTimerDialog> {
   }
 
   Widget _buildAppleDialog(BuildContext context) {
+    final hour = _buildField(
+      label: '小时',
+      itemCount: 25,
+      onChanged: (index) => setState(() => _hours = index),
+    );
+    final minute = _buildField(
+      label: '分钟',
+      itemCount: 60,
+      onChanged: (index) => setState(() => _minutes = index),
+    );
+    // At accessibility text sizes the two wheels do not fit side by side in
+    // the alert width; stack them vertically and let the alert body scroll.
+    final largeText = MediaQuery.textScalerOf(context).scale(17) > 22;
     return KazumiAlertDialog(
       // The dialog body stretches full width; center the hour/minute wheels
       // so the picker group is not pushed to the left edge.
       content: Center(
         widthFactor: 1,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildField(
-              label: '小时',
-              itemCount: 25,
-              onChanged: (index) => setState(() => _hours = index),
-            ),
-            _buildSeparator(),
-            _buildField(
-              label: '分钟',
-              itemCount: 60,
-              onChanged: (index) => setState(() => _minutes = index),
-            ),
-          ],
-        ),
+        child: largeText
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [hour, const SizedBox(height: 12), minute],
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [hour, _buildSeparator(), minute],
+              ),
       ),
       actions: [
         KazumiAlertAction(

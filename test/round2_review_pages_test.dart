@@ -23,7 +23,6 @@ String _stripped(String path) => File(path)
 void main() {
   final appleLight = KazumiAppleTheme.build(
     brightness: Brightness.light,
-    seedColor: Colors.green,
   );
 
   group('R6 — skip-rules dialog', () {

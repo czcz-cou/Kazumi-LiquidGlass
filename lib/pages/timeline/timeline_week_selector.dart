@@ -20,6 +20,7 @@ class _TimelineWeekSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final design = KazumiDesignTokens.of(context);
     final scaler = MediaQuery.textScalerOf(context);
     // Apple platforms pick up the native segmented-control look: a light
     // gray track with a shadowed sliding thumb instead of the Material pill
@@ -27,12 +28,12 @@ class _TimelineWeekSelector extends StatelessWidget {
     final apple = theme.platform == TargetPlatform.iOS ||
         theme.platform == TargetPlatform.macOS;
     final dark = theme.brightness == Brightness.dark;
-    final trackColor = apple
-        ? (dark ? const Color(0x3D787880) : const Color(0x1F787880))
-        : colors.surfaceContainerLow;
-    final thumbColor = dark ? const Color(0xFF636366) : const Color(0xFFFFFFFF);
+    final trackColor = apple ? design.tertiaryFill : colors.surfaceContainerLow;
+    final thumbColor = dark
+        ? design.palette.systemGray2
+        : design.palette.systemBackground;
     final unselectedLabelColor = apple
-        ? (dark ? const Color(0x99EBEBF5) : const Color(0x993C3C43))
+        ? design.secondaryLabel
         : colors.onSurfaceVariant;
     final trackRadius = apple ? 10.0 : 28.0;
     final thumbRadius = apple ? 9.0 : 24.0;

@@ -13,11 +13,9 @@ import 'package:kazumi/utils/apple_design.dart';
 void main() {
   final appleLight = KazumiAppleTheme.build(
     brightness: Brightness.light,
-    seedColor: Colors.green,
   );
   final appleDark = KazumiAppleTheme.build(
     brightness: Brightness.dark,
-    seedColor: Colors.green,
   );
 
   group('C2 — no blur-backed surfaces above live video', () {
@@ -168,7 +166,8 @@ void main() {
       semanticsHandle.dispose();
     });
 
-    testWidgets('long labels ellipsize instead of overflowing', (tester) async {
+    testWidgets('long labels wrap inside the parent width at large text',
+        (tester) async {
       await tester.pumpWidget(MaterialApp(
         theme: appleLight,
         home: MediaQuery(
@@ -192,9 +191,18 @@ void main() {
       ));
 
       expect(tester.takeException(), isNull);
+      final size = tester.getSize(find.byType(LiquidGlassCapsuleButton));
+      expect(size.width, lessThanOrEqualTo(150));
       final text = tester.widget<Text>(find.textContaining('开始观看'));
-      expect(text.maxLines, 1);
-      expect(text.overflow, TextOverflow.ellipsis);
+      // The label wraps instead of being ellipsized, and the 2x text scaler
+      // is kept rather than clamped.
+      expect(text.maxLines, isNull);
+      expect(text.overflow, isNull);
+      expect(
+        MediaQuery.textScalerOf(tester.element(find.textContaining('开始观看')))
+            .scale(16),
+        closeTo(32, 0.01),
+      );
     });
   });
 
@@ -299,92 +307,42 @@ void main() {
       expect(touch, isTrue);
     });
 
-    test('accessible accent reaches WCAG AA on light and dark cards', () {
-      const accents = [
-        AppleSystemColors.systemGreen,
-        AppleSystemColors.systemTeal,
-        AppleSystemColors.systemYellow,
-        AppleSystemColors.systemBlue,
-        AppleSystemColors.systemIndigo,
-        AppleSystemColors.systemPurple,
-        AppleSystemColors.systemPink,
-        AppleSystemColors.systemRed,
-        AppleSystemColors.systemOrange,
-      ];
-      for (final accent in accents) {
-        final onLight = appleAccessibleAccent(
-          accent,
-          AppleSystemColors.lightSecondaryGroupedBackground,
-        );
-        expect(
-          appleContrastRatio(
-            onLight,
-            AppleSystemColors.lightSecondaryGroupedBackground,
-          ),
-          greaterThanOrEqualTo(4.5),
-          reason: '$accent on light card',
-        );
-        final onDark = appleAccessibleAccent(
-          accent,
-          AppleSystemColors.darkSecondaryGroupedBackground,
-        );
-        expect(
-          appleContrastRatio(
-            onDark,
-            AppleSystemColors.darkSecondaryGroupedBackground,
-          ),
-          greaterThanOrEqualTo(4.5),
-          reason: '$accent on dark card',
-        );
+    test('uses one fixed system-blue accent in light and dark schemes', () {
+      for (final theme in [appleLight, appleDark]) {
+        final palette = theme.extension<KazumiDesignTokens>()!.palette;
+        final scheme = theme.colorScheme;
+        expect(scheme.primary, palette.systemBlue);
+        expect(scheme.secondary, palette.systemBlue);
+        expect(scheme.tertiary, palette.systemBlue);
+        expect(theme.primaryColor, palette.systemBlue);
+        expect(theme.appBarTheme.iconTheme!.color, palette.systemBlue);
       }
     });
 
-    test('theme foregrounds resolve to accessible colours for every seed', () {
-      const seeds = [
-        Colors.green,
-        Colors.teal,
-        Colors.blue,
-        Colors.indigo,
-        Colors.purple,
-        Colors.pink,
-        Colors.red,
-        Colors.yellow,
-        Colors.orange,
-      ];
+    test('semantic foreground/background pairs stay legible', () {
       for (final theme in [appleLight, appleDark]) {
-        for (final seed in seeds) {
-          final built =
-              KazumiAppleTheme.build(brightness: theme.brightness, seedColor: seed);
-          final tokens = built.extension<KazumiDesignTokens>()!;
-          final scheme = built.colorScheme;
-          // TextButton label on card surfaces.
-          final textButton = built.textButtonTheme.style!
-              .foregroundColor!
-              .resolve({});
-          expect(
-            appleContrastRatio(textButton!, tokens.cardBackground),
-            greaterThanOrEqualTo(4.5),
-            reason: '$seed text button (${theme.brightness})',
-          );
-          // Toolbar glyphs on the grouped background.
-          expect(
-            appleContrastRatio(
-              built.appBarTheme.iconTheme!.color!,
-              tokens.groupedBackground,
-            ),
-            greaterThanOrEqualTo(3.0),
-            reason: '$seed app bar icon (${theme.brightness})',
-          );
-          // Text on tinted containers.
-          expect(
-            appleContrastRatio(
-              scheme.onPrimaryContainer,
-              scheme.primaryContainer,
-            ),
-            greaterThanOrEqualTo(4.5),
-            reason: '$seed onPrimaryContainer (${theme.brightness})',
-          );
-        }
+        final tokens = theme.extension<KazumiDesignTokens>()!;
+        final scheme = theme.colorScheme;
+        expect(
+          appleContrastRatio(tokens.label, tokens.groupedBackground),
+          greaterThanOrEqualTo(4.5),
+          reason: 'label on grouped (${theme.brightness})',
+        );
+        expect(
+          appleContrastRatio(tokens.label, tokens.cardBackground),
+          greaterThanOrEqualTo(4.5),
+          reason: 'label on card (${theme.brightness})',
+        );
+        expect(
+          appleContrastRatio(scheme.onPrimary, scheme.primary),
+          greaterThanOrEqualTo(3.0),
+          reason: 'onPrimary vs primary (${theme.brightness})',
+        );
+        expect(
+          appleContrastRatio(scheme.error, tokens.cardBackground),
+          greaterThanOrEqualTo(3.0),
+          reason: 'error on card (${theme.brightness})',
+        );
       }
     });
   });
