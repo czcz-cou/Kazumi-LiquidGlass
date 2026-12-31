@@ -164,7 +164,7 @@ class _AliasPickerDialogState extends State<_AliasPickerDialog> {
   Future<void> _confirmDelete(int index) async {
     final confirmed = await showDestructiveConfirmDialog(
       context,
-      icon: Icons.delete_outline_rounded,
+      icon: KazumiIcons.deleteOutlineRounded.resolve(context),
       title: '删除这个别名？',
       message: '「${widget.aliases[index]}」将被移除，无法撤销。',
       confirmLabel: '删除',
@@ -238,7 +238,7 @@ class _AliasPickerDialogState extends State<_AliasPickerDialog> {
                 title: Text(widget.aliases[index]),
                 trailing: IconButton(
                   onPressed: () => _confirmDelete(index),
-                  icon: const Icon(Icons.delete),
+                  icon: Icon(KazumiIcons.delete.resolve(context)),
                 ),
                 onTap: () => widget.onAliasSelected(widget.aliases[index]),
               ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/pages/onboarding/onboarding_step_layout.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class UpdateSourceStep extends StatelessWidget {
   const UpdateSourceStep({
@@ -31,7 +32,7 @@ class UpdateSourceStep extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _OptionCard(
-                icon: Icons.rocket_launch_rounded,
+                icon: KazumiIcons.rocketLaunchRounded,
                 title: 'GitHub',
                 description: '在应用内检查并获取新版本，适合大多数用户。',
                 value: true,
@@ -41,7 +42,7 @@ class UpdateSourceStep extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _OptionCard(
-                icon: Icons.storefront_rounded,
+                icon: KazumiIcons.storefrontRounded,
                 title: 'F-Droid',
                 description: '由 F-Droid 商店管理更新，应用内不再自动检查。',
                 value: false,
@@ -66,7 +67,7 @@ class _OptionCard extends StatelessWidget {
     this.recommended = false,
   });
 
-  final IconData icon;
+  final KazumiIconPair icon;
   final String title;
   final String description;
   final bool value;
@@ -134,7 +135,7 @@ class _OptionCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 28, color: foreground),
+                Icon(icon.resolve(context), size: 28, color: foreground),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -173,7 +174,7 @@ class _OptionCard extends StatelessWidget {
           controlAffinity: ListTileControlAffinity.trailing,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          secondary: Icon(icon, size: 28, color: foreground),
+          secondary: Icon(icon.resolve(context), size: 28, color: foreground),
           title: titleWrap,
           subtitle: subtitle,
         ),

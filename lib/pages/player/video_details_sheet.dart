@@ -12,6 +12,7 @@ import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/tonal_card.dart';
 import 'package:kazumi/pages/player/player_controller.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 void showVideoDetailsSheet(
   BuildContext context, {
@@ -203,7 +204,7 @@ class _VideoDetailsSheetState extends State<_VideoDetailsSheet>
               tooltip: '复制$label',
               icon: Icon(usesAppleDesign(context)
                   ? CupertinoIcons.doc_on_doc
-                  : Icons.content_copy_rounded, size: 18),
+                  : KazumiIcons.contentCopyRounded.resolve(context), size: 18),
               onPressed: () => _copyToClipboard(context, value),
             ),
       onTap: value.isEmpty ? null : () => _copyToClipboard(context, value),
@@ -249,7 +250,7 @@ class _VideoDetailsSheetState extends State<_VideoDetailsSheet>
                   : () => _copyToClipboard(context, logs.join('\n')),
               icon: Icon(usesAppleDesign(context)
                   ? CupertinoIcons.doc_on_doc
-                  : Icons.content_copy_rounded, size: 18),
+                  : KazumiIcons.contentCopyRounded.resolve(context), size: 18),
               label: const Text('复制全部'),
             ),
           ]),
@@ -257,8 +258,8 @@ class _VideoDetailsSheetState extends State<_VideoDetailsSheet>
           Expanded(
               child: TonalCard(
             child: logs.isEmpty
-                ? const GeneralEmptyState(
-                    icon: Icons.receipt_long_rounded,
+                ? GeneralEmptyState(
+                    icon: KazumiIcons.receiptLongRounded.resolve(context),
                     title: '还没有运行日志',
                     compact: true,
                   )

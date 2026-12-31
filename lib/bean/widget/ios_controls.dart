@@ -92,6 +92,7 @@ class KazumiAlertDialog extends StatelessWidget {
     required this.actions,
     this.scrollable,
     this.constraints,
+    this.allowBlur = true,
   });
 
   /// Optional leading icon. Material shows it in the dialog header; iOS shows
@@ -115,6 +116,12 @@ class KazumiAlertDialog extends StatelessWidget {
 
   /// Optional width/height limits. Defaults match the platform conventions.
   final BoxConstraints? constraints;
+
+  /// Whether the Apple card may use its regular blurred material. Player
+  /// dialogs that appear above live video must pass `false`: Impeller can
+  /// abort when a `BackdropFilter` is composited over a video texture, so they
+  /// get the opaque grouped fill with no blur or shadow instead.
+  final bool allowBlur;
 
   /// Key on the Apple card surface, so tests can measure the real card size.
   static const Key cardKey = ValueKey('kazumi-alert-card');
@@ -210,6 +217,7 @@ class KazumiAlertDialog extends StatelessWidget {
       key: cardKey,
       borderRadius: BorderRadius.circular(28),
       superellipse: true,
+      allowBlur: allowBlur,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

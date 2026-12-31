@@ -9,6 +9,7 @@ import 'package:kazumi/bean/widget/image_preview.dart';
 import 'package:kazumi/bean/widget/tonal_card.dart';
 import 'package:kazumi/modules/character/character_full_item.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class CharacterInfoView extends StatelessWidget {
   const CharacterInfoView({
@@ -189,7 +190,7 @@ class CharacterInfoView extends StatelessWidget {
                 child: GeneralEmptyState(
                   icon: usesAppleDesign(context)
                       ? CupertinoIcons.person
-                      : Icons.person_outline_rounded,
+                      : KazumiIcons.personOutlineRounded.resolve(context),
                   title: '暂无人物资料',
                   compact: true,
                 ),
@@ -239,7 +240,7 @@ class _CharacterPortrait extends StatelessWidget {
           child: GeneralEmptyState(
             icon: usesAppleDesign(context)
                 ? CupertinoIcons.person
-                : Icons.person_outline_rounded,
+                : KazumiIcons.personOutlineRounded.resolve(context),
             title: '暂无人物图片',
             compact: true,
           ),
@@ -285,7 +286,7 @@ class _CharacterPortrait extends StatelessWidget {
                       Icon(
                           usesAppleDesign(context)
                               ? CupertinoIcons.zoom_in
-                              : Icons.zoom_in_rounded,
+                              : KazumiIcons.zoomInRounded.resolve(context),
                           size: 20,
                           color: colors.primary),
                       const SizedBox(width: 8),

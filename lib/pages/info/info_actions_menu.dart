@@ -14,6 +14,7 @@ import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 import 'package:saver_gallery/saver_gallery.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class InfoActionsMenu extends StatefulWidget {
   const InfoActionsMenu({super.key, required this.bangumiItem});
@@ -208,7 +209,7 @@ class _InfoActionsMenuState extends State<InfoActionsMenu> {
       ],
       builder: (context, toggle) => IconButton(
         tooltip: '更多操作',
-        icon: const Icon(Icons.more_horiz_rounded),
+        icon: Icon(KazumiIcons.moreHorizRounded.resolve(context)),
         onPressed: toggle,
       ),
     );

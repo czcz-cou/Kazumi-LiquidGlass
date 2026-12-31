@@ -6,6 +6,7 @@ import 'package:kazumi/bean/widget/error_widget.dart';
 import 'package:kazumi/modules/bangumi/bangumi_interest.dart';
 import 'package:kazumi/modules/comments/comment_item.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class InfoCommentsView extends StatelessWidget {
   const InfoCommentsView({
@@ -124,7 +125,7 @@ class InfoCommentsView extends StatelessWidget {
                   child: GeneralEmptyState(
                     icon: usesAppleDesign(context)
                         ? CupertinoIcons.bubble_left
-                        : Icons.chat_bubble_outline_rounded,
+                        : KazumiIcons.chatBubbleOutlineRounded.resolve(context),
                     title: '暂无吐槽',
                     actions: [
                       TextButton(

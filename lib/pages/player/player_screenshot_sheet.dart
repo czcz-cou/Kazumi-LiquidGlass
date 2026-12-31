@@ -18,6 +18,7 @@ import 'package:kazumi/services/player/screenshot_export_service.dart';
 import 'package:kazumi/services/player/screenshot_image_cache.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:mobx/mobx.dart' as mobx;
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 IconData _adaptiveIcon(
         BuildContext context, IconData material, IconData cupertino) =>
@@ -266,7 +267,7 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
     if (collection.busy || collection.candidates.isEmpty) return;
     final confirmed = await showDestructiveConfirmDialog(
       context,
-      icon: Icons.delete_sweep_outlined,
+      icon: KazumiIcons.deleteSweepOutlined.resolve(context),
       title: '清空候选截图？',
       message: '这将丢弃 ${collection.candidates.length} 张未保存的截图，无法恢复。',
       confirmLabel: '清空',
@@ -535,7 +536,7 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
               enabled: !collection.busy,
               builder: (context, toggle) => IconButton(
                 tooltip: '管理截图',
-                icon: const Icon(Icons.more_vert_rounded),
+                icon: Icon(KazumiIcons.moreVertRounded.resolve(context)),
                 onPressed: toggle,
               ),
               menuChildren: [
@@ -561,7 +562,7 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
             icon: Icon(
               _adaptiveIcon(
                 context,
-                _zoomed ? Icons.zoom_out_rounded : Icons.zoom_in_rounded,
+                _zoomed ? KazumiIcons.zoomOutRounded.resolve(context) : KazumiIcons.zoomInRounded.resolve(context),
                 _zoomed ? CupertinoIcons.zoom_out : CupertinoIcons.zoom_in,
               ),
             ),
@@ -667,8 +668,8 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
             _adaptiveIcon(
               context,
               selected
-                  ? Icons.check_circle_rounded
-                  : Icons.radio_button_unchecked_rounded,
+                  ? KazumiIcons.checkCircleRounded.resolve(context)
+                  : KazumiIcons.radioButtonUncheckedRounded.resolve(context),
               selected
                   ? CupertinoIcons.checkmark_circle_fill
                   : CupertinoIcons.circle,
@@ -704,8 +705,8 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
             children: [
               Icon(
                 _noticeError
-                    ? Icons.error_outline_rounded
-                    : Icons.info_outline_rounded,
+                    ? KazumiIcons.errorOutlineRounded.resolve(context)
+                    : KazumiIcons.infoOutlineRounded.resolve(context),
                 size: 20,
                 color: colors.onInverseSurface,
               ),
@@ -769,7 +770,7 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
                         : const CircularProgressIndicator(strokeWidth: 2),
                   ),
                 )
-              : Icon(_adaptiveIcon(context, Icons.save_alt_rounded,
+              : Icon(_adaptiveIcon(context, KazumiIcons.saveAltRounded.resolve(context),
                   CupertinoIcons.square_arrow_down), size: 20),
           label: Text(
             collection.saving
@@ -858,7 +859,7 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
               style: style,
               onPressed: onPressed,
               icon: Icon(
-                all ? Icons.deselect_rounded : Icons.select_all_rounded,
+                all ? KazumiIcons.deselectRounded.resolve(context) : KazumiIcons.selectAllRounded.resolve(context),
                 size: 20,
               ),
               label: label,
@@ -903,7 +904,7 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            Icons.photo_camera_outlined,
+            KazumiIcons.photoCameraOutlined.resolve(context),
             size: 40,
             color: Theme.of(context).colorScheme.primary,
           ),

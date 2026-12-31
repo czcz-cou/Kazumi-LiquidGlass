@@ -22,6 +22,7 @@ import 'package:kazumi/plugins/plugins.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/keyboard.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 enum _TestStage { response, results, roads }
 
@@ -273,7 +274,7 @@ class _PluginTestPageState extends State<PluginTestPage> {
       textInputAction: TextInputAction.search,
       onTap: reopenKeyboard,
       onSubmitted: (_) => _startTest(),
-      leading: const Icon(Icons.search_rounded),
+      leading: Icon(KazumiIcons.searchRounded.resolve(context)),
       // The search bar tints icons without a color.
       trailing: [actionButton],
     );
@@ -343,8 +344,8 @@ class _PluginTestPageState extends State<PluginTestPage> {
   Widget _buildDetail() {
     if (errorMsg.isNotEmpty && !isTesting) return _fill(_buildError());
     if (!_hasRun) {
-      return _fill(const GeneralEmptyState(
-        icon: Icons.science_rounded,
+      return _fill(GeneralEmptyState(
+        icon: KazumiIcons.scienceRounded.resolve(context),
         title: '输入番剧名称开始测试',
       ));
     }
@@ -352,14 +353,14 @@ class _PluginTestPageState extends State<PluginTestPage> {
       _StageStatus.running =>
         _fill(const Center(child: LoadingIndicator(size: 64))),
       _StageStatus.idle => _fill(GeneralEmptyState(
-          icon: Icons.hourglass_empty_rounded,
+          icon: KazumiIcons.hourglassEmptyRounded.resolve(context),
           title: _stage == _TestStage.roads && !_needChapterParse
               ? '未填写选集规则'
               : '等待上一步完成',
         )),
       _StageStatus.failed => SliverList.list(children: [
           GeneralEmptyState(
-            icon: Icons.search_off_rounded,
+            icon: KazumiIcons.searchOffRounded.resolve(context),
             title: switch (_stage) {
               _TestStage.response => '没有收到响应',
               _TestStage.results => '没有解析到结果',
@@ -540,7 +541,7 @@ class _PluginTestPageState extends State<PluginTestPage> {
           errMsg: errorMsg,
           onRetry: _startTest,
         )
-      : GeneralEmptyState(icon: Icons.edit_rounded, title: errorMsg);
+      : GeneralEmptyState(icon: KazumiIcons.editRounded.resolve(context), title: errorMsg);
 
   Widget _buildDiagnostics(List<String> diagnostics) {
     if (diagnostics.isEmpty) return const SizedBox.shrink();

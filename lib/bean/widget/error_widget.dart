@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 /// Shrink-wraps in slivers and scrolls within bounded page or media surfaces.
 class GeneralErrorWidget extends StatelessWidget {
   const GeneralErrorWidget({
     required this.errMsg,
     this.title = '出了点问题',
-    this.icon = Icons.error_outline_rounded,
+    this.icon,
     this.onRetry,
     this.retryText = '重试',
     this.actions = const [],
@@ -16,7 +17,8 @@ class GeneralErrorWidget extends StatelessWidget {
 
   final String title;
   final String errMsg;
-  final IconData icon;
+  /// Optional leading icon. When omitted the Apple-aware error glyph is used.
+  final IconData? icon;
   final VoidCallback? onRetry;
   final String retryText;
   final List<Widget> actions;
@@ -31,7 +33,7 @@ class GeneralErrorWidget extends StatelessWidget {
         StateActionButton(
           onPressed: onRetry,
           text: retryText,
-          icon: Icons.refresh_rounded,
+          icon: KazumiIcons.refreshRounded.resolve(context),
         ),
       ...actions,
     ];
@@ -46,7 +48,7 @@ class GeneralErrorWidget extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               StateIconBadge(
-                icon: icon,
+                icon: icon ?? KazumiIcons.errorOutlineRounded.resolve(context),
                 size: compact ? 48 : 80,
                 iconSize: compact ? 24 : 36,
                 backgroundColor: colors.errorContainer,

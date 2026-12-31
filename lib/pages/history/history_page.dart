@@ -17,6 +17,7 @@ import 'package:kazumi/services/plugin/rule_engine_models.dart'
     show RuleCancelToken;
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key, required this.controller});
@@ -59,7 +60,7 @@ class _HistoryPageState extends State<HistoryPage> {
     if (_clearing || _deleting.isNotEmpty) return;
     final confirmed = await showDestructiveConfirmDialog(
       context,
-      icon: Icons.delete_sweep_outlined,
+      icon: KazumiIcons.deleteSweepOutlined.resolve(context),
       title: '清空历史记录？',
       message:
           '将删除全部 ${widget.controller.histories.length} 条观看记录，包括在线和缓存记录。此操作无法撤销。',
@@ -93,13 +94,13 @@ class _HistoryPageState extends State<HistoryPage> {
             : IconButton.filledTonal(
                 tooltip: '管理历史记录',
                 onPressed: () => setState(() => _editing = true),
-                icon: const Icon(Icons.edit_outlined),
+                icon: Icon(KazumiIcons.editOutlined.resolve(context)),
               ),
         if (_editing)
           IconButton(
             tooltip: '清空全部历史记录',
             onPressed: _clearing || _deleting.isNotEmpty ? null : _clearHistory,
-            icon: const Icon(Icons.delete_sweep_outlined),
+            icon: Icon(KazumiIcons.deleteSweepOutlined.resolve(context)),
           ),
       ];
     }
@@ -114,7 +115,7 @@ class _HistoryPageState extends State<HistoryPage> {
           LiquidGlassCapsuleButton(
             tooltip: '完成',
             label: '完成',
-            icon: Icons.check_rounded,
+            icon: KazumiIcons.checkRounded.resolve(context),
             width: 86,
             height: 40,
             iconSize: 14,

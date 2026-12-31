@@ -12,6 +12,7 @@ import 'package:kazumi/modules/bangumi/episode_item.dart';
 import 'package:kazumi/modules/comments/comment_item.dart';
 import 'package:kazumi/pages/video/player_panel_layout.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class EpisodeCommentsView extends StatelessWidget {
   const EpisodeCommentsView({
@@ -99,7 +100,7 @@ class EpisodeCommentsView extends StatelessWidget {
                   hasScrollBody: false,
                   child: GeneralErrorWidget(
                     compact: true,
-                    icon: Icons.cloud_off_rounded,
+                    icon: KazumiIcons.cloudOffRounded.resolve(context),
                     title: '评论暂时未能加载',
                     errMsg: '请检查网络连接后重试',
                     onRetry: onRefresh,
@@ -111,12 +112,12 @@ class EpisodeCommentsView extends StatelessWidget {
                   hasScrollBody: false,
                   child: GeneralEmptyState(
                     compact: true,
-                    icon: Icons.forum_outlined,
+                    icon: KazumiIcons.forumOutlined.resolve(context),
                     title: '本集还没有讨论',
                     actions: [
                       StateActionButton.tonal(
                         onPressed: onSelectEpisode,
-                        icon: Icons.swap_horiz_rounded,
+                        icon: KazumiIcons.swapHorizRounded.resolve(context),
                         text: '切换分集',
                       ),
                     ],
@@ -283,8 +284,8 @@ class _CommentsControlBar extends StatelessWidget {
                         ? CupertinoIcons.arrow_up
                         : CupertinoIcons.arrow_down)
                     : (isAscending
-                        ? Icons.arrow_upward_rounded
-                        : Icons.arrow_downward_rounded),
+                        ? KazumiIcons.arrowUpwardRounded.resolve(context)
+                        : KazumiIcons.arrowDownwardRounded.resolve(context)),
                 size: 20,
               ),
             ),
@@ -317,7 +318,7 @@ class _RefreshErrorBanner extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.cloud_off_rounded,
+              KazumiIcons.cloudOffRounded.resolve(context),
               size: 18,
               color: colors.onErrorContainer,
             ),

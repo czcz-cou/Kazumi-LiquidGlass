@@ -12,6 +12,7 @@ import 'package:kazumi/services/update/update_download_source.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/date_time.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 typedef UpdateDialogChoice = ({
   InstallationType type,
@@ -142,7 +143,7 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
     ].join(' · ');
 
     return KazumiAlertDialog(
-      icon: Icons.system_update_alt_rounded,
+      icon: KazumiIcons.systemUpdateAltRounded.resolve(context),
       title: '发现新版本',
       message: message,
       content: Column(
@@ -268,7 +269,7 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
     return Row(
       children: [
         StateIconBadge(
-          icon: Icons.system_update_alt_rounded,
+          icon: KazumiIcons.systemUpdateAltRounded.resolve(context),
           size: 48,
           iconSize: 24,
           backgroundColor: colors.primaryContainer,
@@ -325,7 +326,10 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
                         mode: LaunchMode.externalApplication,
                       ),
                       iconAlignment: IconAlignment.end,
-                      icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                      icon: Icon(
+                        KazumiIcons.openInNewRounded.resolve(context),
+                        size: 16,
+                      ),
                       label: const Text('更新日志'),
                     ),
                 ],

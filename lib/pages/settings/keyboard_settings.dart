@@ -8,6 +8,7 @@ import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class _ShortcutGroup {
   const _ShortcutGroup(this.title, this.functions);
@@ -347,7 +348,7 @@ class _KeyCap extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.all(8),
                         child: Icon(
-                          Icons.close_rounded,
+                          KazumiIcons.closeRounded.resolve(context),
                           size: 16,
                           color: colorScheme.onSurfaceVariant,
                         ),

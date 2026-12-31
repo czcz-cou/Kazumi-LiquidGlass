@@ -8,6 +8,7 @@ import 'package:kazumi/bean/widget/content_section.dart';
 import 'package:kazumi/pages/settings/player_settings.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class _SettingsCategory {
   const _SettingsCategory({
@@ -19,7 +20,7 @@ class _SettingsCategory {
 
   final String label;
   final String description;
-  final IconData icon;
+  final KazumiIconPair icon;
   final String path;
 }
 
@@ -36,19 +37,19 @@ const List<_SettingsGroup> _settingsGroups = [
       _SettingsCategory(
         label: '播放',
         description: '解码、渲染与播放行为',
-        icon: Icons.display_settings_rounded,
+        icon: KazumiIcons.displaySettingsRounded,
         path: '/settings/player',
       ),
       _SettingsCategory(
         label: '弹幕',
         description: '来源与显示效果',
-        icon: Icons.subtitles_rounded,
+        icon: KazumiIcons.subtitlesRounded,
         path: '/settings/danmaku',
       ),
       _SettingsCategory(
         label: '操作',
         description: '播放器按键映射',
-        icon: Icons.keyboard_rounded,
+        icon: KazumiIcons.keyboardRounded,
         path: '/settings/keyboard',
       ),
     ],
@@ -59,13 +60,13 @@ const List<_SettingsGroup> _settingsGroups = [
       _SettingsCategory(
         label: '规则',
         description: '番剧资源规则',
-        icon: Icons.extension_rounded,
+        icon: KazumiIcons.extensionRounded,
         path: '/settings/plugin',
       ),
       _SettingsCategory(
         label: '下载',
         description: '并发数与保存位置',
-        icon: Icons.downloading_rounded,
+        icon: KazumiIcons.downloadingRounded,
         path: '/settings/download-settings',
       ),
     ],
@@ -76,25 +77,25 @@ const List<_SettingsGroup> _settingsGroups = [
       _SettingsCategory(
         label: '外观',
         description: '主题、配色与字体',
-        icon: Icons.palette_rounded,
+        icon: KazumiIcons.paletteRounded,
         path: '/settings/theme',
       ),
       _SettingsCategory(
         label: '界面',
         description: '启动页面与展示信息',
-        icon: Icons.pages_rounded,
+        icon: KazumiIcons.pagesRounded,
         path: '/settings/interface',
       ),
       _SettingsCategory(
         label: '同步',
         description: '追番状态与多设备同步',
-        icon: Icons.cloud_rounded,
+        icon: KazumiIcons.cloudRounded,
         path: '/settings/sync',
       ),
       _SettingsCategory(
         label: '网络',
         description: '访问加速与代理',
-        icon: Icons.language_rounded,
+        icon: KazumiIcons.languageRounded,
         path: '/settings/proxy',
       ),
     ],
@@ -105,19 +106,19 @@ const List<_SettingsGroup> _settingsGroups = [
       _SettingsCategory(
         label: '更新',
         description: '应用与规则更新',
-        icon: Icons.update_rounded,
+        icon: KazumiIcons.updateRounded,
         path: '/settings/update',
       ),
       _SettingsCategory(
         label: '存储与日志',
         description: '图片缓存与错误日志',
-        icon: Icons.storage_rounded,
+        icon: KazumiIcons.storageRounded,
         path: '/settings/storage',
       ),
       _SettingsCategory(
         label: '关于',
         description: '版本与开源信息',
-        icon: Icons.info_outline_rounded,
+        icon: KazumiIcons.infoOutlineRounded,
         path: '/settings/about',
       ),
     ],
@@ -303,7 +304,7 @@ class SettingsIndexPage extends StatelessWidget {
             tiles: [
               for (final category in group.categories)
                 SettingsCategoryTile(
-                  icon: category.icon,
+                  icon: category.icon.resolve(context),
                   title: category.label,
                   description: category.description,
                   onTap: () =>
@@ -380,7 +381,7 @@ class _RailDestination extends StatelessWidget {
             child: Row(
               children: [
                 const SizedBox(width: 16),
-                Icon(category.icon, size: 24, color: foreground),
+                Icon(category.icon.resolve(context), size: 24, color: foreground),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(

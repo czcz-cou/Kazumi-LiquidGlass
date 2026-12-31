@@ -186,7 +186,7 @@ class _FacetChips extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const Icon(Icons.arrow_drop_down_rounded, size: 18),
+          Icon(KazumiIcons.arrowDropDownRounded.resolve(context), size: 18),
         ],
       ),
     );
@@ -333,7 +333,7 @@ class _FacetSheet extends StatelessWidget {
                     icon: Icon(
                       usesAppleDesign(context)
                           ? CupertinoIcons.clear
-                          : Icons.close_rounded,
+                          : KazumiIcons.closeRounded.resolve(context),
                     ),
                   ),
                 ],
@@ -624,7 +624,7 @@ class _GenreControlsState extends State<_GenreControls> {
                   suffixIcon: IconButton(
                     tooltip: '添加标签',
                     onPressed: _addCustom,
-                    icon: const Icon(Icons.add_rounded),
+                    icon: Icon(KazumiIcons.addRounded.resolve(context)),
                   ),
                 ),
               ),
@@ -708,7 +708,7 @@ class _AiringControls extends StatelessWidget {
                   icon: Icon(
                     usesAppleDesign(context)
                         ? CupertinoIcons.chevron_down
-                        : Icons.arrow_drop_down_rounded,
+                        : KazumiIcons.arrowDropDownRounded.resolve(context),
                   ),
                   label: Text(
                     period != null
@@ -727,7 +727,7 @@ class _AiringControls extends StatelessWidget {
               icon: Icon(
                 usesAppleDesign(context)
                     ? CupertinoIcons.calendar
-                    : Icons.date_range_rounded,
+                    : KazumiIcons.dateRangeRounded.resolve(context),
                 size: 20,
               ),
             ),

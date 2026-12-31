@@ -10,6 +10,7 @@ import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/split_list_selector.dart';
 import 'package:kazumi/modules/bangumi/episode_item.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 typedef _IndexedEpisode = ({int listIndex, EpisodeInfo info});
 
@@ -116,10 +117,10 @@ class _EpisodeCommentsPickerState extends State<EpisodeCommentsPicker> {
 
     final episodes = _episodes;
     if (episodes == null || episodes.isEmpty) {
-      return const GeneralEmptyState(
-        key: ValueKey('empty'),
+      return GeneralEmptyState(
+        key: const ValueKey('empty'),
         compact: true,
-        icon: Icons.video_library_outlined,
+        icon: KazumiIcons.videoLibraryOutlined.resolve(context),
         title: '未找到分集列表',
       );
     }

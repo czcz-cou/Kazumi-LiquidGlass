@@ -27,6 +27,11 @@ IconData _adaptiveIcon(BuildContext context, IconData fallback) {
     Icons.play_circle_outline_rounded => CupertinoIcons.play_circle,
     Icons.auto_awesome_rounded => CupertinoIcons.sparkles,
     Icons.video_settings_rounded => CupertinoIcons.film,
+    Icons.balance_rounded => CupertinoIcons.slider_horizontal_3,
+    Icons.flutter_dash_rounded => CupertinoIcons.flag,
+    Icons.sync_rounded => CupertinoIcons.arrow_2_circlepath,
+    Icons.account_tree_rounded => CupertinoIcons.arrow_branch,
+    Icons.storage_rounded => CupertinoIcons.tray_full,
     _ => fallback,
   };
 }

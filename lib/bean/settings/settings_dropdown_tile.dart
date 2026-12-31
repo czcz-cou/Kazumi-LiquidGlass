@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class SettingsDropdownTile<T> extends StatefulWidget {
   const SettingsDropdownTile({
@@ -65,7 +66,7 @@ class _SettingsDropdownTileState<T> extends State<SettingsDropdownTile<T>> {
       trailing: Icon(
         apple
             ? CupertinoIcons.chevron_up_chevron_down
-            : Icons.arrow_drop_down_rounded,
+            : KazumiIcons.arrowDropDownRounded.resolve(context),
       ),
     );
   }

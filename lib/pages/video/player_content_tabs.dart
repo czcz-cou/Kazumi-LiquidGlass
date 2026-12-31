@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/connected_tabs.dart';
 import 'package:kazumi/pages/video/player_panel_layout.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class PlayerContentTabs extends StatelessWidget {
   const PlayerContentTabs({
@@ -59,7 +60,7 @@ class PlayerContentTabs extends StatelessWidget {
                     icon: Icon(
                         usesAppleDesign(context)
                             ? CupertinoIcons.clear
-                            : Icons.close_rounded,
+                            : KazumiIcons.closeRounded.resolve(context),
                         size: 20),
                   ),
                 ],

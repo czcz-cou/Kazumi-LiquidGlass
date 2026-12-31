@@ -34,6 +34,7 @@ import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 import 'package:kazumi/utils/episode_url.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class VideoPage extends StatefulWidget {
   const VideoPage({
@@ -373,7 +374,7 @@ class _VideoPageState extends State<VideoPage>
                       return MediaErrorWidget(
                         title: '暂时无法播放',
                         errMsg: errorMessage,
-                        icon: Icons.videocam_off_outlined,
+                        icon: KazumiIcons.videocamOffOutlined.resolve(context),
                       );
                     }
                     return Center(
@@ -432,7 +433,7 @@ class _VideoPageState extends State<VideoPage>
                           IconButton(
                             icon: Icon(apple
                                 ? CupertinoIcons.back
-                                : Icons.arrow_back,
+                                : KazumiIcons.arrowBack.resolve(context),
                                 color: Colors.white),
                             onPressed: _onBackPressed,
                           ),
@@ -442,7 +443,7 @@ class _VideoPageState extends State<VideoPage>
                           IconButton(
                             icon: Icon(apple
                                 ? CupertinoIcons.arrow_clockwise
-                                : Icons.refresh_outlined,
+                                : KazumiIcons.refreshOutlined.resolve(context),
                                 color: Colors.white),
                             onPressed: () {
                               changeEpisode(
@@ -457,15 +458,15 @@ class _VideoPageState extends State<VideoPage>
                               icon: Icon(
                                 apple
                                     ? CupertinoIcons.sidebar_right
-                                    : Icons.menu_open_rounded,
+                                    : KazumiIcons.menuOpenRounded.resolve(context),
                                 color: Colors.white,
                               ),
                             ),
                           IconButton(
                             icon: Icon(
                                 showDebugLog
-                                    ? Icons.bug_report
-                                    : Icons.bug_report_outlined,
+                                    ? KazumiIcons.bugReport.resolve(context)
+                                    : KazumiIcons.bugReportOutlined.resolve(context),
                                 color: Colors.white),
                             onPressed: _toggleDebugConsole,
                           ),

@@ -5,6 +5,7 @@ import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 enum _TileKind { plain, toggle, radio }
 
@@ -34,7 +35,7 @@ class SettingsListPage extends StatelessWidget {
             IconButton(
               icon: Icon(design.apple
                   ? CupertinoIcons.arrow_counterclockwise
-                  : Icons.settings_backup_restore_rounded),
+                  : KazumiIcons.settingsBackupRestoreRounded.resolve(context)),
               tooltip: '恢复默认',
               onPressed: onReset,
             ),
@@ -296,8 +297,8 @@ class SettingsCategoryTile extends StatelessWidget {
                     )
                   : Icon(
                       external
-                          ? Icons.open_in_new_rounded
-                          : Icons.chevron_right_rounded,
+                          ? KazumiIcons.openInNewRounded.resolve(context)
+                          : KazumiIcons.chevronRightRounded.resolve(context),
                       size: external ? 20 : 24,
                       color: colorScheme.onSurfaceVariant,
                     ),

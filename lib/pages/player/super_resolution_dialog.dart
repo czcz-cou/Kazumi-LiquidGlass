@@ -8,6 +8,7 @@ import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/pages/player/controller/player_super_resolution.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 typedef SuperResolutionSelection = (SuperResolutionMode, SuperResolutionShader);
 
@@ -122,6 +123,8 @@ class _SuperResolutionDialogState extends State<SuperResolutionDialog> {
 
     if (usesAppleDesign(context)) {
       return KazumiAlertDialog(
+        // Shown over the live video texture: opaque, blur-free surface.
+        allowBlur: false,
         title: '超分辨率',
         // The default 320 pt iOS alert width leaves the four mode segments
         // (关闭 / 仅锐化 / 效率档 / 质量档) too cramped and truncates labels on
@@ -165,7 +168,7 @@ class _SuperResolutionDialogState extends State<SuperResolutionDialog> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Icon(
-                  Icons.auto_awesome_rounded,
+                  KazumiIcons.autoAwesomeRounded.resolve(context),
                   color: colors.onPrimaryContainer,
                   size: 28,
                 ),
@@ -220,7 +223,7 @@ class _SelectionWarning extends StatelessWidget {
                 spacing: 8,
                 children: [
                   Icon(
-                    Icons.warning_amber_rounded,
+                    KazumiIcons.warningAmberRounded.resolve(context),
                     size: 16,
                     color: colors.onSurfaceVariant,
                   ),
@@ -289,7 +292,7 @@ class _GroupHeader extends StatelessWidget {
           child: SizedBox.square(
             dimension: 32,
             child: Icon(
-              Icons.help_outline_rounded,
+              KazumiIcons.helpOutlineRounded.resolve(context),
               size: 18,
               color: colors.onSurfaceVariant,
             ),

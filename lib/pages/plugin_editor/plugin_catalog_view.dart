@@ -23,6 +23,7 @@ import 'package:kazumi/pages/plugin_editor/rule_management_widgets.dart';
 import 'package:kazumi/plugins/plugins_controller.dart';
 import 'package:kazumi/services/network/rules_mirror.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 enum _CatalogSort { lastUpdate, name }
 
@@ -173,14 +174,14 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
         errMsg: customRepository
             ? '请检查自定义仓库地址和网络连接后重试。'
             : '请检查网络连接，或调整加速设置后重试。\n规则仓库加速：${RulesMirror.current.label}',
-        icon: Icons.cloud_off_rounded,
+        icon: KazumiIcons.cloudOffRounded.resolve(context),
         onRetry: _refresh,
         retryText: '重新加载',
         actions: [
           if (!customRepository)
             StateActionButton.tonal(
               onPressed: _selectMirrorAndRefresh,
-              icon: Icons.tune_rounded,
+              icon: KazumiIcons.tuneRounded.resolve(context),
               text: '切换加速',
             ),
         ],
@@ -189,8 +190,8 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
     return GeneralEmptyState(
       title: _controller.pluginHTTPList.isEmpty ? '仓库暂无规则' : '没有符合条件的规则',
       icon: _controller.pluginHTTPList.isEmpty
-          ? Icons.extension_rounded
-          : Icons.search_off_rounded,
+          ? KazumiIcons.extensionRounded.resolve(context)
+          : KazumiIcons.searchOffRounded.resolve(context),
     );
   }
 
@@ -215,7 +216,7 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
               onPressed: () => setState(() => _searching = true),
               icon: Icon(usesAppleDesign(context)
                   ? CupertinoIcons.search
-                  : Icons.search_rounded),
+                  : KazumiIcons.searchRounded.resolve(context)),
             ),
           if (_loading && total > 0)
             const SizedBox.square(
@@ -240,21 +241,21 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
       builder: (context, toggle) => IconButton(
         tooltip: '仓库选项',
         onPressed: toggle,
-        icon: const Icon(Icons.tune_rounded),
+        icon: Icon(KazumiIcons.tuneRounded.resolve(context)),
       ),
       menuChildren: [
         KazumiMenuItem(
-          leadingIcon: const Icon(Icons.refresh_rounded),
+          leadingIcon: Icon(KazumiIcons.refreshRounded.resolve(context)),
           onPressed: _loading ? null : _refresh,
           label: '刷新列表',
         ),
         KazumiMenuItem(
-          leadingIcon: const Icon(Icons.speed_rounded),
+          leadingIcon: Icon(KazumiIcons.speedRounded.resolve(context)),
           onPressed: _selectMirrorAndRefresh,
           label: '加速方式：${RulesMirror.current.label}',
         ),
         KazumiMenuItem(
-          leadingIcon: const Icon(Icons.link_rounded),
+          leadingIcon: Icon(KazumiIcons.linkRounded.resolve(context)),
           onPressed: _editRepository,
           label: '仓库地址',
         ),
@@ -349,7 +350,7 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
       builder: (context, toggle) => TextButton.icon(
         onPressed: toggle,
         iconAlignment: IconAlignment.end,
-        icon: const Icon(Icons.arrow_drop_down_rounded, size: 20),
+        icon: Icon(KazumiIcons.arrowDropDownRounded.resolve(context), size: 20),
         label: Text(_sort == _CatalogSort.name ? '名称' : '最近更新'),
       ),
       menuChildren: [

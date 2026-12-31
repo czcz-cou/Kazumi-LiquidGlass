@@ -31,6 +31,7 @@ import 'package:kazumi/services/plugin/rule_engine_models.dart'
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 part 'source_alias_dialog.dart';
 part 'source_captcha_flow.dart';

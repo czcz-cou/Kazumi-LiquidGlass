@@ -22,6 +22,7 @@ import 'package:kazumi/pages/player/controller/player_danmaku_controller.dart';
 import 'package:kazumi/request/apis/danmaku_api.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/services/storage/storage.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 const _episodeToolThreshold = 25;
 const _episodeSegmentSize = 100;
@@ -441,7 +442,7 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
                 const SizedBox(width: 10),
                 StateActionButton(
                   onPressed: _searchAnime,
-                  icon: Icons.search,
+                  icon: KazumiIcons.search.resolve(context),
                   text: '搜索',
                 ),
               ],
@@ -456,7 +457,7 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
     if (_error != null) {
       return GeneralEmptyState(
         compact: true,
-        icon: Icons.search_off,
+        icon: KazumiIcons.searchOff.resolve(context),
         title: _error!,
         actions: [
           StateActionButton.tonal(onPressed: _goBack, text: '返回搜索'),
@@ -508,7 +509,7 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
     if (_error != null) {
       return GeneralErrorWidget(
         compact: true,
-        icon: Icons.subtitles_off_outlined,
+        icon: KazumiIcons.subtitlesOffOutlined.resolve(context),
         title: _error!,
         errMsg: '',
         actions: [StateActionButton.tonal(onPressed: _goBack, text: '返回番剧')],
@@ -534,9 +535,9 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
           ),
         Flexible(
           child: visible.isEmpty
-              ? const GeneralEmptyState(
+              ? GeneralEmptyState(
                   compact: true,
-                  icon: Icons.filter_list_off,
+                  icon: KazumiIcons.filterListOff.resolve(context),
                   title: '未找到分集',
                 )
               : ListView.builder(

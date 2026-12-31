@@ -9,6 +9,7 @@ import 'package:kazumi/services/platform/desktop_window_config.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class SysAppBar extends StatelessWidget implements PreferredSizeWidget {
   final double? toolbarHeight;
@@ -117,7 +118,7 @@ class SysAppBar extends StatelessWidget implements PreferredSizeWidget {
                       child: LiquidGlassCapsuleButton(
                         tooltip: '返回',
                         onPressed: () => Navigator.maybePop(context),
-                        icon: Icons.arrow_back_ios_new_rounded,
+                        icon: KazumiIcons.arrowBackIosNewRounded.resolve(context),
                         width: 40,
                         height: 40,
                         iconSize: 17,
@@ -128,7 +129,7 @@ class SysAppBar extends StatelessWidget implements PreferredSizeWidget {
                       icon: Icon(
                         usesAppleDesign(context)
                             ? CupertinoIcons.back
-                            : Icons.arrow_back,
+                            : KazumiIcons.arrowBack.resolve(context),
                       ),
                       iconSize: usesAppleDesign(context) ? 26 : null,
                       color: usesAppleDesign(context)

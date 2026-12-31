@@ -8,6 +8,7 @@ import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/bangumi/sync_priority.dart';
 import 'package:kazumi/modules/collect/collect_sync_plan.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 enum CollectSyncStep {
   webDav('WebDAV 收藏', '合并本地与云端收藏', Icons.cloud_sync_rounded),
@@ -203,10 +204,10 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
           : StateIconBadge(
               key: ValueKey((_finished, failed)),
               icon: failed
-                  ? Icons.sync_problem_rounded
+                  ? KazumiIcons.syncProblemRounded.resolve(context)
                   : _finished
-                      ? Icons.done_all_rounded
-                      : Icons.sync_rounded,
+                      ? KazumiIcons.doneAllRounded.resolve(context)
+                      : KazumiIcons.syncRounded.resolve(context),
               size: 64,
               iconSize: 32,
               backgroundColor: failed
@@ -220,10 +221,12 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
 
     final rows = [
       if (!widget.plan.canSync) ...[
-        _setupRow('WebDAV', '设置服务器，开启收藏同步', Icons.cloud_sync_rounded,
+        _setupRow('WebDAV', '设置服务器，开启收藏同步',
+            KazumiIcons.cloudSyncRounded.resolve(context),
             first: true),
         const SizedBox(height: splitListRowGap),
-        _setupRow('Bangumi', '连接账号，开启状态同步', Icons.bookmarks_rounded,
+        _setupRow('Bangumi', '连接账号，开启状态同步',
+            KazumiIcons.bookmarksRounded.resolve(context),
             last: true),
       ] else ...[
         for (var i = 0; i < _steps.length; i++) ...[
@@ -338,7 +341,9 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
         leading: Icon(icon, color: colors.primary),
         title: Text(title, style: theme.textTheme.titleSmall),
         subtitle: Text(description),
-        trailing: const Icon(Icons.chevron_right_rounded),
+        trailing: Icon(
+          KazumiIcons.chevronRightRounded.resolve(context),
+        ),
       ),
     );
   }

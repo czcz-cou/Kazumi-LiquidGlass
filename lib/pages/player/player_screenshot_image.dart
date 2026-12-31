@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class PlayerScreenshotImage extends StatelessWidget {
   const PlayerScreenshotImage({
@@ -39,7 +40,7 @@ class PlayerScreenshotImage extends StatelessWidget {
     },
     errorBuilder: (context, error, stack) => Center(
       child: Icon(
-        Icons.broken_image_outlined,
+        KazumiIcons.brokenImageOutlined.resolve(context),
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
     ),

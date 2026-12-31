@@ -237,7 +237,7 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
                                 child: Icon(
                                     usesAppleDesign(context)
                                         ? CupertinoIcons.chevron_down
-                                        : Icons.expand_more_rounded,
+                                        : KazumiIcons.expandMoreRounded.resolve(context),
                                     size: 20,
                                     color: colors.onSurfaceVariant),
                               ),
@@ -284,7 +284,7 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
             GeneralEmptyState(
               icon: usesAppleDesign(context)
                   ? CupertinoIcons.search
-                  : Icons.search_off_rounded,
+                  : KazumiIcons.searchOffRounded.resolve(context),
               title: '没有找到匹配结果',
               compact: true,
               actions: [
@@ -346,8 +346,8 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
                               ? CupertinoIcons.chevron_up
                               : CupertinoIcons.chevron_down)
                           : (showAll
-                              ? Icons.unfold_less_rounded
-                              : Icons.expand_more_rounded),
+                              ? KazumiIcons.unfoldLessRounded.resolve(context)
+                              : KazumiIcons.expandMoreRounded.resolve(context)),
                       size: 20,
                       color: primary,
                     ),
@@ -419,7 +419,7 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
         animated: true,
         builder: (context, toggle) => IconButton(
           tooltip: '${group.name} 的更多操作',
-          icon: const Icon(Icons.more_horiz_rounded, size: 20),
+          icon: Icon(KazumiIcons.moreHorizRounded.resolve(context), size: 20),
           onPressed: toggle,
         ),
         menuChildren: [
@@ -471,7 +471,7 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
                 Icon(
                     usesAppleDesign(context)
                         ? CupertinoIcons.play_fill
-                        : Icons.play_arrow_rounded,
+                        : KazumiIcons.playArrowRounded.resolve(context),
                     color: theme.colorScheme.primary),
               ],
             ),
@@ -506,7 +506,7 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
         ? (
             apple
                 ? CupertinoIcons.checkmark_shield
-                : Icons.verified_user_outlined,
+                : KazumiIcons.verifiedUserOutlined.resolve(context),
             '需要验证',
             '完成网站验证后继续检索。',
             '进行验证',
@@ -515,7 +515,7 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
         : (
             apple
                 ? CupertinoIcons.exclamationmark_circle
-                : Icons.error_outline_rounded,
+                : KazumiIcons.errorOutlineRounded.resolve(context),
             '检索失败',
             '可以重试，或打开网站检查是否可用。',
             '重试',

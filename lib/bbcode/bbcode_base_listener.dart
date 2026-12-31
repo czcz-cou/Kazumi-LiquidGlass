@@ -1,4 +1,6 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:antlr4/antlr4.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/bbcode/bbcode_elements.dart';
@@ -100,7 +102,9 @@ class BBCodeBaseListener implements BBCodeListener {
           }
         }
         // Add icon to the end of quoted text
-        bbcode.add(const Icon(Icons.format_quote));
+        bbcode.add(Icon(isAppleDesignPlatform
+            ? CupertinoIcons.text_quote
+            : Icons.format_quote));
         break;
       case 'B':
       case 'b':

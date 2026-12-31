@@ -9,6 +9,7 @@ import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/services/platform/app_exit.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class StorageErrorPage extends StatelessWidget {
   const StorageErrorPage({super.key});
@@ -27,7 +28,7 @@ class StorageErrorPage extends StatelessWidget {
             final path = snapshot.data?.path ?? '未知路径';
             return GeneralErrorWidget(
               title: '无法初始化本地存储',
-              icon: Icons.storage_rounded,
+              icon: KazumiIcons.storageRounded.resolve(context),
               errMsg: '当前存储位置：\n$path\n\n可在退出后删除该目录以重置本地存储，此操作会清除本地数据。',
               actions: [
                 StateActionButton(

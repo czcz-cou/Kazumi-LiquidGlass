@@ -129,7 +129,7 @@ class _SearchSortMenu extends StatelessWidget {
         child: TextButton.icon(
           onPressed: toggle,
           iconAlignment: IconAlignment.end,
-          icon: const Icon(Icons.arrow_drop_down_rounded),
+          icon: Icon(KazumiIcons.arrowDropDownRounded.resolve(context)),
           label: Text(_searchSortLabels[value] ?? '热度'),
         ),
       ),
@@ -211,7 +211,7 @@ class _HistoryTile extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
       visualDensity: VisualDensity.standard,
-      leading: Icon(Icons.history_rounded, color: colors.onSurfaceVariant),
+      leading: Icon(KazumiIcons.historyRounded.resolve(context), color: colors.onSurfaceVariant),
       title: Text(
         title,
         maxLines: 1,
@@ -224,7 +224,7 @@ class _HistoryTile extends StatelessWidget {
         tooltip: '删除这条搜索记录',
         style: _touchTarget,
         onPressed: onDelete,
-        icon: const Icon(Icons.close_rounded),
+        icon: Icon(KazumiIcons.closeRounded.resolve(context)),
       ),
     );
   }
@@ -351,7 +351,7 @@ class _SearchResultTile extends StatelessWidget {
                       Icon(
                         usesAppleDesign(context)
                             ? CupertinoIcons.star_fill
-                            : Icons.star_rounded,
+                            : KazumiIcons.starRounded.resolve(context),
                         size: 18,
                         color: colors.primary,
                       ),

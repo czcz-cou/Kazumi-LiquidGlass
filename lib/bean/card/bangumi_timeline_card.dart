@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class BangumiTimelineCard extends StatelessWidget {
   const BangumiTimelineCard({
@@ -159,7 +160,7 @@ class BangumiTimelineCard extends StatelessWidget {
                   child: Icon(
                       usesAppleDesign(context)
                           ? CupertinoIcons.bookmark_fill
-                          : Icons.bookmark_rounded,
+                          : KazumiIcons.bookmarkRounded.resolve(context),
                       size: 20,
                       color: colors.primary),
                 ),
@@ -188,7 +189,7 @@ class BangumiTimelineCard extends StatelessWidget {
                   ? ColoredBox(
                       color: colors.surfaceContainerHighest,
                       child: Center(
-                        child: Icon(Icons.movie_outlined,
+                        child: Icon(KazumiIcons.movieOutlined.resolve(context),
                             color: colors.onSurfaceVariant),
                       ),
                     )
@@ -230,7 +231,7 @@ class BangumiTimelineCard extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.star_rounded,
+            Icon(KazumiIcons.starRounded.resolve(context),
                 size: _ratingIconSize, color: colors.onSecondaryContainer),
             const SizedBox(width: 4),
             Flexible(

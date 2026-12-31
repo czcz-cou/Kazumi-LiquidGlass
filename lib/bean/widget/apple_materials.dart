@@ -47,6 +47,7 @@ class AppleMaterialSurface extends StatelessWidget {
     this.blurSigma = AppleMaterialTokens.regularBlurSigma,
     this.fillAlpha = AppleMaterialTokens.regularFillAlpha,
     this.shadow = true,
+    this.allowBlur = true,
   });
 
   final Widget child;
@@ -63,6 +64,12 @@ class AppleMaterialSurface extends StatelessWidget {
   /// Soft elevation shadow on the standard (non-reduced) path.
   final bool shadow;
 
+  /// Set to false above live video output (Impeller can abort when a
+  /// `BackdropFilter` is composited over a video texture). The surface then
+  /// falls back to the opaque grouped fill with no blur and no shadow, just
+  /// like the Reduce Transparency / Increase Contrast path.
+  final bool allowBlur;
+
   /// True when the system asks for an opaque, blur-free surface.
   static bool prefersOpaque(BuildContext context) =>
       SystemAccessibilityScope.reduceTransparencyOf(context) ||
@@ -73,7 +80,7 @@ class AppleMaterialSurface extends StatelessWidget {
     final palette = KazumiDesignTokens.of(context).palette;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final highContrast = MediaQuery.highContrastOf(context);
-    final opaque = prefersOpaque(context);
+    final opaque = !allowBlur || prefersOpaque(context);
     final radius = borderRadius ?? BorderRadius.circular(16);
     final side = highContrast
         ? BorderSide(

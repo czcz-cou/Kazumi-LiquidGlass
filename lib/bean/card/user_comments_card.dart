@@ -7,6 +7,7 @@ import 'package:kazumi/modules/comments/comment_item.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/date_time.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class UserCommentsCard extends StatefulWidget {
   UserCommentsCard.episode(EpisodeCommentItem item, {super.key})
@@ -137,7 +138,7 @@ class _UserCommentsCardState extends State<UserCommentsCard> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.chat_bubble_outline_rounded,
+                        KazumiIcons.chatBubbleOutlineRounded.resolve(context),
                         size: 12,
                         color: colors.onSurfaceVariant,
                       ),
@@ -301,7 +302,7 @@ class _RepliesToggleSegment extends StatelessWidget {
                         : const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
                     child: Icon(
-                      Icons.expand_more_rounded,
+                      KazumiIcons.expandMoreRounded.resolve(context),
                       size: 18,
                       color: colors.onSecondaryContainer,
                     ),

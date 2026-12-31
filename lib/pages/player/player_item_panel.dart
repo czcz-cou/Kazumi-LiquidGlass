@@ -34,6 +34,7 @@ import 'package:kazumi/utils/format.dart';
 import 'package:kazumi/pages/player/player_transport_bar.dart';
 import 'package:kazumi/pages/player/player_screenshot_controls.dart';
 import 'package:kazumi/pages/player/player_progress_bar.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 /// One selectable panel action, shared by the Material popup menu and the
 /// Apple action sheet so both branches keep the same label/selection/handler.
@@ -407,6 +408,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
               },
             );
       return KazumiAlertDialog(
+        // Shown over the live video texture: opaque, blur-free surface.
+        allowBlur: false,
         title: '跳过秒数',
         content: Padding(
           padding: EdgeInsets.symmetric(vertical: apple ? 8 : 0),
@@ -995,7 +998,7 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
           title: '倍速',
         ),
         _menuButton(
-          child: const Icon(Icons.aspect_ratio_rounded, color: Colors.white),
+          child: Icon(KazumiIcons.aspectRatioRounded.resolve(context), color: Colors.white),
           tooltip: '视频比例',
           items: _aspectRatioItems,
           title: '视频比例',
@@ -1083,8 +1086,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
       color: Colors.white,
       icon: Icon(_adaptiveIcon(
         videoPageController.isFullscreen
-            ? Icons.fullscreen_exit_rounded
-            : Icons.fullscreen_rounded,
+            ? KazumiIcons.fullscreenExitRounded.resolve(context)
+            : KazumiIcons.fullscreenRounded.resolve(context),
         videoPageController.isFullscreen
             ? CupertinoIcons.fullscreen_exit
             : CupertinoIcons.fullscreen,
@@ -1161,8 +1164,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
                     await widget.enterAndroidPictureInPicture();
                   },
                   tooltip: '画中画',
-                  icon: const Icon(
-                    Icons.picture_in_picture,
+                  icon: Icon(
+                    KazumiIcons.pictureInPicture.resolve(context),
                     color: Colors.white,
                   ),
                 ),
@@ -1195,8 +1198,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
                     return IconButton(
                       onPressed: toggle,
                       tooltip: '更多选项',
-                      icon: const Icon(
-                        Icons.more_vert,
+                      icon: Icon(
+                        KazumiIcons.moreVert.resolve(context),
                         color: Colors.white,
                       ),
                     );
@@ -1278,8 +1281,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
               icon: Icon(
                 _adaptiveIcon(
                   playerController.panel.lockPanel
-                      ? Icons.lock_outline
-                      : Icons.lock_open,
+                      ? KazumiIcons.lockOutline.resolve(context)
+                      : KazumiIcons.lockOpen.resolve(context),
                   playerController.panel.lockPanel
                       ? CupertinoIcons.lock
                       : CupertinoIcons.lock_open,

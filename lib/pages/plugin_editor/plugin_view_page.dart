@@ -27,6 +27,7 @@ import 'package:kazumi/plugins/plugins_controller.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/services/plugin/plugin_import_parser.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class PluginViewPage extends StatefulWidget {
   const PluginViewPage({super.key, required this.controller});
@@ -214,23 +215,23 @@ class _PluginViewPageState extends State<PluginViewPage> {
           ? _buildSelectionToolbar(visible)
           : FabMenu(tooltip: '添加规则', items: [
               FabMenuItem(
-                icon: Icons.edit_note_rounded,
+                icon: KazumiIcons.editNoteRounded.resolve(context),
                 label: '新建规则',
                 onPressed: () => context.pushNamed('/settings/plugin/editor',
                     arguments: Plugin.fromTemplate()),
               ),
               FabMenuItem(
-                icon: Icons.file_open_rounded,
+                icon: KazumiIcons.fileOpenRounded.resolve(context),
                 label: '从文件导入',
                 onPressed: _importFromFile,
               ),
               FabMenuItem(
-                icon: Icons.content_paste_rounded,
+                icon: KazumiIcons.contentPasteRounded.resolve(context),
                 label: '从剪贴板导入',
                 onPressed: _importFromClipboard,
               ),
               FabMenuItem(
-                icon: Icons.storefront_rounded,
+                icon: KazumiIcons.storefrontRounded.resolve(context),
                 label: '规则仓库',
                 onPressed: () => context.pushNamed('/settings/plugin/shop'),
               ),
@@ -259,7 +260,7 @@ class _PluginViewPageState extends State<PluginViewPage> {
                 onPressed: () => setState(() => _searching = true),
                 icon: Icon(usesAppleDesign(context)
                     ? CupertinoIcons.search
-                    : Icons.search_rounded),
+                    : KazumiIcons.searchRounded.resolve(context)),
               ),
               IconButton(
                 tooltip: '批量选择',
@@ -267,7 +268,7 @@ class _PluginViewPageState extends State<PluginViewPage> {
                     _selecting ? null : () => setState(() => _selecting = true),
                 icon: Icon(usesAppleDesign(context)
                     ? CupertinoIcons.checkmark_circle
-                    : Icons.checklist_rounded),
+                    : KazumiIcons.checklistRounded.resolve(context)),
               ),
             ],
           ],
@@ -292,19 +293,19 @@ class _PluginViewPageState extends State<PluginViewPage> {
             hasScrollBody: false,
             child: all.isEmpty
                 ? GeneralEmptyState(
-                    icon: Icons.extension_rounded,
+                    icon: KazumiIcons.extensionRounded.resolve(context),
                     title: '还没有安装规则',
                     actions: [
                       StateActionButton(
                         onPressed: () =>
                             context.pushNamed('/settings/plugin/shop'),
-                        icon: Icons.storefront_rounded,
+                        icon: KazumiIcons.storefrontRounded.resolve(context),
                         text: '浏览规则仓库',
                       ),
                     ],
                   )
-                : const GeneralEmptyState(
-                    icon: Icons.search_off_rounded, title: '没有匹配的规则'),
+                : GeneralEmptyState(
+                    icon: KazumiIcons.searchOffRounded.resolve(context), title: '没有匹配的规则'),
           )
         else
           SliverPadding(
@@ -345,10 +346,10 @@ class _PluginViewPageState extends State<PluginViewPage> {
     return Row(spacing: 16, children: [
       StateIconBadge(
         icon: failed
-            ? Icons.cloud_off_rounded
+            ? KazumiIcons.cloudOffRounded.resolve(context)
             : apple
                 ? CupertinoIcons.arrow_2_circlepath
-                : Icons.sync_rounded,
+                : KazumiIcons.syncRounded.resolve(context),
         shape: MaterialShapes.sunny,
         size: 56,
         iconSize: 24,
@@ -455,7 +456,7 @@ class _PluginViewPageState extends State<PluginViewPage> {
                   index: index,
                   child: SizedBox.square(
                     dimension: 48,
-                    child: Icon(Icons.drag_handle_rounded,
+                    child: Icon(KazumiIcons.dragHandleRounded.resolve(context),
                         color: colors.onSurfaceVariant),
                   ),
                 ),

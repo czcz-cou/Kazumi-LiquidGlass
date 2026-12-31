@@ -7,6 +7,7 @@ import 'package:kazumi/plugins/api_rule_config.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/keyboard.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 abstract final class RuleModeText {
   static const xpath = 'XPath';
@@ -194,7 +195,7 @@ class RuleSearchField extends StatelessWidget {
             textInputAction: TextInputAction.search,
             onTap: reopenKeyboard,
             onChanged: onChanged,
-            leading: const Icon(Icons.search_rounded),
+            leading: Icon(KazumiIcons.searchRounded.resolve(context)),
             trailing: [clearButton],
           );
         },

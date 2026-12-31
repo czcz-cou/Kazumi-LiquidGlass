@@ -10,6 +10,7 @@ import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class ThemeColorPage extends StatefulWidget {
   const ThemeColorPage({super.key});
@@ -254,7 +255,7 @@ class _SchemeCardState extends State<_SchemeCard> {
               builder: (context, scale, child) =>
                   Transform.scale(scale: math.max(scale, 0), child: child),
               child: StateIconBadge(
-                icon: Icons.check_rounded,
+                icon: KazumiIcons.checkRounded.resolve(context),
                 size: 32,
                 iconSize: 20,
                 shape: MaterialShapes.cookie9Sided,

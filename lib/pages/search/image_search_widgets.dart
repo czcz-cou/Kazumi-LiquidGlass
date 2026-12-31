@@ -40,7 +40,7 @@ class _ImageSearchEmblem extends StatelessWidget {
     return StateIconBadge(
       icon: usesAppleDesign(context)
           ? CupertinoIcons.viewfinder
-          : Icons.image_search_rounded,
+          : KazumiIcons.imageSearchRounded.resolve(context),
       size: size,
       iconSize: size * .44,
       backgroundColor: colors.primaryContainer,
@@ -60,7 +60,7 @@ class _ScreenshotTip extends StatelessWidget {
       Icon(
         usesAppleDesign(context)
             ? CupertinoIcons.crop
-            : Icons.aspect_ratio_rounded,
+            : KazumiIcons.aspectRatioRounded.resolve(context),
         size: 24,
         color: colors.primary,
       ),
@@ -104,7 +104,7 @@ class _ImageSearchResults extends StatelessWidget {
           errMsg: error,
           icon: usesAppleDesign(context)
               ? CupertinoIcons.wifi_slash
-              : Icons.wifi_off_rounded,
+              : KazumiIcons.wifiOffRounded.resolve(context),
           onRetry: onRetry,
           retryText: '重新识别',
         );
@@ -112,7 +112,7 @@ class _ImageSearchResults extends StatelessWidget {
       return GeneralEmptyState(
         icon: usesAppleDesign(context)
             ? CupertinoIcons.viewfinder
-            : Icons.image_search_rounded,
+            : KazumiIcons.imageSearchRounded.resolve(context),
         title: '没有找到匹配画面',
       );
     }
@@ -351,7 +351,7 @@ class _OtherMatch extends StatelessWidget {
                     Icon(
                       usesAppleDesign(context)
                           ? CupertinoIcons.arrow_up_right_square
-                          : Icons.arrow_outward_rounded,
+                          : KazumiIcons.arrowOutwardRounded.resolve(context),
                       size: 20,
                       color: colors.onSurfaceVariant,
                     ),
@@ -397,7 +397,7 @@ class _TraceFrame extends StatelessWidget {
         child: Icon(
           usesAppleDesign(context)
               ? CupertinoIcons.film
-              : Icons.movie_outlined,
+              : KazumiIcons.movieOutlined.resolve(context),
           size: 40,
           color: colors.onSurfaceVariant,
         ));

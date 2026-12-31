@@ -23,6 +23,7 @@ import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/search/image_search_module.dart';
 import 'package:kazumi/pages/search/search_controller.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 part 'image_search_widgets.dart';
 
@@ -215,7 +216,7 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
       builder: (context) => KazumiAlertDialog(
         icon: usesAppleDesign(context)
             ? CupertinoIcons.viewfinder
-            : Icons.image_search_rounded,
+            : KazumiIcons.imageSearchRounded.resolve(context),
         title: '让截图更容易被找到',
         content: const SingleChildScrollView(
           child: Column(
@@ -258,7 +259,7 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
               icon: Icon(
                 usesAppleDesign(context)
                     ? CupertinoIcons.question_circle
-                    : Icons.help_outline_rounded,
+                    : KazumiIcons.helpOutlineRounded.resolve(context),
               )),
         ],
       ),
@@ -477,7 +478,7 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
                     icon: Icon(
                       usesAppleDesign(context)
                           ? CupertinoIcons.arrow_left_right
-                          : Icons.swap_horiz_rounded,
+                          : KazumiIcons.swapHorizRounded.resolve(context),
                       size: 20)),
               ],
             )
@@ -558,7 +559,7 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
         suffixIcon: IconButton(
           onPressed: busy ? null : _pasteUrl,
           tooltip: '粘贴图片链接',
-          icon: const Icon(Icons.content_paste_rounded),
+          icon: Icon(KazumiIcons.contentPasteRounded.resolve(context)),
         ),
       ),
     );
@@ -591,8 +592,8 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
                       ? CupertinoIcons.viewfinder
                       : CupertinoIcons.photo)
                   : (_hasImage
-                      ? Icons.image_search_rounded
-                      : Icons.add_photo_alternate_outlined),
+                      ? KazumiIcons.imageSearchRounded.resolve(context)
+                      : KazumiIcons.addPhotoAlternateOutlined.resolve(context)),
             ),
       label: Text(searching
           ? '正在识别'

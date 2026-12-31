@@ -8,6 +8,7 @@ import 'package:kazumi/services/network/image_acceleration.dart';
 import 'package:kazumi/services/network/rules_mirror.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class NetworkMirrorSettings extends StatefulWidget {
   const NetworkMirrorSettings({super.key});
@@ -61,7 +62,7 @@ class _NetworkMirrorSettingsState extends State<NetworkMirrorSettings> {
     trailing: Icon(
       usesAppleDesign(context)
           ? CupertinoIcons.chevron_down
-          : Icons.arrow_drop_down_rounded,
+          : KazumiIcons.arrowDropDownRounded.resolve(context),
     ),
     onPressed: (context) async {
       final changed = await selectAccelerationMode(

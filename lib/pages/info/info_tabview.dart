@@ -19,6 +19,7 @@ import 'package:kazumi/modules/staff/staff_item.dart';
 import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class InfoTabView extends StatefulWidget {
   const InfoTabView({
@@ -243,7 +244,7 @@ class _InfoTabViewState extends State<InfoTabView> {
                     child: GeneralEmptyState(
                       icon: usesAppleDesign(context)
                           ? CupertinoIcons.square_stack
-                          : Icons.account_tree_rounded,
+                          : KazumiIcons.accountTreeRounded.resolve(context),
                       title: '暂无关联条目',
                     ),
                   );
@@ -394,7 +395,7 @@ class _InfoTabViewState extends State<InfoTabView> {
                     child: GeneralEmptyState(
                       icon: usesAppleDesign(context)
                           ? CupertinoIcons.group
-                          : Icons.groups_rounded,
+                          : KazumiIcons.groupsRounded.resolve(context),
                       title: '暂无制作人员信息',
                     ),
                   );
@@ -474,7 +475,7 @@ class _InfoTabViewState extends State<InfoTabView> {
                     child: GeneralEmptyState(
                       icon: usesAppleDesign(context)
                           ? CupertinoIcons.person_2
-                          : Icons.people_alt_rounded,
+                          : KazumiIcons.peopleAltRounded.resolve(context),
                       title: '暂无角色信息',
                     ),
                   );

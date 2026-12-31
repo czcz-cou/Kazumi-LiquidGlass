@@ -413,7 +413,7 @@ class _CaptchaDialogState extends State<_CaptchaDialog> {
           Icon(
               apple
                   ? CupertinoIcons.photo
-                  : Icons.broken_image_outlined,
+                  : KazumiIcons.brokenImageOutlined.resolve(context),
               color: Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(height: 8),
           Text(_imageError!, textAlign: TextAlign.center),
@@ -532,7 +532,7 @@ class _VerificationCompleteDialogState
             child: Icon(
                 usesAppleDesign(context)
                     ? CupertinoIcons.checkmark
-                    : Icons.check_rounded,
+                    : KazumiIcons.checkRounded.resolve(context),
                 color: colors.onPrimaryContainer,
                 size: 32),
           ),

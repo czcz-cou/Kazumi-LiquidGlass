@@ -3,6 +3,7 @@ import 'package:kazumi/bean/widget/expressive_motion.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/my/watch_stats.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 enum MyDestination {
   theme,
@@ -78,7 +79,7 @@ class _WideSpaceLayout extends StatelessWidget {
           first: _RulesTile(onTap: () => onOpen(MyDestination.rules)),
           second: _AdaptivePair(
             first: _ToolTile(
-              icon: Icons.history_rounded,
+              icon: KazumiIcons.historyRounded.resolve(context),
               title: '历史记录',
               caption: stats.watchedBangumiCount == 0 ? '暂无观看记录' : '查看观看记录',
               color: colors.secondaryContainer,
@@ -86,7 +87,7 @@ class _WideSpaceLayout extends StatelessWidget {
               onTap: () => onOpen(MyDestination.history),
             ),
             second: _ToolTile(
-              icon: Icons.download_rounded,
+              icon: KazumiIcons.downloadRounded.resolve(context),
               title: '离线下载',
               caption: stats.downloadTaskCount == 0
                   ? '管理离线内容'
@@ -102,7 +103,7 @@ class _WideSpaceLayout extends StatelessWidget {
           first: _PreferencesPanel(onOpen: onOpen),
           second: _AdaptivePair(
             first: _ToolTile(
-              icon: Icons.cloud_sync_rounded,
+              icon: KazumiIcons.cloudSyncRounded.resolve(context),
               title: '同步备份',
               caption: '跨设备同步数据',
               color: colors.surfaceContainer,
@@ -110,7 +111,7 @@ class _WideSpaceLayout extends StatelessWidget {
               onTap: () => onOpen(MyDestination.sync),
             ),
             second: _ToolTile(
-              icon: Icons.cleaning_services_rounded,
+              icon: KazumiIcons.cleaningServicesRounded.resolve(context),
               title: '存储管理',
               caption: '缓存与日志',
               color: colors.surfaceContainer,
@@ -127,12 +128,12 @@ class _WideSpaceLayout extends StatelessWidget {
             foreground: colors.onSurfaceVariant,
             shape: const StadiumBorder(),
             onTap: () => onOpen(MyDestination.about),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.info_outline_rounded, size: 20),
+                  Icon(KazumiIcons.infoOutlineRounded.resolve(context), size: 20),
                   SizedBox(width: 8),
                   Flexible(child: Text('关于 Kazumi')),
                 ],
@@ -178,7 +179,7 @@ class _WatchStatsPanel extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Icon(Icons.auto_awesome_rounded,
+                  child: Icon(KazumiIcons.autoAwesomeRounded.resolve(context),
                       color: colors.primary, size: 20),
                 ),
                 Expanded(
@@ -248,7 +249,7 @@ class _SpaceHeading extends StatelessWidget {
         const SizedBox(width: 12),
         StateIconBadge(
           shape: MaterialShapes.sunny,
-          icon: Icons.sentiment_satisfied_alt_rounded,
+          icon: KazumiIcons.sentimentSatisfiedAltRounded.resolve(context),
           size: 64,
           iconSize: 28,
           backgroundColor: colors.tertiaryContainer,
@@ -302,7 +303,7 @@ class _RulesTile extends StatelessWidget {
             const SizedBox(width: 12),
             StateIconBadge(
               shape: MaterialShapes.clover4Leaf,
-              icon: Icons.extension_rounded,
+              icon: KazumiIcons.extensionRounded.resolve(context),
               size: 80,
               iconSize: 36,
               backgroundColor: colors.primaryContainer,
@@ -348,7 +349,7 @@ class _ToolTile extends StatelessWidget {
               children: [
                 Icon(icon, size: 32),
                 const Spacer(),
-                const Icon(Icons.arrow_forward_rounded, size: 20),
+                Icon(KazumiIcons.arrowForwardRounded.resolve(context), size: 20),
               ],
             ),
             const SizedBox(height: 24),
@@ -378,9 +379,9 @@ class _PreferencesPanel extends StatefulWidget {
 
 class _PreferencesPanelState extends State<_PreferencesPanel> {
   static const _entries = [
-    ('外观', Icons.palette_rounded, MyDestination.theme),
-    ('播放', Icons.play_circle_rounded, MyDestination.player),
-    ('弹幕', Icons.subtitles_rounded, MyDestination.danmaku),
+    ('外观', KazumiIcons.paletteRounded, MyDestination.theme),
+    ('播放', KazumiIcons.playCircleRounded, MyDestination.player),
+    ('弹幕', KazumiIcons.subtitlesRounded, MyDestination.danmaku),
   ];
 
   int? _pressed;
@@ -456,7 +457,7 @@ class _PreferencesPanelState extends State<_PreferencesPanel> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 32),
+            Icon(icon.resolve(context), size: 32),
             const SizedBox(height: 8),
             Text(label,
                 textAlign: TextAlign.center,
@@ -490,7 +491,7 @@ class MySettingsButton extends StatelessWidget {
           style: style,
           statesController: states,
           onPressed: onTap,
-          icon: const Icon(Icons.tune_rounded, size: 20),
+          icon: Icon(KazumiIcons.tuneRounded.resolve(context), size: 20),
           label: const Text('设置'),
         ),
       ),
@@ -511,7 +512,7 @@ class _ArrowCue extends StatelessWidget {
           height: 40,
           decoration: BoxDecoration(
               color: color, borderRadius: BorderRadius.circular(20)),
-          child: Icon(Icons.arrow_forward_rounded, color: foreground, size: 24),
+          child: Icon(KazumiIcons.arrowForwardRounded.resolve(context), color: foreground, size: 24),
         ),
       );
 }

@@ -5,6 +5,7 @@ import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/my/watch_stats.dart';
 import 'package:kazumi/pages/my/my_space_view.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 const _gap = 8.0;
 const _padding = EdgeInsets.fromLTRB(16, 0, 16, 16);
@@ -34,7 +35,7 @@ class MyCompactView extends StatelessWidget {
           title: '历史记录',
           caption: '${stats.watchedBangumiCount} 部番剧 · '
               '${stats.watchedEpisodeCount} 集',
-          icon: Icons.history_rounded,
+          icon: KazumiIcons.historyRounded.resolve(context),
           color: colors.primary,
           foreground: colors.onPrimary,
           onTap: () => onOpen(MyDestination.history),
@@ -44,7 +45,7 @@ class MyCompactView extends StatelessWidget {
         _Tile(
           title: '下载',
           caption: '${stats.downloadTaskCount} 集',
-          icon: Icons.download_rounded,
+          icon: KazumiIcons.downloadRounded.resolve(context),
           color: colors.secondaryContainer,
           foreground: colors.onSecondaryContainer,
           onTap: () => onOpen(MyDestination.downloads),
@@ -52,7 +53,7 @@ class MyCompactView extends StatelessWidget {
         _Tile(
           title: '规则',
           caption: '$ruleCount 条',
-          icon: Icons.extension_rounded,
+          icon: KazumiIcons.extensionRounded.resolve(context),
           color: colors.secondaryContainer,
           foreground: colors.onSecondaryContainer,
           onTap: () => onOpen(MyDestination.rules),
@@ -61,14 +62,14 @@ class MyCompactView extends StatelessWidget {
       [
         _Tile(
           title: '外观',
-          icon: Icons.palette_rounded,
+          icon: KazumiIcons.paletteRounded.resolve(context),
           color: colors.surfaceContainerHigh,
           foreground: colors.onSurface,
           onTap: () => onOpen(MyDestination.theme),
         ),
         _Tile(
           title: '同步',
-          icon: Icons.cloud_sync_rounded,
+          icon: KazumiIcons.cloudSyncRounded.resolve(context),
           color: colors.surfaceContainerHigh,
           foreground: colors.onSurface,
           onTap: () => onOpen(MyDestination.sync),

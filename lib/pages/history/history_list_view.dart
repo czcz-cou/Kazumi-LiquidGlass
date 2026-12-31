@@ -8,6 +8,7 @@ import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/pages/history/history_list_query.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/haptics.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class HistoryListView extends StatefulWidget {
   const HistoryListView({
@@ -208,13 +209,13 @@ class _HistoryListViewState extends State<HistoryListView> {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: '搜索番剧、别名或来源',
-        prefixIcon: const Icon(Icons.search_rounded),
+        prefixIcon: Icon(KazumiIcons.searchRounded.resolve(context)),
         suffixIcon: _query.isEmpty
             ? null
             : IconButton(
                 tooltip: '清除搜索',
                 onPressed: _clearSearch,
-                icon: const Icon(Icons.close_rounded),
+                icon: Icon(KazumiIcons.closeRounded.resolve(context)),
               ),
         filled: true,
         fillColor: colors.surfaceContainerHigh,
@@ -340,7 +341,7 @@ class _HistoryListViewState extends State<HistoryListView> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (selected) ...[
-                      Icon(Icons.check_rounded,
+                      Icon(KazumiIcons.checkRounded.resolve(context),
                           size: 18, color: colors.onSecondaryContainer),
                       const SizedBox(width: 8),
                     ],
@@ -364,7 +365,7 @@ class _HistoryListViewState extends State<HistoryListView> {
 
   Widget _emptyState(bool filtered) {
     return GeneralEmptyState(
-      icon: filtered ? Icons.search_off_rounded : Icons.history_rounded,
+      icon: filtered ? KazumiIcons.searchOffRounded.resolve(context) : KazumiIcons.historyRounded.resolve(context),
       title: filtered ? '没有找到相关记录' : '还没有观看记录',
       actions: [
         if (filtered)

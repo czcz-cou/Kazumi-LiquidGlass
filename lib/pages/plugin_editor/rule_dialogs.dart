@@ -12,12 +12,13 @@ import 'package:kazumi/request/config/api_endpoints.dart';
 import 'package:kazumi/services/plugin/plugin_import_parser.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/encoding.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 Future<bool> confirmRuleDeletion(BuildContext context, Set<String> names) =>
     showDestructiveConfirmDialog(
       context,
       title: names.length == 1 ? '删除这条规则？' : '删除 ${names.length} 条规则？',
-      icon: Icons.delete_outline_rounded,
+      icon: KazumiIcons.deleteOutlineRounded.resolve(context),
       message: names.take(5).join('、') + (names.length > 5 ? ' 等' : ''),
       cancelLabel: '保留',
       confirmLabel: '删除',
@@ -27,7 +28,7 @@ Future<bool> confirmRuleOverwrite(BuildContext context, String name) =>
     showDestructiveConfirmDialog(
       context,
       title: '覆盖同名规则？',
-      icon: Icons.file_copy_outlined,
+      icon: KazumiIcons.fileCopyOutlined.resolve(context),
       message: '已有规则「$name」将被替换。',
       confirmLabel: '覆盖',
     );
@@ -40,7 +41,7 @@ Future<void> showRuleShareDialog(BuildContext context, Plugin plugin) async {
       title: '分享规则',
       icon: usesAppleDesign(context)
           ? CupertinoIcons.square_arrow_up
-          : Icons.ios_share_rounded,
+          : KazumiIcons.iosShareRounded.resolve(context),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -161,7 +162,7 @@ class _RuleImportDialogState extends State<_RuleImportDialog> {
           title: '导入规则',
           icon: usesAppleDesign(context)
               ? CupertinoIcons.doc_plaintext
-              : Icons.content_paste_go_rounded,
+              : KazumiIcons.contentPasteGoRounded.resolve(context),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -249,7 +250,7 @@ class _RuleRepositoryDialogState extends State<_RuleRepositoryDialog> {
         title: '规则仓库地址',
         icon: usesAppleDesign(context)
             ? CupertinoIcons.link
-            : Icons.link_rounded,
+            : KazumiIcons.linkRounded.resolve(context),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

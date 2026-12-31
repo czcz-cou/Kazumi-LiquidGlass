@@ -8,6 +8,7 @@ import 'package:photo_view/photo_view_gallery.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/media_error_widget.dart';
 import 'package:kazumi/utils/device.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class ImageViewerRouteArgs {
   ImageViewerRouteArgs({
@@ -209,7 +210,7 @@ class _ImageViewerState extends State<ImageViewer> {
               ),
               child: IconButton(
                 onPressed: _closePreview,
-                icon: const Icon(Icons.close, color: Colors.white),
+                icon: Icon(KazumiIcons.close.resolve(context), color: Colors.white),
               ),
             ),
           ),
@@ -240,7 +241,7 @@ class _ImageViewerState extends State<ImageViewer> {
               bottom: 0,
               child: Center(
                 child: _buildNavButton(
-                  icon: Icons.chevron_left,
+                  icon: KazumiIcons.chevronLeft.resolve(context),
                   onPressed: _currentIndex > 0 ? _goToPreviousImage : null,
                 ),
               ),
@@ -251,7 +252,7 @@ class _ImageViewerState extends State<ImageViewer> {
               bottom: 0,
               child: Center(
                 child: _buildNavButton(
-                  icon: Icons.chevron_right,
+                  icon: KazumiIcons.chevronRight.resolve(context),
                   onPressed: _currentIndex < widget.imageUrls.length - 1
                       ? _goToNextImage
                       : null,
@@ -264,10 +265,10 @@ class _ImageViewerState extends State<ImageViewer> {
     );
   }
 
-  Widget _buildErrorWidget() => const MediaErrorWidget(
+  Widget _buildErrorWidget(BuildContext context) => MediaErrorWidget(
         title: '图片加载失败',
         errMsg: '请检查网络连接，返回后重新打开图片。',
-        icon: Icons.broken_image_outlined,
+        icon: KazumiIcons.brokenImageOutlined.resolve(context),
       );
 
   Widget _buildSingleImage() {
@@ -288,7 +289,7 @@ class _ImageViewerState extends State<ImageViewer> {
           loadingBuilder: (context, event) => const Center(
             child: LoadingIndicator(),
           ),
-          errorBuilder: (context, error, stackTrace) => _buildErrorWidget(),
+          errorBuilder: (context, error, stackTrace) => _buildErrorWidget(context),
         ),
       ),
     );
@@ -327,7 +328,7 @@ class _ImageViewerState extends State<ImageViewer> {
               heroAttributes: index == _currentIndex
                   ? PhotoViewHeroAttributes(tag: _heroTagForIndex(index))
                   : null,
-              errorBuilder: (context, error, stackTrace) => _buildErrorWidget(),
+              errorBuilder: (context, error, stackTrace) => _buildErrorWidget(context),
             );
           },
         ),

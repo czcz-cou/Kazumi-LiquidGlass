@@ -18,6 +18,7 @@ import 'package:kazumi/plugins/plugins_controller.dart';
 import 'package:kazumi/services/platform/app_exit.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/services/update/startup_update_check.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({
@@ -203,8 +204,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
         ),
         onPressed: () => _navigate(forward: true),
         iconAlignment: IconAlignment.end,
-        icon: Icon(
-            _isLastStep ? Icons.check_rounded : Icons.arrow_forward_rounded),
+        icon: Icon(_isLastStep
+            ? KazumiIcons.checkRounded.resolve(context)
+            : KazumiIcons.arrowForwardRounded.resolve(context)),
         label: Text(_primaryLabel),
       );
     }

@@ -33,6 +33,7 @@ import 'package:kazumi/utils/date_time.dart';
 import 'package:kazumi/utils/device.dart';
 import 'package:kazumi/utils/keyboard.dart';
 import 'package:kazumi/utils/search_parser.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 part 'search_filters.dart';
 part 'search_widgets.dart';
@@ -240,7 +241,7 @@ class _SearchPageState extends State<SearchPage> {
   Future<void> _clearHistory() async {
     final confirmed = await showDestructiveConfirmDialog(
       context,
-      icon: Icons.delete_sweep_outlined,
+      icon: KazumiIcons.deleteSweepOutlined.resolve(context),
       title: '清空搜索记录？',
       confirmLabel: '清空',
     );
@@ -353,7 +354,7 @@ class _SearchPageState extends State<SearchPage> {
           tooltip: '返回',
           style: _touchTarget,
           onPressed: () => Navigator.maybePop(context),
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: Icon(KazumiIcons.arrowBackRounded.resolve(context)),
         ),
         trailing: [
           if (_input.text.isNotEmpty || _hasSearched)
@@ -365,13 +366,13 @@ class _SearchPageState extends State<SearchPage> {
                 _inputFocus.requestFocus();
                 reopenKeyboard();
               },
-              icon: const Icon(Icons.close_rounded),
+              icon: Icon(KazumiIcons.closeRounded.resolve(context)),
             ),
           IconButton(
             tooltip: '以图搜番',
             style: _touchTarget,
             onPressed: _imageSearch,
-            icon: const Icon(Icons.image_search_rounded),
+            icon: Icon(KazumiIcons.imageSearchRounded.resolve(context)),
           ),
         ],
         onTap: reopenKeyboard,
@@ -383,11 +384,11 @@ class _SearchPageState extends State<SearchPage> {
   List<Widget> _historySlivers() {
     final histories = _controller.searchHistories.toList();
     if (histories.isEmpty) {
-      return const [
+      return [
         SliverFillRemaining(
           hasScrollBody: false,
           child: GeneralEmptyState(
-            icon: Icons.history_rounded,
+            icon: KazumiIcons.historyRounded.resolve(context),
             title: '还没有搜索记录',
           ),
         ),
@@ -488,7 +489,7 @@ class _SearchPageState extends State<SearchPage> {
   Widget _emptyState(SearchFilterState filters, int hiddenCount) =>
       hiddenCount > 0
           ? GeneralEmptyState(
-              icon: Icons.visibility_off_rounded,
+              icon: KazumiIcons.visibilityOffRounded.resolve(context),
               title: '结果都被隐藏了',
               actions: [
                 StateActionButton.tonal(
@@ -498,7 +499,7 @@ class _SearchPageState extends State<SearchPage> {
               ],
             )
           : GeneralEmptyState(
-              icon: Icons.search_off_rounded,
+              icon: KazumiIcons.searchOffRounded.resolve(context),
               title: '没有找到番剧',
               actions: [
                 if (filters.keyword.isNotEmpty && _hasFacets(filters))

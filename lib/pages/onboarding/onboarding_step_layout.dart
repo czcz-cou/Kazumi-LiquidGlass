@@ -190,6 +190,7 @@ class OnboardingStepIcon extends StatelessWidget {
       Icons.system_update_rounded => CupertinoIcons.arrow_2_circlepath,
       Icons.rocket_launch_rounded => CupertinoIcons.rocket,
       Icons.storefront_rounded => CupertinoIcons.bag,
+      Icons.extension_rounded => CupertinoIcons.square_grid_2x2,
       _ => fallback,
     };
   }

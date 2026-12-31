@@ -14,6 +14,7 @@ import 'package:kazumi/modules/comments/comment_item.dart';
 import 'package:kazumi/pages/info/character_info_view.dart';
 import 'package:kazumi/request/apis/bangumi_api.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class CharacterPage extends StatefulWidget {
   const CharacterPage({
@@ -184,7 +185,7 @@ class _CharacterPageState extends State<CharacterPage> {
         child: GeneralEmptyState(
           icon: usesAppleDesign(context)
               ? CupertinoIcons.bubble_left
-              : Icons.chat_bubble_outline_rounded,
+              : KazumiIcons.chatBubbleOutlineRounded.resolve(context),
           title: '还没有评论',
         ),
       );

@@ -16,6 +16,7 @@ import 'package:kazumi/pages/video/episode_road_picker.dart';
 import 'package:kazumi/pages/video/player_panel_layout.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/episode_url.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 enum _EpisodeViewMode { grid, list }
 
@@ -336,7 +337,7 @@ class EpisodeSelectionPanelState extends State<EpisodeSelectionPanel>
                             SplitListSelectorCard(
                               leading: Icon(usesAppleDesign(context)
                                   ? CupertinoIcons.arrow_branch
-                                  : Icons.alt_route_rounded),
+                                  : KazumiIcons.altRouteRounded.resolve(context)),
                               title: _roadName(_visibleRoad),
                               titleMaxLines: 1,
                               subtitle: '播放线路 · 共 ${widget.roads.length} 条',
@@ -403,7 +404,7 @@ class EpisodeSelectionPanelState extends State<EpisodeSelectionPanel>
                         compact: true,
                         icon: usesAppleDesign(context)
                             ? CupertinoIcons.tv
-                            : Icons.video_library_outlined,
+                            : KazumiIcons.videoLibraryOutlined.resolve(context),
                         title: '这条线路暂无剧集',
                       ),
                     )
@@ -654,8 +655,8 @@ class _EpisodeUtilityBar extends StatelessWidget {
                         ? CupertinoIcons.list_bullet
                         : CupertinoIcons.square_grid_2x2)
                     : (viewMode == _EpisodeViewMode.grid
-                        ? Icons.view_list_rounded
-                        : Icons.grid_view_rounded),
+                        ? KazumiIcons.viewListRounded.resolve(context)
+                        : KazumiIcons.gridViewRounded.resolve(context)),
                 size: 20,
               ),
             ),

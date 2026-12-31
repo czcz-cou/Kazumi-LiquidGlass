@@ -117,7 +117,7 @@ class KazumiDialog {
     bool showActionButton = false,
     String? actionLabel,
     VoidCallback? onActionPressed,
-    Duration duration = const Duration(seconds: 2),
+    Duration? duration,
   }) {
     final messenger = _resolveScaffoldMessenger(context);
     final toastContext =
@@ -135,13 +135,19 @@ class KazumiDialog {
         // fades out on its own and never takes keyboard focus. Action toasts
         // keep the exact SnackBarAction behavior: tapping the action replaces
         // the toast and schedules the callback after the current frame/tap.
+        // Without an explicit duration an actionable HUD stays up 5 seconds so
+        // users have time to tap it (plain toasts keep 2 seconds).
+        final appleDuration = duration ??
+            (showActionButton
+                ? const Duration(seconds: 5)
+                : const Duration(seconds: 2));
         _showAppleToast(
           toastContext,
           revision: revision,
           message: message,
           actionLabel: showActionButton ? (actionLabel ?? 'Dismiss') : null,
           onActionPressed: onActionPressed,
-          duration: duration,
+          duration: appleDuration,
         );
         return;
       }
@@ -156,7 +162,7 @@ class KazumiDialog {
                       LayoutBreakpoint.medium['width']!
                   ? 600
                   : null,
-              duration: duration,
+              duration: duration ?? const Duration(seconds: 2),
               persist: false,
               action: showActionButton
                   ? SnackBarAction(

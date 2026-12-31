@@ -19,6 +19,7 @@ import 'package:kazumi/pages/video/video_playback_args.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/format.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 class DownloadDetailPage extends StatefulWidget {
   const DownloadDetailPage({
@@ -105,7 +106,7 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
     final whole = episodeNumbers.containsAll(record.episodes.keys);
     final confirmed = await showDestructiveConfirmDialog(
       context,
-      icon: Icons.delete_outline_rounded,
+      icon: KazumiIcons.deleteOutlineRounded.resolve(context),
       title: whole ? '删除全部下载？' : '删除 ${episodeNumbers.length} 集？',
       message: '「${record.bangumiName}」的'
           '${whole ? '下载记录和' : ''}视频文件将被移除，无法撤销。',
@@ -270,7 +271,7 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
                 ? (apple ? CupertinoIcons.pause_fill : Icons.pause_rounded)
                 : (apple
                     ? CupertinoIcons.play_fill
-                    : Icons.play_arrow_rounded),
+                    : KazumiIcons.playArrowRounded.resolve(context)),
             () => _controller.toggleRecordDownloads(_record),
             primary: !active,
           );
@@ -417,11 +418,11 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
                             ? CupertinoIcons.check_mark_circled_solid
                             : CupertinoIcons.circle)
                         : (selected
-                            ? Icons.check_box_rounded
-                            : Icons.check_box_outline_blank_rounded),
+                            ? KazumiIcons.checkBoxRounded.resolve(context)
+                            : KazumiIcons.checkBoxOutlineBlankRounded.resolve(context)),
                     color: selected ? colors.primary : variant,
                   )
-                : Icon(_iconOf(episode.status, apple: usesAppleDesign(context)),
+                : Icon(_iconOf(context, episode.status, apple: usesAppleDesign(context)),
                     color: failed ? colors.error : variant),
             const SizedBox(width: 16),
             Expanded(
@@ -466,10 +467,15 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
     );
   }
 
-  static IconData _iconOf(int status, {bool apple = false}) => switch (status) {
+  static IconData _iconOf(
+    BuildContext context,
+    int status, {
+    bool apple = false,
+  }) =>
+      switch (status) {
         DownloadStatus.completed => apple
             ? CupertinoIcons.play_circle
-            : Icons.play_circle_rounded,
+            : KazumiIcons.playCircleRounded.resolve(context),
         DownloadStatus.failed =>
           apple ? CupertinoIcons.exclamationmark_circle : Icons.error_rounded,
         DownloadStatus.resolving ||

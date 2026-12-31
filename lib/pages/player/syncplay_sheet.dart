@@ -15,6 +15,7 @@ import 'package:kazumi/services/player/syncplay_endpoint.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
+import 'package:kazumi/utils/kazumi_icons.dart';
 
 IconData _adaptiveIcon(
         BuildContext context, IconData material, IconData cupertino) =>
@@ -190,7 +191,7 @@ class _SyncPlayHomeSheet extends StatelessWidget {
                   backgroundColor: colorScheme.errorContainer,
                   foregroundColor: colorScheme.onErrorContainer,
                 ),
-                icon: Icon(_adaptiveIcon(context, Icons.logout_rounded,
+                icon: Icon(_adaptiveIcon(context, KazumiIcons.logoutRounded.resolve(context),
                     CupertinoIcons.square_arrow_right)),
                 label: Text(connecting ? '取消连接' : '断开连接'),
               )
@@ -259,7 +260,7 @@ class _SyncPlayHomeSheet extends StatelessWidget {
           children: [
             Expanded(
                 child: _ChoiceCard(
-              icon: Icons.add_circle_outline_rounded,
+              icon: KazumiIcons.addCircleOutlineRounded.resolve(context),
               cupertinoIcon: CupertinoIcons.plus_circle,
               title: '创建房间',
               onTap: () =>
@@ -268,7 +269,7 @@ class _SyncPlayHomeSheet extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
                 child: _ChoiceCard(
-              icon: Icons.login_rounded,
+              icon: KazumiIcons.loginRounded.resolve(context),
               cupertinoIcon: CupertinoIcons.person,
               title: '加入房间',
               onTap: () => Navigator.of(context).pop(_SyncPlayDestination.join),
@@ -310,14 +311,14 @@ class _SyncPlayHomeSheet extends StatelessWidget {
             children: [
               _buildInfoRow(
                 context,
-                icon: Icons.network_ping_rounded,
+                icon: KazumiIcons.networkPingRounded.resolve(context),
                 label: '网络延迟',
                 value: '$rtt ms',
               ),
               Divider(height: 1, indent: 56, color: colorScheme.outlineVariant),
               _buildInfoRow(
                 context,
-                icon: Icons.dns_outlined,
+                icon: KazumiIcons.dnsOutlined.resolve(context),
                 label: '同步服务器',
                 value: _readEndPoint(),
               ),
@@ -491,7 +492,7 @@ class _SyncPlayRoomSheetState extends State<_SyncPlayRoomSheet> {
         onPressed: _submit,
         icon: Icon(_adaptiveIcon(
           context,
-          isCreate ? Icons.play_circle_outline_rounded : Icons.login_rounded,
+          isCreate ? KazumiIcons.playCircleOutlineRounded.resolve(context) : KazumiIcons.loginRounded.resolve(context),
           isCreate
               ? CupertinoIcons.play_circle
               : CupertinoIcons.person,
@@ -702,7 +703,7 @@ class _SyncPlayServerSheetState extends State<_SyncPlayServerSheet> {
       leading: Icon(
         _adaptiveIcon(
           context,
-          isCustom ? Icons.edit_outlined : Icons.public_rounded,
+          isCustom ? KazumiIcons.editOutlined.resolve(context) : KazumiIcons.publicRounded.resolve(context),
           isCustom ? CupertinoIcons.pencil : CupertinoIcons.globe,
         ),
         color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
@@ -821,7 +822,7 @@ class _CopyButtonState extends State<_CopyButton> {
       color: Theme.of(context).colorScheme.onSurface,
       icon: Icon(_adaptiveIcon(
         context,
-        _copied ? Icons.check_rounded : Icons.copy_rounded,
+        _copied ? KazumiIcons.checkRounded.resolve(context) : KazumiIcons.copyRounded.resolve(context),
         _copied ? CupertinoIcons.checkmark : CupertinoIcons.doc_on_doc,
       )),
     );
