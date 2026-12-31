@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -19,10 +20,7 @@ import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 
 class PopularPage extends StatefulWidget {
-  const PopularPage({
-    super.key,
-    required this.controller,
-  });
+  const PopularPage({super.key, required this.controller});
 
   final PopularController controller;
 
@@ -32,6 +30,7 @@ class PopularPage extends StatefulWidget {
 
 class _PopularPageState extends State<PopularPage> {
   late final ScrollController scrollController;
+  bool _showBackToTop = false;
   PopularController get popularController => widget.controller;
 
   @override
@@ -55,11 +54,20 @@ class _PopularPageState extends State<PopularPage> {
 
   void scrollListener() {
     popularController.scrollOffset = scrollController.offset;
+    final position = scrollController.position;
+    // HIG: show the back-to-top glass control only after the user has scrolled
+    // past one full viewport.
+    final showBackToTop = position.hasViewportDimension &&
+        position.pixels > position.viewportDimension;
+    if (showBackToTop != _showBackToTop && mounted) {
+      setState(() => _showBackToTop = showBackToTop);
+    }
     if (scrollController.position.pixels >=
             scrollController.position.maxScrollExtent - 200 &&
         !popularController.isLoadingMore) {
-      KazumiLogger()
-          .i('PopularPageController: Fetching next recommendation batch');
+      KazumiLogger().i(
+        'PopularPageController: Fetching next recommendation batch',
+      );
       if (popularController.currentTag != '') {
         popularController.queryBangumiByTag();
       } else {
@@ -100,9 +108,14 @@ class _PopularPageState extends State<PopularPage> {
             ),
           ),
           SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                  StyleString.cardSpace, 0, StyleString.cardSpace, 0),
-              sliver: Observer(builder: (_) {
+            padding: const EdgeInsets.fromLTRB(
+              StyleString.cardSpace,
+              0,
+              StyleString.cardSpace,
+              0,
+            ),
+            sliver: Observer(
+              builder: (_) {
                 if (popularController.isTimeOut) {
                   return SliverToBoxAdapter(
                     child: SizedBox(
@@ -129,33 +142,40 @@ class _PopularPageState extends State<PopularPage> {
                       ? popularController.trendList
                       : popularController.bangumiList,
                 );
-              })),
+              },
+            ),
+          ),
         ],
       ),
       floatingActionButton: isLiquidGlassEnabled(context)
-          ? Padding(
-              // Outer Scaffold already forwards the floating tab bar height
-              // via MediaQuery.padding.bottom; add only small breathing room.
-              padding: const EdgeInsets.only(bottom: 4),
-              child: LiquidGlassCapsuleButton(
-                tooltip: '回到顶部',
-                onPressed: () => scrollController.animateTo(
-                  0,
-                  duration: const Duration(milliseconds: 350),
-                  curve: Curves.easeOut,
-                ),
-                icon: usesAppleDesign(context)
-                    ? CupertinoIcons.arrow_up
-                    : Icons.arrow_upward_rounded,
-                width: 48,
-                height: 48,
-                iconSize: 18,
-              ),
-            )
+          ? (_showBackToTop
+                ? Padding(
+                    // Outer Scaffold already forwards the floating tab bar
+                    // height via MediaQuery.padding.bottom; add only small
+                    // breathing room.
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: LiquidGlassCapsuleButton(
+                      tooltip: '回到顶部',
+                      onPressed: () => scrollController.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 350),
+                        curve: Curves.easeOut,
+                      ),
+                      icon: usesAppleDesign(context)
+                          ? CupertinoIcons.arrow_up
+                          : Icons.arrow_upward_rounded,
+                      width: 48,
+                      height: 48,
+                      iconSize: 18,
+                    ),
+                  )
+                : null)
           : FloatingActionButton(
-              onPressed: () => scrollController.animateTo(0,
-                  duration: const Duration(milliseconds: 350),
-                  curve: Curves.easeOut),
+              onPressed: () => scrollController.animateTo(
+                0,
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOut,
+              ),
               child: Icon(
                 usesAppleDesign(context)
                     ? CupertinoIcons.arrow_up
@@ -173,8 +193,9 @@ class _PopularPageState extends State<PopularPage> {
     if (MediaQuery.sizeOf(context).width > LayoutBreakpoint.medium['width']!) {
       crossCount = 6;
     }
-    final bottomPadding =
-        isLiquidGlassEnabled(context) ? 16 + MediaQuery.paddingOf(context).bottom : 8.0;
+    final bottomPadding = isLiquidGlassEnabled(context)
+        ? 16 + MediaQuery.paddingOf(context).bottom
+        : 8.0;
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(8, 8, 8, bottomPadding),
       sliver: SliverGrid(
@@ -187,26 +208,38 @@ class _PopularPageState extends State<PopularPage> {
           crossAxisCount: crossCount,
           mainAxisExtent:
               MediaQuery.of(context).size.width / crossCount / 0.65 +
-                  MediaQuery.textScalerOf(context).scale(32.0),
+              MediaQuery.textScalerOf(context).scale(32.0),
         ),
-        delegate: SliverChildBuilderDelegate(
-          (BuildContext context, int index) {
-            return bangumiList.isNotEmpty
-                ? BangumiCardV(bangumiItem: bangumiList[index])
-                : null;
-          },
-          childCount: bangumiList.isNotEmpty ? bangumiList.length : 10,
-        ),
+        delegate: SliverChildBuilderDelegate((BuildContext context, int index) {
+          return bangumiList.isNotEmpty
+              ? BangumiCardV(bangumiItem: bangumiList[index])
+              : null;
+        }, childCount: bangumiList.isNotEmpty ? bangumiList.length : 10),
       ),
     );
   }
 
   Widget buildSliverAppBar() {
-    const toolbarHeight = 72.0;
-    const expandedHeight = 120.0;
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
-    final collapsible = size.width < LayoutBreakpoint.compact['width']! &&
+    // On Apple platforms the title follows the user's Dynamic Type size
+    // without clamping; the toolbar and expanded bar grow with it so the tag
+    // menu button never clips or overflows. Other platforms keep the original
+    // fixed bar and 1.34x clamp.
+    final apple = usesAppleDesign(context);
+    final baseScaler = MediaQuery.textScalerOf(context);
+    final textScaler = apple
+        ? baseScaler
+        : baseScaler.clamp(maxScaleFactor: 1.34);
+    final menuHeight = apple
+        ? math.max(48.0, textScaler.scale(28) * (25 / 20) + 12)
+        : 48.0;
+    final toolbarHeight = apple ? math.max(72.0, menuHeight + 16) : 72.0;
+    final expandedHeight = apple
+        ? math.max(120.0, toolbarHeight + 48)
+        : 120.0;
+    final collapsible =
+        size.width < LayoutBreakpoint.compact['width']! &&
         size.height > size.width;
     final liquidGlass = isLiquidGlassEnabled(context);
     return SliverAppBar(
@@ -226,24 +259,26 @@ class _PopularPageState extends State<PopularPage> {
       flexibleSpace: Stack(
         fit: StackFit.expand,
         children: [
-          if (liquidGlass) const LiquidGlassBarBackground(),
+          if (liquidGlass) const KazumiNavBarBackground(),
           SafeArea(
             child: dtb.DragToMoveArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final t = ((constraints.maxHeight - toolbarHeight) /
-                          (expandedHeight - toolbarHeight))
-                      .clamp(0.0, 1.0);
+                  final t =
+                      ((constraints.maxHeight - toolbarHeight) /
+                              (expandedHeight - toolbarHeight))
+                          .clamp(0.0, 1.0);
                   return Align(
                     alignment: Alignment.centerLeft,
                     child: Padding(
                       padding: EdgeInsets.only(
-                          left: 16,
-                          top: 8,
-                          bottom: 8,
-                          right: liquidGlass ? 116 : 60),
+                        left: 16,
+                        top: 8,
+                        bottom: 8,
+                        right: liquidGlass ? 116 : 60,
+                      ),
                       child: SizedBox(
-                        height: 48,
+                        height: menuHeight,
                         child: Observer(
                           builder: (_) {
                             final bool isTrend =
@@ -251,8 +286,9 @@ class _PopularPageState extends State<PopularPage> {
                             return KazumiMenuButton(
                               animated: true,
                               style: const MenuStyle(
-                                maximumSize:
-                                    WidgetStatePropertyAll(Size(240, 350)),
+                                maximumSize: WidgetStatePropertyAll(
+                                  Size(240, 350),
+                                ),
                               ),
                               menuChildren: [
                                 for (final tag in ['', ...defaultAnimeTags])
@@ -266,8 +302,9 @@ class _PopularPageState extends State<PopularPage> {
                               builder: (context, toggle) => InkWell(
                                 borderRadius: BorderRadius.circular(20),
                                 onTap: toggle,
-                                overlayColor:
-                                    KazumiDesignTokens.rowOverlay(context),
+                                overlayColor: KazumiDesignTokens.rowOverlay(
+                                  context,
+                                ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -275,14 +312,12 @@ class _PopularPageState extends State<PopularPage> {
                                       isTrend
                                           ? '热门番组'
                                           : popularController.currentTag,
-                                      textScaler:
-                                          MediaQuery.textScalerOf(context)
-                                              .clamp(maxScaleFactor: 1.34),
+                                      textScaler: textScaler,
                                       style: theme.textTheme.headlineMedium!
                                           .copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: lerpDouble(24, 28, t),
-                                      ),
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: lerpDouble(24, 28, t),
+                                          ),
                                     ),
                                     const SizedBox(width: 4),
                                     Icon(
@@ -362,8 +397,11 @@ class _PopularPageState extends State<PopularPage> {
 
   Future<void> _selectTag(String selected) async {
     if (!mounted || selected == popularController.currentTag) return;
-    scrollController.animateTo(0,
-        duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
     popularController.setCurrentTag(selected);
     if (selected.isEmpty) {
       popularController.clearBangumiList();

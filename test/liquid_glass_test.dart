@@ -1,7 +1,11 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
+import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/system_accessibility.dart';
 
 void main() {
   group('LiquidGlassScope', () {
@@ -228,19 +232,122 @@ void main() {
     });
   });
 
-  group('LiquidGlassBarBackground', () {
-    testWidgets('renders the soft scroll-edge fade', (tester) async {
+  group('KazumiNavBarBackground', () {
+    Widget buildBar({Brightness brightness = Brightness.light}) {
+      return MaterialApp(
+        theme: KazumiAppleTheme.build(brightness: brightness),
+        home: Scaffold(
+          extendBodyBehindAppBar: true,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            flexibleSpace: const KazumiNavBarBackground(),
+          ),
+          body: ListView.builder(
+            itemCount: 60,
+            itemBuilder: (_, index) => SizedBox(height: 60, child: Text('row $index')),
+          ),
+        ),
+      );
+    }
+
+    Finder barDescendant(Finder matching) => find.descendant(
+          of: find.byType(KazumiNavBarBackground),
+          matching: matching,
+        );
+
+    testWidgets('is fully transparent at rest', (tester) async {
+      await tester.pumpWidget(buildBar());
+      expect(barDescendant(find.byType(BackdropFilter)), findsNothing);
+      expect(barDescendant(find.byType(DecoratedBox)), findsNothing);
+    });
+
+    testWidgets('shows blurred glass with hairline separator after scrolling',
+        (tester) async {
+      await tester.pumpWidget(buildBar());
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.pump();
+
+      final filter = tester.widget<BackdropFilter>(
+        barDescendant(find.byType(BackdropFilter)),
+      );
+      final blur = filter.filter as ImageFilter;
+      expect(blur.toString(), contains('26.0'));
+
+      final colored = tester.widgetList<ColoredBox>(
+        barDescendant(find.byType(ColoredBox)),
+      ).toList();
+      // Fill uses secondarySystemGroupedBackground at 72% alpha in light mode.
+      final fill = colored.first.color;
+      expect(fill.a, closeTo(0.72, 0.01));
+      // Bottom hairline separator at 50% alpha.
+      expect(colored.last.color.a, closeTo(0.5, 0.01));
+    });
+
+    testWidgets('reverts to transparent when scrolled back to the top',
+        (tester) async {
+      await tester.pumpWidget(buildBar());
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.pump();
+      expect(barDescendant(find.byType(BackdropFilter)), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, 800));
+      await tester.pump();
+      expect(barDescendant(find.byType(BackdropFilter)), findsNothing);
+    });
+
+    testWidgets('reduce transparency uses opaque systemBackground without blur',
+        (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              height: 64,
-              child: LiquidGlassBarBackground(),
+        SystemAccessibilityScope(
+          reduceTransparency: true,
+          child: buildBar(),
+        ),
+      );
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.pump();
+      expect(barDescendant(find.byType(BackdropFilter)), findsNothing);
+      final colors = tester
+          .widgetList<ColoredBox>(barDescendant(find.byType(ColoredBox)))
+          .toList();
+      final design = KazumiDesignTokens.of(
+        tester.element(find.byType(KazumiNavBarBackground)),
+      );
+      expect(colors.first.color, design.palette.systemBackground);
+    });
+
+    testWidgets('high contrast uses opaque background and 1.25 separator',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: KazumiAppleTheme.build(
+            brightness: Brightness.light,
+            highContrast: true,
+          ),
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(highContrast: true),
+              child: Scaffold(
+                extendBodyBehindAppBar: true,
+                appBar: AppBar(
+                  backgroundColor: Colors.transparent,
+                  flexibleSpace: const KazumiNavBarBackground(),
+                ),
+                body: ListView.builder(
+                  itemCount: 60,
+                  itemBuilder: (_, index) =>
+                      SizedBox(height: 60, child: Text('row $index')),
+                ),
+              ),
             ),
           ),
         ),
       );
-      expect(find.byType(DecoratedBox), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.pump();
+      expect(barDescendant(find.byType(BackdropFilter)), findsNothing);
+      final sizes = tester
+          .widgetList<SizedBox>(barDescendant(find.byType(SizedBox)))
+          .where((box) => box.height == 1.25);
+      expect(sizes, hasLength(1));
     });
   });
 }

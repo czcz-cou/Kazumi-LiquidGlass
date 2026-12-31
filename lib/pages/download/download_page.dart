@@ -166,7 +166,6 @@ class _DownloadPageState extends State<DownloadPage> {
         width: 136,
         height: 50,
         iconSize: 18,
-        prominent: true,
         onPressed: onPressed,
       );
     }

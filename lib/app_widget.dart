@@ -15,8 +15,10 @@ import 'package:kazumi/bean/dialog/exit_confirmation_dialog.dart';
 import 'package:kazumi/bean/settings/theme_provider.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/navigation.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 import 'package:kazumi/utils/haptics.dart';
+import 'package:kazumi/utils/system_accessibility.dart';
 
 class AppWidget extends StatefulWidget {
   const AppWidget({super.key});
@@ -90,8 +92,9 @@ class _AppWidgetState extends State<AppWidget>
   void _syncWindowsTitleBarBrightness(ThemeProvider themeProvider) {
     if (!Platform.isWindows) return;
 
-    final brightness =
-        themeProvider.isEffectiveDark() ? Brightness.dark : Brightness.light;
+    final brightness = themeProvider.isEffectiveDark()
+        ? Brightness.dark
+        : Brightness.light;
     if (_lastTitleBarBrightness == brightness) return;
 
     _lastTitleBarBrightness = brightness;
@@ -139,13 +142,10 @@ class _AppWidgetState extends State<AppWidget>
 
         action = result.action;
         if (result.rememberChoice) {
-          await GStorage.putSetting(
-            SettingsKeys.exitBehavior,
-            switch (action) {
-              ExitDialogAction.exit => 0,
-              ExitDialogAction.minimizeToTray => 1,
-            },
-          );
+          await GStorage.putSetting(SettingsKeys.exitBehavior, switch (action) {
+            ExitDialogAction.exit => 0,
+            ExitDialogAction.minimizeToTray => 1,
+          });
         }
       }
 
@@ -165,11 +165,13 @@ class _AppWidgetState extends State<AppWidget>
   void didChangeAppLifecycleState(AppLifecycleState state) async {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.paused) {
-      KazumiLogger()
-          .i("AppLifecycleState.paused: Application moved to background");
+      KazumiLogger().i(
+        "AppLifecycleState.paused: Application moved to background",
+      );
     } else if (state == AppLifecycleState.resumed) {
-      KazumiLogger()
-          .i("AppLifecycleState.resumed: Application moved to foreground");
+      KazumiLogger().i(
+        "AppLifecycleState.resumed: Application moved to foreground",
+      );
       await MeteredNetworkService.refresh();
     } else if (state == AppLifecycleState.inactive) {
       KazumiLogger().i("AppLifecycleState.inactive: Application is inactive");
@@ -181,9 +183,20 @@ class _AppWidgetState extends State<AppWidget>
     super.didChangePlatformBrightness();
     final ThemeProvider themeProvider = context.read<ThemeProvider>();
     KazumiLogger().i(
-        "Platform brightness changed, themeMode: ${themeProvider.themeMode}");
+      "Platform brightness changed, themeMode: ${themeProvider.themeMode}",
+    );
 
     _syncWindowsTitleBarBrightness(themeProvider);
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() {
+    super.didChangeAccessibilityFeatures();
+    if (!mounted) return;
+    // Bold Text and Increase Contrast change the Apple theme itself (weight
+    // ramp and high-contrast system palette), so rebuild it live instead of
+    // waiting for a restart.
+    context.read<ThemeProvider>().refresh();
   }
 
   @override
@@ -192,27 +205,45 @@ class _AppWidgetState extends State<AppWidget>
     // Liquid Glass is an iOS design: the setting can turn it off (falling back
     // to opaque chrome) and native UiKitView bridges additionally require
     // iOS 26+. Other platforms never receive an enabling scope.
-    final liquidGlass = isLiquidGlassHostPlatform &&
-        themeProvider.liquidGlassEnabled;
+    final liquidGlass =
+        isLiquidGlassHostPlatform && themeProvider.liquidGlassEnabled;
 
     return LiquidGlassScope(
       enabled: liquidGlass,
       useNativeViews: liquidGlass,
       nativeAvailable: isNativeLiquidGlassSupported,
-      child: MaterialApp.router(
-        title: "Kazumi",
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        supportedLocales: const [
-          Locale.fromSubtags(
-              languageCode: 'zh', scriptCode: 'Hans', countryCode: "CN")
-        ],
-        locale: const Locale.fromSubtags(
-            languageCode: 'zh', scriptCode: 'Hans', countryCode: "CN"),
-        theme: themeProvider.light,
-        darkTheme: themeProvider.dark,
-        themeMode: themeProvider.themeMode,
-        scaffoldMessengerKey: rootScaffoldMessengerKey,
-        routerConfig: ModularApp.routerConfigOf(context),
+      child: ListenableBuilder(
+        listenable: SystemAccessibility.instance,
+        builder: (context, _) => SystemAccessibilityScope(
+          reduceTransparency: SystemAccessibility.instance.reduceTransparency,
+          child: MaterialApp.router(
+            title: "Kazumi",
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            supportedLocales: const [
+              Locale.fromSubtags(
+                languageCode: 'zh',
+                scriptCode: 'Hans',
+                countryCode: "CN",
+              ),
+            ],
+            locale: const Locale.fromSubtags(
+              languageCode: 'zh',
+              scriptCode: 'Hans',
+              countryCode: "CN",
+            ),
+            theme: themeProvider.light,
+            darkTheme: themeProvider.dark,
+            highContrastTheme: isAppleDesignPlatform
+                ? themeProvider.highContrastLight
+                : null,
+            highContrastDarkTheme: isAppleDesignPlatform
+                ? themeProvider.highContrastDark
+                : null,
+            themeMode: themeProvider.themeMode,
+            scaffoldMessengerKey: rootScaffoldMessengerKey,
+            routerConfig: ModularApp.routerConfigOf(context),
+          ),
+        ),
       ),
     );
   }

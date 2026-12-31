@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/appbar/drag_to_move_bar.dart';
@@ -36,6 +38,62 @@ class SettingsLargeAppBar extends StatelessWidget {
 
   static const _toolbarHeight = 64.0;
 
+  Widget _buildCollapsedTitle({
+    required TextTheme text,
+    required bool apple,
+    required bool embedded,
+    required String? subtitle,
+    required bool centerCollapsedTitle,
+    required TextStyle? embeddedSubtitleStyle,
+  }) {
+    return _CollapseFade(
+      showCollapsed: true,
+      child: centerCollapsedTitle
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: apple ? text.titleMedium : null,
+                ),
+                if (embedded && subtitle != null)
+                  Text(
+                    subtitle,
+                    maxLines: apple ? 1 : null,
+                    overflow: apple ? TextOverflow.ellipsis : null,
+                    style: embeddedSubtitleStyle,
+                  ),
+              ],
+            )
+          : SizedBox(
+              width: double.infinity,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: apple ? 1 : null,
+                    overflow: apple ? TextOverflow.ellipsis : null,
+                    style: apple ? text.titleMedium : null,
+                  ),
+                  if (embedded && subtitle != null)
+                    Text(
+                      subtitle,
+                      maxLines: apple ? 1 : null,
+                      overflow: apple ? TextOverflow.ellipsis : null,
+                      style: embeddedSubtitleStyle,
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -43,7 +101,8 @@ class SettingsLargeAppBar extends StatelessWidget {
     final colors = theme.colorScheme;
     final design = KazumiDesignTokens.of(context);
     final apple = design.apple;
-    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final scale = textScaler.scale(16) / 16;
     final scope = SettingsPaneScope.of(context);
     final embedded = scope?.embedded ?? false;
     final showBack = showBackButton ?? scope?.hasBackButton(context) ?? true;
@@ -52,9 +111,8 @@ class SettingsLargeAppBar extends StatelessWidget {
         !embedded &&
         isDesktop() &&
         !DesktopWindowConfig.showWindowButton;
-    final toolbarHeight =
-        _toolbarHeight + (embedded ? 0 : EmbeddedNativeControlArea.offset);
-    final headline = 44 * scale + (subtitle == null ? 0 : 24 * scale) + 20;
+    final topOffset = embedded ? 0.0 : EmbeddedNativeControlArea.offset;
+    final baseToolbarHeight = _toolbarHeight + topOffset;
     final small = embedded || searchField != null;
     // iOS collapses a large title into a centered 17pt semibold inline title.
     final centerCollapsedTitle = apple && !embedded && searchField == null;
@@ -64,29 +122,87 @@ class SettingsLargeAppBar extends StatelessWidget {
     final embeddedSubtitleStyle = apple
         ? text.bodySmall?.copyWith(color: design.secondaryLabel)
         : text.labelMedium?.copyWith(color: colors.onSurfaceVariant);
+    // UIKit's inline navigation-bar title follows Dynamic Type just like the
+    // large title (it is not pinned to 17 pt); long titles truncate with an
+    // ellipsis. Grow the toolbar so the scaled line never clips.
+    double measureSingleLine(TextStyle? style, String value) {
+      if (style == null) return 0;
+      final painter = TextPainter(
+        text: TextSpan(text: value, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: textScaler,
+        maxLines: 1,
+      )..layout(maxWidth: math.max(120.0, MediaQuery.sizeOf(context).width - 96));
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    final collapsedTitleHeight = apple
+        ? measureSingleLine(text.titleMedium, title) +
+              (embedded && subtitle != null
+                  ? 4 + measureSingleLine(embeddedSubtitleStyle, subtitle!)
+                  : 0)
+        : 0.0;
+    final toolbarHeight = apple
+        ? math.max(baseToolbarHeight, collapsedTitleHeight + 16 + topOffset)
+        : baseToolbarHeight;
+    // Apple large titles use SF Large Title (34 pt emphasized). The headline
+    // block is measured at the current Dynamic Type size so the title and the
+    // subtitle can wrap instead of being ellipsized when text is enlarged.
+    final largeTitleStyle = apple
+        ? text.displayLarge
+        : text.displaySmall?.copyWith(fontWeight: FontWeight.w700);
+    double measuredHeight(TextStyle? style, String value) {
+      if (style == null) return 0;
+      final painter =
+          TextPainter(
+            text: TextSpan(text: value, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: textScaler,
+            maxLines: 3,
+          )..layout(
+            maxWidth: math.max(120.0, MediaQuery.sizeOf(context).width - 32),
+          );
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    final subtitleText = subtitle;
+    final headline = apple
+        ? measuredHeight(largeTitleStyle, title) +
+              (subtitleText == null
+                  ? 0
+                  : measuredHeight(subtitleStyle, subtitleText) + 4) +
+              20
+        : 44 * scale + (subtitleText == null ? 0 : 24 * scale) + 20;
     Widget control(Widget child) =>
         EmbeddedNativeControlArea(requireOffset: !embedded, child: child);
     final backButton = showBack
         ? (apple
-            ? (isLiquidGlassEnabled(context)
-                ? LiquidGlassCapsuleButton(
-                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                    onPressed:
-                        scope?.onBack ?? () => Navigator.maybePop(context),
-                    icon: CupertinoIcons.back,
-                    width: 40,
-                    height: 40,
-                    iconSize: 17,
-                  )
-                : IconButton(
-                    tooltip:
-                        MaterialLocalizations.of(context).backButtonTooltip,
-                    onPressed:
-                        scope?.onBack ?? () => Navigator.maybePop(context),
-                    icon: const Icon(CupertinoIcons.back, size: 26),
-                    color: colors.primary,
-                  ))
-            : BackButton(onPressed: scope?.onBack))
+              ? (isLiquidGlassEnabled(context)
+                    ? LiquidGlassCapsuleButton(
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).backButtonTooltip,
+                        onPressed:
+                            scope?.onBack ?? () => Navigator.maybePop(context),
+                        icon: CupertinoIcons.back,
+                        width: 40,
+                        height: 40,
+                        iconSize: 17,
+                      )
+                    : IconButton(
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).backButtonTooltip,
+                        onPressed:
+                            scope?.onBack ?? () => Navigator.maybePop(context),
+                        icon: const Icon(CupertinoIcons.back, size: 26),
+                        color: colors.primary,
+                      ))
+              : BackButton(onPressed: scope?.onBack))
         : null;
     return SliverAppBar(
       pinned: true,
@@ -100,52 +216,20 @@ class SettingsLargeAppBar extends StatelessWidget {
       systemOverlayStyle: SysAppBar.overlayStyleOf(context),
       toolbarHeight: toolbarHeight,
       expandedHeight: small ? toolbarHeight : toolbarHeight + headline,
-      leading: backButton != null
-          ? control(Center(child: backButton))
-          : null,
+      leading: backButton != null ? control(Center(child: backButton)) : null,
       titleSpacing: embedded ? null : 0,
       title: control(
         searchField ??
             DragToMoveArea(
-              child: _CollapseFade(
-                showCollapsed: true,
-                child: centerCollapsedTitle
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: apple ? text.titleMedium : null,
-                          ),
-                          if (embedded && subtitle != null)
-                            Text(
-                              subtitle!,
-                              style: embeddedSubtitleStyle,
-                            ),
-                        ],
-                      )
-                    : SizedBox(
-                        width: double.infinity,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: apple ? text.titleMedium : null,
-                            ),
-                            if (embedded && subtitle != null)
-                              Text(
-                                subtitle!,
-                                style: embeddedSubtitleStyle,
-                              ),
-                          ],
-                        ),
-                      ),
+              // UIKit's inline title participates in Dynamic Type and truncates
+              // when it no longer fits the grown toolbar.
+              child: _buildCollapsedTitle(
+                text: text,
+                apple: apple,
+                embedded: embedded,
+                subtitle: subtitle,
+                centerCollapsedTitle: centerCollapsedTitle,
+                embeddedSubtitleStyle: embeddedSubtitleStyle,
               ),
             ),
       ),
@@ -175,17 +259,15 @@ class SettingsLargeAppBar extends StatelessWidget {
                         children: [
                           Text(
                             title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.displaySmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                            maxLines: apple ? 3 : 1,
+                            overflow: apple ? null : TextOverflow.ellipsis,
+                            style: largeTitleStyle,
                           ),
                           if (subtitle != null)
                             Text(
                               subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: apple ? 2 : 1,
+                              overflow: apple ? null : TextOverflow.ellipsis,
                               style: subtitleStyle,
                             ),
                         ],

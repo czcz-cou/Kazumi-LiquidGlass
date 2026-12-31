@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:kazumi/bean/dialog/dialog.dart';
+import 'package:kazumi/bean/widget/apple_materials.dart';
 import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/utils/apple_design.dart';
 
 void main() {
   final appleLight = KazumiAppleTheme.build(
     brightness: Brightness.light,
-    seedColor: Colors.green,
   );
 
   Widget host(ThemeData theme, Widget child) => MaterialApp(
@@ -161,8 +161,18 @@ void main() {
         ),
       ));
 
-      final material = tester.widget<Material>(
+      final surface = tester.widget<AppleMaterialSurface>(
         find.byKey(KazumiAlertDialog.cardKey),
+      );
+      expect(surface.borderRadius, BorderRadius.circular(28));
+      expect(surface.superellipse, isTrue);
+      final material = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byKey(KazumiAlertDialog.cardKey),
+              matching: find.byType(Material),
+            )
+            .first,
       );
       expect(material.clipBehavior, Clip.antiAlias);
       expect(material.shape, isA<RoundedSuperellipseBorder>());

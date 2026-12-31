@@ -5,6 +5,9 @@ import app_links
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+    // Native bridge for Reduce Transparency plus the system color channel,
+    // both registered together in didInitializeImplicitFlutterEngine.
+    private var accessibilityChannel: FlutterMethodChannel?
 
     override func application(
         _ application: UIApplication,
@@ -113,9 +116,61 @@ import app_links
                 result(FlutterMethodNotImplemented)
             }
         }
+        // Dynamic system colors: resolve UIKit's semantic colors for
+        // light/dark and normal/increased contrast so Flutter paints the real
+        // system palette instead of hand-copied RGB values (Dart side:
+        // lib/utils/system_colors.dart).
+        let systemColorsChannel = FlutterMethodChannel(
+            name: "com.predidit.kazumi/system_colors",
+            binaryMessenger: messenger
+        )
+        systemColorsChannel.setMethodCallHandler { (call: FlutterMethodCall, result: @escaping FlutterResult) in
+            if call.method == "getColors" {
+                result(KazumiSystemColors.payload())
+            } else {
+                result(FlutterMethodNotImplemented)
+            }
+        }
+        // Reduce Transparency: Flutter's MediaQuery does not expose
+        // UIAccessibility.isReduceTransparencyEnabled. Registered here next to
+        // the system color channel; the observer is added on the main thread
+        // (this method runs on the main thread) and pushes every change so the
+        // switch applies immediately without restarting the app. Dart side:
+        // lib/utils/system_accessibility.dart.
+        let accessibilityChannel = FlutterMethodChannel(
+            name: "com.predidit.kazumi/accessibility",
+            binaryMessenger: messenger
+        )
+        self.accessibilityChannel = accessibilityChannel
+        accessibilityChannel.setMethodCallHandler { (call: FlutterMethodCall, result: @escaping FlutterResult) in
+            if call.method == "isReduceTransparencyEnabled" {
+                result(UIAccessibility.isReduceTransparencyEnabled)
+            } else {
+                result(FlutterMethodNotImplemented)
+            }
+        }
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleReduceTransparencyStatusDidChange),
+            name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+            object: nil
+        )
         // Warm the cached generators as soon as the engine is up so the first
         // tap does not pay the Taptic Engine spin-up delay.
         KazumiHaptics.prepare()
+    }
+
+    @objc private func handleReduceTransparencyStatusDidChange() {
+        DispatchQueue.main.async { [weak self] in
+            self?.accessibilityChannel?.invokeMethod(
+                "reduceTransparencyChanged",
+                arguments: UIAccessibility.isReduceTransparencyEnabled
+            )
+        }
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     // TODO: ADD VLC SUPPORT
@@ -658,5 +713,85 @@ private final class NativeLiquidGlassSurfacePlatformView: NSObject, FlutterPlatf
         if let n = dict["bottomRightRadius"] as? NSNumber {
             glassView.bottomRightRadius = CGFloat(truncating: n)
         }
+    }
+}
+
+/// Resolves UIKit's dynamic semantic colors for the four appearance/contrast
+/// states Flutter's theme needs. Kept in sync with the token names in
+/// lib/utils/system_colors.dart.
+private enum KazumiSystemColors {
+    private static let tokens: [(String, UIColor)] = [
+        ("label", UIColor.label),
+        ("secondaryLabel", UIColor.secondaryLabel),
+        ("tertiaryLabel", UIColor.tertiaryLabel),
+        ("quaternaryLabel", UIColor.quaternaryLabel),
+        ("placeholderText", UIColor.placeholderText),
+        ("separator", UIColor.separator),
+        ("opaqueSeparator", UIColor.opaqueSeparator),
+        ("link", UIColor.link),
+        ("systemBackground", UIColor.systemBackground),
+        ("secondarySystemBackground", UIColor.secondarySystemBackground),
+        ("tertiarySystemBackground", UIColor.tertiarySystemBackground),
+        ("systemGroupedBackground", UIColor.systemGroupedBackground),
+        ("secondarySystemGroupedBackground", UIColor.secondarySystemGroupedBackground),
+        ("tertiarySystemGroupedBackground", UIColor.tertiarySystemGroupedBackground),
+        ("systemFill", UIColor.systemFill),
+        ("secondarySystemFill", UIColor.secondarySystemFill),
+        ("tertiarySystemFill", UIColor.tertiarySystemFill),
+        ("quaternarySystemFill", UIColor.quaternarySystemFill),
+        ("systemRed", UIColor.systemRed),
+        ("systemOrange", UIColor.systemOrange),
+        ("systemYellow", UIColor.systemYellow),
+        ("systemGreen", UIColor.systemGreen),
+        ("systemMint", UIColor.systemMint),
+        ("systemTeal", UIColor.systemTeal),
+        ("systemCyan", UIColor.systemCyan),
+        ("systemBlue", UIColor.systemBlue),
+        ("systemIndigo", UIColor.systemIndigo),
+        ("systemPurple", UIColor.systemPurple),
+        ("systemPink", UIColor.systemPink),
+        ("systemBrown", UIColor.systemBrown),
+        ("systemGray", UIColor.systemGray),
+        ("systemGray2", UIColor.systemGray2),
+        ("systemGray3", UIColor.systemGray3),
+        ("systemGray4", UIColor.systemGray4),
+        ("systemGray5", UIColor.systemGray5),
+        ("systemGray6", UIColor.systemGray6),
+    ]
+
+    static func payload() -> [String: [String: Int]] {
+        let states: [(String, UIUserInterfaceStyle, UIAccessibilityContrast)] = [
+            ("light", .light, .normal),
+            ("dark", .dark, .normal),
+            ("lightHighContrast", .light, .high),
+            ("darkHighContrast", .dark, .high),
+        ]
+        var result: [String: [String: Int]] = [:]
+        for (name, style, contrast) in states {
+            let traits = UITraitCollection(traitsFrom: [
+                UITraitCollection(userInterfaceStyle: style),
+                UITraitCollection(accessibilityContrast: contrast),
+            ])
+            var colors: [String: Int] = [:]
+            for (key, color) in tokens {
+                colors[key] = argb(color.resolvedColor(with: traits))
+            }
+            result[name] = colors
+        }
+        return result
+    }
+
+    private static func argb(_ color: UIColor) -> Int {
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+        guard color.getRed(&r, green: &g, blue: &b, alpha: &a) else {
+            return 0
+        }
+        func channel(_ value: CGFloat) -> Int {
+            Int((min(max(value, 0), 1) * 255).rounded())
+        }
+        return (channel(a) << 24) | (channel(r) << 16) | (channel(g) << 8) | channel(b)
     }
 }

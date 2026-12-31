@@ -156,9 +156,10 @@ class _CollectButtonState extends State<CollectButton> {
       if (widget._isExtended) {
         if (glass) {
           return Center(
+            // HIG Color: only the detail page's "开始观看" stays tinted; the
+            // collect control is neutral glass in every follow state.
             child: LiquidGlassCapsuleButton(
               tooltip: label,
-              prominent: collectType != CollectType.none,
               label: label,
               icon: icon,
               onPressed: () => _showApplePicker(context, collectType),
@@ -178,6 +179,9 @@ class _CollectButtonState extends State<CollectButton> {
           child: LiquidGlassCapsuleButton(
             tooltip: label,
             icon: icon,
+            // Sits over the detail page's cover art: clear glass with the
+            // built-in 35% dimming scrim keeps the glyph legible.
+            variant: LiquidGlassVariant.clear,
             width: 40,
             height: 40,
             iconSize: 19,

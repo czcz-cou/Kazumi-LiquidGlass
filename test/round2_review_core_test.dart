@@ -20,7 +20,6 @@ String _readSource(String path) => File(path)
 void main() {
   final appleLight = KazumiAppleTheme.build(
     brightness: Brightness.light,
-    seedColor: Colors.green,
   );
 
   group('R1 — iOS 26+ native Liquid Glass gate', () {
@@ -233,7 +232,7 @@ void main() {
       );
     });
 
-    testWidgets('long CJK labels clamp to the available width',
+    testWidgets('long CJK labels wrap inside the available width',
         (tester) async {
       await tester.pumpWidget(host(
         LiquidGlassCapsuleButton(
@@ -246,8 +245,31 @@ void main() {
       final size = tester.getSize(find.byType(LiquidGlassCapsuleButton));
       expect(size.width, lessThanOrEqualTo(390 - 16));
       final text = tester.widget<Text>(find.textContaining('开始观看'));
-      expect(text.maxLines, 1);
-      expect(text.overflow, TextOverflow.ellipsis);
+      expect(text.maxLines, isNull);
+      expect(text.overflow, isNull);
+
+      // At accessibility text sizes the label keeps full scaling: the pill
+      // grows taller and wraps rather than clamping the text scale.
+      await tester.pumpWidget(host(
+        LiquidGlassCapsuleButton(
+          icon: CupertinoIcons.play_fill,
+          label: '开始观看这部非常非常长的番剧名称',
+          onPressed: () {},
+        ),
+        scaler: const TextScaler.linear(3.0),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final largeSize = tester.getSize(find.byType(LiquidGlassCapsuleButton));
+      expect(largeSize.width, lessThanOrEqualTo(390 - 16));
+      expect(largeSize.height, greaterThan(50));
+      final largeText = tester.widget<Text>(find.textContaining('开始观看'));
+      expect(
+        MediaQuery.textScalerOf(tester.element(find.textContaining('开始观看')))
+            .scale(16),
+        closeTo(48, 0.01),
+      );
+      expect(largeText.maxLines, isNull);
     });
 
     testWidgets('sfSymbol parameter is gone and call sites cleaned up',
@@ -385,28 +407,30 @@ void main() {
       expect(separators, findsOneWidget);
     });
 
-    testWidgets('action sheet uses Dynamic Type bodyLarge with clamped scale',
+    testWidgets('action sheet uses Dynamic Type bodyLarge without clamping',
         (tester) async {
       await tester.pumpWidget(MaterialApp(
         theme: appleLight,
-        home: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(390, 844),
-            textScaler: TextScaler.linear(3.0),
+        // Apply the text scaler above the Navigator so the modal popup route
+        // inherits it, like the app-wide MediaQuery on a real device.
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(3.0),
           ),
-          child: Scaffold(
-            body: Builder(
-              builder: (context) => Center(
-                child: ElevatedButton(
-                  onPressed: () => showVideoActionSheet<void>(
-                    context: context,
-                    title: '标题文字',
-                    actions: [
-                      VideoActionSheetAction(label: '一个相当长的操作选项', onPressed: () {}),
-                    ],
-                  ),
-                  child: const Text('open'),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () => showVideoActionSheet<void>(
+                  context: context,
+                  title: '标题文字',
+                  actions: [
+                    VideoActionSheetAction(label: '一个相当长的操作选项', onPressed: () {}),
+                  ],
                 ),
+                child: const Text('open'),
               ),
             ),
           ),
@@ -418,8 +442,15 @@ void main() {
       final text = tester.widget<Text>(find.text('一个相当长的操作选项'));
       // Apple bodyLarge is 17 pt; no hard-coded point size override.
       expect(text.style?.fontSize, 17);
-      expect(text.maxLines, 2);
-      expect(text.overflow, TextOverflow.ellipsis);
+      // Labels wrap instead of being ellipsized, and the 3x text scaler is
+      // preserved (no MediaQuery.withClampedTextScaling around the sheet).
+      expect(text.maxLines, isNull);
+      expect(text.overflow, isNull);
+      final scalar = MediaQuery.textScalerOf(
+          tester.element(find.text('一个相当长的操作选项')));
+      expect(scalar.scale(17), closeTo(51, 0.01));
+      // The sheet scrolls vertically so tall content never overflows.
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
     });
   });
 
@@ -469,7 +500,7 @@ void main() {
       expect(dialog.constraints?.maxWidth, 560);
     });
 
-    testWidgets('Apple card still scrolls by default and clamps text scaling',
+    testWidgets('Apple card still scrolls by default and keeps full scaling',
         (tester) async {
       await tester.pumpWidget(MaterialApp(
         theme: appleLight,
@@ -497,11 +528,45 @@ void main() {
         findsOneWidget,
       );
       final title = tester.widget<Text>(find.text('删除追番记录'));
-      // Apple titleMedium at default scale; scaling is clamped to 1.5x by
-      // MediaQuery.withClampedTextScaling around the card.
+      // Apple titleMedium at default size; the accessibility text scaler is
+      // passed through unclamped.
       expect(title.style?.fontSize, 17);
       final scalar = MediaQuery.textScalerOf(tester.element(find.text('删除追番记录')));
-      expect(scalar.scale(17), closeTo(17 * 1.5, 0.01));
+      expect(scalar.scale(17), closeTo(17 * 3.0, 0.01));
+    });
+
+    testWidgets('Apple two-button alert stacks vertically at large text sizes',
+        (tester) async {
+      Widget alert() => MaterialApp(
+            theme: appleLight,
+            home: const MediaQuery(
+              data: MediaQueryData(
+                size: Size(390, 844),
+                textScaler: TextScaler.linear(3.0),
+              ),
+              child: Scaffold(
+                body: KazumiAlertDialog(
+                  title: '删除追番记录',
+                  message: '此操作无法撤销。',
+                  actions: [
+                    KazumiAlertAction(label: '取消'),
+                    KazumiAlertAction(label: '删除', isDestructive: true),
+                  ],
+                ),
+              ),
+            ),
+          );
+      await tester.pumpWidget(alert());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final cancelTop = tester.getTopLeft(find.text('取消')).dy;
+      final deleteTop = tester.getTopLeft(find.text('删除')).dy;
+      // Stacked rows: the second action sits below the first instead of
+      // sharing a row where narrow columns would truncate the labels.
+      expect(deleteTop, greaterThan(cancelTop));
+      final cancel = tester.widget<Text>(find.text('取消'));
+      expect(cancel.maxLines, isNull);
+      expect(cancel.overflow, isNull);
     });
 
     testWidgets('Apple autofocus activates the focused action with Enter',
@@ -626,7 +691,11 @@ void main() {
       expect(source.contains('usesAppleTouchUI(context)'), isTrue);
       expect(source.contains('defaultTargetPlatform == TargetPlatform.iOS'),
           isFalse);
-      expect(source.contains('useNative: false'), isTrue);
+      // Stage 2: sheets no longer use LiquidGlassSurface at all; they are an
+      // opaque secondarySystemGroupedBackground surface with 32 pt top radius.
+      expect(source.contains('LiquidGlassSurface('), isFalse);
+      expect(
+          source.contains('palette.secondarySystemGroupedBackground'), isTrue);
     });
 
     test('floating toolbar keeps its glass in the Flutter scene', () {

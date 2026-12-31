@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:kazumi/bean/widget/apple_materials.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/haptics.dart';
 
@@ -74,7 +75,7 @@ List<Widget> kazumiMaterialAlertActions(
 /// On Apple platforms it renders the native `UIAlertController` look: a
 /// compact translucent card, a centred semibold title (Apple `titleMedium`,
 /// 17 pt at default Dynamic Type), a message in Apple `bodySmall` (13 pt), a
-/// body in Dynamic Type styles clamped to 1.5x, hairline separators and
+/// body in Dynamic Type styles (never clamped), hairline separators and
 /// tinted 44 pt buttons (two actions sit side by side, three or more stack
 /// vertically). Every other platform keeps the Material [AlertDialog] with
 /// the same semantics.
@@ -139,8 +140,8 @@ class KazumiAlertDialog extends StatelessWidget {
     }
     return AlertDialog(
       scrollable: scrollable ?? false,
-      constraints: constraints ??
-          const BoxConstraints(minWidth: 280, maxWidth: 440),
+      constraints:
+          constraints ?? const BoxConstraints(minWidth: 280, maxWidth: 440),
       icon: icon == null ? null : Icon(icon),
       title: title == null ? null : Text(title!),
       content: body,
@@ -151,8 +152,7 @@ class KazumiAlertDialog extends StatelessWidget {
   Widget _buildApple(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final highContrast = MediaQuery.highContrastOf(context);
+    final design = KazumiDesignTokens.of(context);
     final screen = MediaQuery.sizeOf(context);
     final hasRichBody = content != null;
     final preferredWidth = hasRichBody ? 320.0 : 270.0;
@@ -161,14 +161,16 @@ class KazumiAlertDialog extends StatelessWidget {
         : math.min(preferredWidth, screen.width - 64);
 
     // Use the Apple theme's Dynamic Type ramp instead of hard-coded point
-    // sizes; the card clamps text scaling so large accessibility sizes stay
-    // inside the narrow alert without overflowing.
-    final titleStyle = (theme.textTheme.titleMedium ??
-            const TextStyle(fontSize: 17, height: 22 / 17))
-        .copyWith(fontWeight: FontWeight.w600, color: colors.onSurface);
-    final messageStyle = (theme.textTheme.bodySmall ??
-            const TextStyle(fontSize: 13, height: 18 / 13))
-        .copyWith(color: colors.onSurface.withValues(alpha: 0.86));
+    // sizes. Text scaling is never clamped: the body scrolls and the action
+    // row stacks vertically at accessibility sizes so nothing is truncated.
+    final titleStyle =
+        (theme.textTheme.titleMedium ??
+                const TextStyle(fontSize: 17, height: 22 / 17))
+            .copyWith(fontWeight: FontWeight.w600, color: design.label);
+    final messageStyle =
+        (theme.textTheme.bodySmall ??
+                const TextStyle(fontSize: 13, height: 18 / 13))
+            .copyWith(color: design.secondaryLabel);
     final header = <Widget>[
       if (icon != null) ...[
         Container(
@@ -183,18 +185,10 @@ class KazumiAlertDialog extends StatelessWidget {
         const SizedBox(height: 14),
       ],
       if (title != null)
-        Text(
-          title!,
-          textAlign: TextAlign.center,
-          style: titleStyle,
-        ),
+        Text(title!, textAlign: TextAlign.center, style: titleStyle),
       if (message != null) ...[
         if (title != null) const SizedBox(height: 4),
-        Text(
-          message!,
-          textAlign: TextAlign.center,
-          style: messageStyle,
-        ),
+        Text(message!, textAlign: TextAlign.center, style: messageStyle),
       ],
       if (hasRichBody) ...[
         if (title != null || message != null) const SizedBox(height: 14),
@@ -208,20 +202,14 @@ class KazumiAlertDialog extends StatelessWidget {
       children: header,
     );
 
-    final surface = highContrast
-        ? (dark ? const Color(0xFF2C2C2E) : const Color(0xFFFFFFFF))
-        : (dark ? const Color(0xF22C2C2E) : const Color(0xF7F2F2F7));
-
-    // Clip the card together with its hairline separators and pressed row
-    // fills: clipping the card shape itself keeps the pressed highlight from
-    // squaring off the 28 pt superellipse corners.
-    final card = Material(
+    // Alerts use Apple's standard regular material: a 24 pt backdrop blur
+    // with an 82% secondarySystemGroupedBackground fill. The surface falls
+    // back to a fully opaque fill with no blur or shadow when Reduce
+    // Transparency or Increase Contrast is enabled (AppleMaterialSurface).
+    final card = AppleMaterialSurface(
       key: cardKey,
-      color: surface,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(28),
-      ),
-      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(28),
+      superellipse: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -274,10 +262,7 @@ class KazumiAlertDialog extends StatelessWidget {
                 maxWidth: maxWidth,
                 maxHeight: availableHeight * 0.84,
               ),
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.5,
-                child: card,
-              ),
+              child: card,
             ),
           ),
         ),
@@ -295,7 +280,11 @@ class _AppleAlertActions extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
     final design = KazumiDesignTokens.of(context);
-    if (actions.length == 2) {
+    // HIG: when Dynamic Type reaches accessibility sizes, alert buttons stack
+    // vertically so their labels can wrap instead of being squeezed or
+    // truncated in a two-column row.
+    final largeText = MediaQuery.textScalerOf(context).scale(17) > 22;
+    if (actions.length == 2 && !largeText) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -359,8 +348,8 @@ class _AppleAlertButtonState extends State<_AppleAlertButton> {
     final color = !enabled
         ? design.tertiaryLabel
         : action.isDestructive
-            ? theme.colorScheme.error
-            : theme.colorScheme.primary;
+        ? theme.colorScheme.error
+        : theme.colorScheme.primary;
     void invoke() {
       _setPressed(false);
       KazumiHaptics.play(
@@ -395,7 +384,7 @@ class _AppleAlertButtonState extends State<_AppleAlertButton> {
           onTapCancel: enabled ? () => _setPressed(false) : null,
           onTap: enabled ? invoke : null,
           child: ColoredBox(
-            color: _pressed ? design.fill : const Color(0x00000000),
+            color: _pressed ? design.fill : Colors.transparent,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Center(
@@ -407,15 +396,15 @@ class _AppleAlertButtonState extends State<_AppleAlertButton> {
                   child: Text(
                     action.label,
                     textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: (theme.textTheme.bodyLarge ??
-                            const TextStyle(fontSize: 17, height: 22 / 17))
-                        .copyWith(
-                      fontWeight:
-                          action.isDefault ? FontWeight.w600 : FontWeight.w400,
-                      color: color,
-                    ),
+                    style:
+                        (theme.textTheme.bodyLarge ??
+                                const TextStyle(fontSize: 17, height: 22 / 17))
+                            .copyWith(
+                              fontWeight: action.isDefault
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: color,
+                            ),
                   ),
                 ),
               ),

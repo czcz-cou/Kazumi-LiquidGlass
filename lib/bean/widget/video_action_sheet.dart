@@ -45,7 +45,7 @@ Future<T?> showVideoActionSheet<T>({
 }) {
   return showCupertinoModalPopup<T>(
     context: context,
-    barrierColor: const Color(0x66000000),
+    barrierColor: Colors.black.withValues(alpha: 0.4),
     builder: (sheetContext) => _VideoActionSheet<T>(
       title: title,
       message: message,
@@ -72,11 +72,14 @@ class _VideoActionSheet<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final design = KazumiDesignTokens.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final surface = dark ? const Color(0xF22C2C2E) : const Color(0xF7F2F2F7);
-    final captionStyle = (theme.textTheme.bodySmall ??
-            const TextStyle(fontSize: 13, height: 18 / 13))
-        .copyWith(color: design.secondaryLabel);
+    // Opaque grouped surface: this sheet is presented above live video, where
+    // an Impeller BackdropFilter can abort the process, so it intentionally
+    // never uses blur or translucency even outside Reduce Transparency mode.
+    final surface = design.palette.secondarySystemGroupedBackground;
+    final captionStyle =
+        (theme.textTheme.bodySmall ??
+                const TextStyle(fontSize: 13, height: 18 / 13))
+            .copyWith(color: design.secondaryLabel);
     final header = <Widget>[
       if (title != null)
         Padding(
@@ -109,10 +112,7 @@ class _VideoActionSheet<T> extends StatelessWidget {
           if (header.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 16, bottom: 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: header,
-              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: header),
             ),
           for (var i = 0; i < actions.length; i++) ...[
             // Index-based: two `const` actions with equal fields are
@@ -129,11 +129,13 @@ class _VideoActionSheet<T> extends StatelessWidget {
       ),
     );
 
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.4,
-      child: SafeArea(
-        top: false,
-        child: Padding(
+    // No text-scale clamp: at accessibility sizes the sheet scrolls vertically
+    // and labels wrap, instead of clipping or ellipsizing actions.
+    return SafeArea(
+      top: false,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -189,8 +191,8 @@ class _VideoSheetActionButtonState extends State<_VideoSheetActionButton> {
     final color = !enabled
         ? design.tertiaryLabel
         : action.isDestructive
-            ? theme.colorScheme.error
-            : theme.colorScheme.primary;
+        ? theme.colorScheme.error
+        : theme.colorScheme.primary;
     void invoke() {
       _setPressed(false);
       KazumiHaptics.play(
@@ -214,7 +216,7 @@ class _VideoSheetActionButtonState extends State<_VideoSheetActionButton> {
         onTapCancel: enabled ? () => _setPressed(false) : null,
         onTap: enabled ? invoke : null,
         child: ColoredBox(
-          color: _pressed ? design.fill : const Color(0x00000000),
+          color: _pressed ? design.fill : Colors.transparent,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52),
             child: Center(
@@ -226,15 +228,15 @@ class _VideoSheetActionButtonState extends State<_VideoSheetActionButton> {
                 child: Text(
                   action.label,
                   textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: (theme.textTheme.bodyLarge ??
-                          const TextStyle(fontSize: 17, height: 22 / 17))
-                      .copyWith(
-                    fontWeight:
-                        action.isDefault ? FontWeight.w600 : FontWeight.w400,
-                    color: color,
-                  ),
+                  style:
+                      (theme.textTheme.bodyLarge ??
+                              const TextStyle(fontSize: 17, height: 22 / 17))
+                          .copyWith(
+                            fontWeight: action.isDefault
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: color,
+                          ),
                 ),
               ),
             ),

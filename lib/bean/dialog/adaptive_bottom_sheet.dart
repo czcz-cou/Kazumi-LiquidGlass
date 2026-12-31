@@ -138,9 +138,12 @@ class _MaterialSheetSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final liquidGlass = isLiquidGlassEnabled(context);
+    final design = KazumiDesignTokens.of(context);
+    final apple = usesAppleDesign(context);
 
-    final background = colors.surface;
+    final background = apple
+        ? design.palette.secondarySystemGroupedBackground
+        : colors.surface;
     final innerColumn = Theme(
       data: theme.copyWith(
         scaffoldBackgroundColor: Colors.transparent,
@@ -157,18 +160,21 @@ class _MaterialSheetSurface extends StatelessWidget {
                     MaterialLocalizations.of(context).modalBarrierDismissLabel,
                 onDismiss: () => Navigator.of(context).maybePop(),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    vertical: liquidGlass ? 14 : 22,
-                  ),
+                  padding: EdgeInsets.symmetric(vertical: apple ? 14 : 22),
                   child: Center(
                     child: Container(
-                      width: liquidGlass ? LiquidGlassTokens.grabberWidth : 32,
-                      height: liquidGlass ? LiquidGlassTokens.grabberHeight : 4,
+                      width: apple
+                          ? LiquidGlassTokens.grabberWidth
+                          : 32,
+                      height: apple
+                          ? LiquidGlassTokens.grabberHeight
+                          : 4,
                       decoration: BoxDecoration(
-                        color: colors.onSurfaceVariant
-                            .withValues(alpha: liquidGlass ? 0.45 : 1.0),
+                        color: apple
+                            ? design.palette.systemGray3
+                            : colors.onSurfaceVariant,
                         borderRadius: BorderRadius.circular(
-                          liquidGlass ? LiquidGlassTokens.grabberHeight / 2 : 2,
+                          apple ? LiquidGlassTokens.grabberHeight / 2 : 2,
                         ),
                       ),
                     ),
@@ -183,27 +189,36 @@ class _MaterialSheetSurface extends StatelessWidget {
       ),
     );
 
-    if (liquidGlass) {
-      // Modal sheets animate in/out; keep them in the Flutter scene instead of
-      // compositing a hybrid UiKitView through the 380 ms route animation.
-      return LiquidGlassSurface(
-        useNative: false,
-        variant: LiquidGlassVariant.regular,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(LiquidGlassTokens.sheetTopRadius),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          elevation: 0,
-          // Clip the inner column to the 32pt top corner so the scrolling
-          // list cannot poke square corners past the glass surface.
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(LiquidGlassTokens.sheetTopRadius),
-            ),
-            child: innerColumn,
+    if (apple) {
+      // HIG Materials: sheets are standard material, never Liquid Glass.
+      // The opaque grouped surface keeps scrolling lists readable, clips
+      // cleanly to the 32 pt top corners, and grows no backdrop blur.
+      final highContrast = MediaQuery.highContrastOf(context);
+      final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+      final sheet = Material(
+        color: background,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(LiquidGlassTokens.sheetTopRadius),
           ),
+          side: highContrast
+              ? BorderSide(color: design.separator, width: 1.25)
+              : BorderSide.none,
         ),
+        clipBehavior: Clip.antiAlias,
+        child: innerColumn,
+      );
+      if (keyboardInset <= 0) return sheet;
+      // Keep the sheet above the software keyboard (respecting Reduce Motion)
+      // so search fields and inputs inside it stay visible.
+      return AnimatedPadding(
+        padding: EdgeInsets.only(bottom: keyboardInset),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        child: sheet,
       );
     }
 

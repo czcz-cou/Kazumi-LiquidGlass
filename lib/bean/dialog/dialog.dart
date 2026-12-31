@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'package:kazumi/navigation.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
 
 /// Single-use ownership of a route, including before its first frame.
@@ -37,6 +38,8 @@ class KazumiDialog {
   // Allows modal sheets to use the same dismissal and route tracking.
   static const routeSettings = RouteSettings(name: 'KazumiDialog');
   static int _toastRevision = 0;
+  static OverlayEntry? _appleToastEntry;
+  static Timer? _appleToastTimer;
 
   KazumiDialog._internal();
 
@@ -117,11 +120,32 @@ class KazumiDialog {
     Duration duration = const Duration(seconds: 2),
   }) {
     final messenger = _resolveScaffoldMessenger(context);
-    if (messenger != null && messenger.mounted) {
-      final toastContext =
-          context != null && context.mounted ? context : messenger.context;
-      try {
-        _toastRevision++;
+    final toastContext =
+        context != null && context.mounted ? context : messenger?.context;
+    if (toastContext == null || !toastContext.mounted) {
+      debugPrint(
+          'Kazumi Dialog Error: No ScaffoldMessenger available to show Toast');
+      return;
+    }
+    try {
+      _toastRevision++;
+      final revision = _toastRevision;
+      if (usesAppleDesign(toastContext)) {
+        // Apple HIG has no Material SnackBar: show a dark capsule HUD that
+        // fades out on its own and never takes keyboard focus. Action toasts
+        // keep the exact SnackBarAction behavior: tapping the action replaces
+        // the toast and schedules the callback after the current frame/tap.
+        _showAppleToast(
+          toastContext,
+          revision: revision,
+          message: message,
+          actionLabel: showActionButton ? (actionLabel ?? 'Dismiss') : null,
+          onActionPressed: onActionPressed,
+          duration: duration,
+        );
+        return;
+      }
+      if (messenger != null && messenger.mounted) {
         messenger
           ..removeCurrentSnackBar()
           ..showSnackBar(
@@ -147,13 +171,56 @@ class KazumiDialog {
                   : null,
             ),
           );
-      } catch (e) {
-        debugPrint('Kazumi Dialog Error: Failed to show toast: $e');
+        return;
       }
-    } else {
       debugPrint(
           'Kazumi Dialog Error: No ScaffoldMessenger available to show Toast');
+    } catch (e) {
+      debugPrint('Kazumi Dialog Error: Failed to show toast: $e');
     }
+  }
+
+  static void _showAppleToast(
+    BuildContext context, {
+    required int revision,
+    required String message,
+    String? actionLabel,
+    VoidCallback? onActionPressed,
+    required Duration duration,
+  }) {
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) {
+      debugPrint(
+          'Kazumi Dialog Error: No Overlay available to show Toast');
+      return;
+    }
+    _dismissAppleToast();
+    final entry = OverlayEntry(
+      builder: (_) => _AppleToast(
+        message: message,
+        actionLabel: actionLabel,
+        onAction: actionLabel == null
+            ? null
+            : () {
+                _dismissAppleToast();
+                if (onActionPressed != null) {
+                  scheduleMicrotask(onActionPressed);
+                }
+              },
+      ),
+    );
+    _appleToastEntry = entry;
+    overlay.insert(entry);
+    _appleToastTimer = Timer(duration, () {
+      if (revision == _toastRevision) _dismissAppleToast();
+    });
+  }
+
+  static void _dismissAppleToast() {
+    _appleToastTimer?.cancel();
+    _appleToastTimer = null;
+    _appleToastEntry?.remove();
+    _appleToastEntry = null;
   }
 
   static void dismiss<T>({BuildContext? context, T? popWith}) {
@@ -283,7 +350,130 @@ class KazumiDialogObserver extends NavigatorObserver {
       // Only clear the old page's toast, never one posted after navigation.
       if (revision == KazumiDialog._toastRevision) {
         rootScaffoldMessengerKey.currentState?.removeCurrentSnackBar();
+        KazumiDialog._dismissAppleToast();
       }
     });
+  }
+}
+
+/// iOS-style HUD toast: a dark capsule with SF Subheadline text, an optional
+/// trailing action button, and no blur (so it never interferes with video or
+/// route transitions).
+class _AppleToast extends StatelessWidget {
+  const _AppleToast({
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final design = KazumiDesignTokens.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Light mode uses the near-black label color as the capsule; dark mode
+    // lifts the capsule to tertiarySystemBackground (#2C2C2E) with a hairline
+    // separator so it stays distinct from the black background.
+    final background =
+        dark ? design.palette.tertiarySystemBackground : design.palette.label;
+    final foreground =
+        dark ? design.palette.label : design.palette.systemBackground;
+    final hasAction = actionLabel != null;
+    final content = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: background,
+        shape: StadiumBorder(
+          side: dark
+              ? BorderSide(color: design.separator, width: 0.5)
+              : BorderSide.none,
+        ),
+        shadows: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.18 : 0.10),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(18, hasAction ? 6 : 12, hasAction ? 6 : 18,
+            hasAction ? 6 : 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: hasAction ? 6 : 0),
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppleTextStyles.subheadline.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+            if (hasAction) ...[
+              const SizedBox(width: 8),
+              Semantics(
+                button: true,
+                label: actionLabel,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onAction,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          actionLabel!,
+                          style: AppleTextStyles.subheadlineEmphasized
+                              .copyWith(color: foreground),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    return Positioned(
+      left: 24,
+      right: 24,
+      bottom: 0,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 56),
+          child: Center(
+            child: Semantics(
+              liveRegion: true,
+              label: message,
+              child: IgnorePointer(
+                ignoring: !hasAction,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: content,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
@@ -54,8 +55,9 @@ class _InfoPageState extends State<InfoPage>
     '关联',
     '制作人员',
   ];
-  static const Duration _minimumBangumiInfoLoadingDuration =
-      Duration(milliseconds: 600);
+  static const Duration _minimumBangumiInfoLoadingDuration = Duration(
+    milliseconds: 600,
+  );
 
   InfoController get infoController => widget.infoController;
   late final TabController infoTabController;
@@ -90,8 +92,9 @@ class _InfoPageState extends State<InfoPage>
       charactersIsEmpty = false;
     });
     try {
-      await infoController
-          .queryBangumiCharactersByID(infoController.bangumiItem.id);
+      await infoController.queryBangumiCharactersByID(
+        infoController.bangumiItem.id,
+      );
       if (mounted) {
         setState(() {
           charactersIsLoading = false;
@@ -119,8 +122,9 @@ class _InfoPageState extends State<InfoPage>
       staffIsEmpty = false;
     });
     try {
-      await infoController
-          .queryBangumiStaffsByID(infoController.bangumiItem.id);
+      await infoController.queryBangumiStaffsByID(
+        infoController.bangumiItem.id,
+      );
       if (mounted) {
         setState(() {
           staffIsLoading = false;
@@ -142,8 +146,9 @@ class _InfoPageState extends State<InfoPage>
 
   Future<void> loadRelations() async {
     try {
-      await infoController
-          .queryBangumiRelationsByID(infoController.bangumiItem.id);
+      await infoController.queryBangumiRelationsByID(
+        infoController.bangumiItem.id,
+      );
     } catch (e) {
       KazumiLogger().e('InfoPage: failed to load relations', error: e);
     }
@@ -157,8 +162,9 @@ class _InfoPageState extends State<InfoPage>
     });
     try {
       await infoController.queryBangumiCommentsByID(
-          infoController.bangumiItem.id,
-          refresh: !loadMore);
+        infoController.bangumiItem.id,
+        refresh: !loadMore,
+      );
       if (mounted) {
         setState(() {
           commentsIsLoading = false;
@@ -304,8 +310,10 @@ class _InfoPageState extends State<InfoPage>
         type: 'attach',
       );
     } catch (e) {
-      KazumiLogger()
-          .e('InfoPage: failed to query bangumi info by ID', error: e);
+      KazumiLogger().e(
+        'InfoPage: failed to query bangumi info by ID',
+        error: e,
+      );
     } finally {
       if (mounted) {
         await _waitForMinimumBangumiInfoLoadingDuration(loadingStartedAt);
@@ -339,7 +347,8 @@ class _InfoPageState extends State<InfoPage>
   }
 
   Future<void> _waitForMinimumBangumiInfoLoadingDuration(
-      DateTime loadingStartedAt) async {
+    DateTime loadingStartedAt,
+  ) async {
     final elapsed = DateTime.now().difference(loadingStartedAt);
     final remaining = _minimumBangumiInfoLoadingDuration - elapsed;
     if (remaining > Duration.zero) {
@@ -364,8 +373,9 @@ class _InfoPageState extends State<InfoPage>
                   child: dtb.DragToMoveArea(
                     child: Container(
                       width: double.infinity,
-                      alignment:
-                          apple ? Alignment.center : Alignment.centerLeft,
+                      alignment: apple
+                          ? Alignment.center
+                          : Alignment.centerLeft,
                       child: Text(
                         infoController.bangumiItem.nameCn == ''
                             ? infoController.bangumiItem.name
@@ -386,6 +396,9 @@ class _InfoPageState extends State<InfoPage>
                               tooltip: '返回',
                               onPressed: () => context.maybePop(),
                               icon: Icons.arrow_back_ios_new_rounded,
+                              // Floats over the cover art; clear glass adds
+                              // its own 35% dimming scrim.
+                              variant: LiquidGlassVariant.clear,
                               width: 40,
                               height: 40,
                               iconSize: 17,
@@ -396,9 +409,9 @@ class _InfoPageState extends State<InfoPage>
                           onPressed: () {
                             context.maybePop();
                           },
-                          icon: Icon(apple
-                              ? CupertinoIcons.back
-                              : Icons.arrow_back),
+                          icon: Icon(
+                            apple ? CupertinoIcons.back : Icons.arrow_back,
+                          ),
                         ),
                 ),
                 actions: [
@@ -421,51 +434,60 @@ class _InfoPageState extends State<InfoPage>
                 toolbarHeight: kToolbarHeight + topOffset,
                 stretch: true,
                 centerTitle: apple,
-                expandedHeight:
-                    308 + tabsHeight + kToolbarHeight + topOffset,
-                collapsedHeight: tabsHeight +
+                expandedHeight: 308 + tabsHeight + kToolbarHeight + topOffset,
+                collapsedHeight:
+                    tabsHeight +
                     kToolbarHeight +
                     MediaQuery.paddingOf(context).top +
                     topOffset,
                 flexibleSpace: FlexibleSpaceBar(
                   collapseMode: CollapseMode.pin,
-                  background: Observer(builder: (context) {
-                    final showBangumiInfoSkeleton =
-                        _isShowingBangumiInfoSkeleton;
-                    return Stack(
-                      children: [
-                        if (!showBangumiInfoSkeleton)
-                          Positioned.fill(
-                            bottom: tabsHeight,
-                            child: IgnorePointer(
-                              child: _InfoHeaderBackground(
-                                imageUrl: infoController
-                                        .bangumiItem.images['large'] ??
-                                    '',
+                  background: Observer(
+                    builder: (context) {
+                      final showBangumiInfoSkeleton =
+                          _isShowingBangumiInfoSkeleton;
+                      return Stack(
+                        children: [
+                          if (!showBangumiInfoSkeleton)
+                            Positioned.fill(
+                              bottom: tabsHeight,
+                              child: IgnorePointer(
+                                child: _InfoHeaderBackground(
+                                  imageUrl:
+                                      infoController
+                                          .bangumiItem
+                                          .images['large'] ??
+                                      '',
+                                ),
                               ),
                             ),
-                          ),
-                        SafeArea(
-                          bottom: false,
-                          child: EmbeddedNativeControlArea(
-                            child: Align(
-                              alignment: Alignment.topCenter,
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                    16, kToolbarHeight, 16, 0),
-                                child: BangumiInfoCardV(
-                                  personalRating: infoController.interest?.personalRating,
-                                  bangumiItem: infoController.bangumiItem,
-                                  isLoading: showBangumiInfoSkeleton,
-                                  showRating: showRating,
+                          SafeArea(
+                            bottom: false,
+                            child: EmbeddedNativeControlArea(
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    kToolbarHeight,
+                                    16,
+                                    0,
+                                  ),
+                                  child: BangumiInfoCardV(
+                                    personalRating:
+                                        infoController.interest?.personalRating,
+                                    bangumiItem: infoController.bangumiItem,
+                                    isLoading: showBangumiInfoSkeleton,
+                                    showRating: showRating,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  }),
+                        ],
+                      );
+                    },
+                  ),
                 ),
                 forceElevated: apple ? false : innerBoxIsScrolled,
                 bottom: apple
@@ -484,42 +506,42 @@ class _InfoPageState extends State<InfoPage>
                         isScrollable: true,
                         tabAlignment: TabAlignment.center,
                         dividerHeight: 0,
-                        tabs: _infoTabs
-                            .map((name) => Tab(text: name))
-                            .toList(),
+                        tabs: _infoTabs.map((name) => Tab(text: name)).toList(),
                       ),
               ),
             ),
           ];
         },
-        body: Observer(builder: (context) {
-          final showBangumiInfoSkeleton = _isShowingBangumiInfoSkeleton;
-          return InfoTabView(
-            tabController: infoTabController,
-            bangumiItem: infoController.bangumiItem,
-            interest: infoController.interest,
-            commentsQueryTimeout: commentsQueryTimeout,
-            commentsHasLoaded: commentsHasLoaded,
-            charactersQueryTimeout: charactersQueryTimeout,
-            charactersIsEmpty: charactersIsEmpty,
-            staffQueryTimeout: staffQueryTimeout,
-            staffIsEmpty: staffIsEmpty,
-            loadMoreComments: loadMoreComments,
-            loadCharacters: loadCharacters,
-            loadStaff: loadStaff,
-            commentsList: infoController.commentsList.toList(growable: false),
-            commentsIsLoading: commentsIsLoading,
-            onWriteReview: _openReviewEditor,
-            characterList: infoController.characterList,
-            staffList: infoController.staffList,
-            relationList: infoController.relationList,
-            relationsIsLoading: infoController.relationsIsLoading,
-            relationsQueryTimeout: infoController.relationsQueryTimeout,
-            relationsHasLoaded: infoController.relationsHasLoaded,
-            loadRelations: loadRelations,
-            isLoading: showBangumiInfoSkeleton,
-          );
-        }),
+        body: Observer(
+          builder: (context) {
+            final showBangumiInfoSkeleton = _isShowingBangumiInfoSkeleton;
+            return InfoTabView(
+              tabController: infoTabController,
+              bangumiItem: infoController.bangumiItem,
+              interest: infoController.interest,
+              commentsQueryTimeout: commentsQueryTimeout,
+              commentsHasLoaded: commentsHasLoaded,
+              charactersQueryTimeout: charactersQueryTimeout,
+              charactersIsEmpty: charactersIsEmpty,
+              staffQueryTimeout: staffQueryTimeout,
+              staffIsEmpty: staffIsEmpty,
+              loadMoreComments: loadMoreComments,
+              loadCharacters: loadCharacters,
+              loadStaff: loadStaff,
+              commentsList: infoController.commentsList.toList(growable: false),
+              commentsIsLoading: commentsIsLoading,
+              onWriteReview: _openReviewEditor,
+              characterList: infoController.characterList,
+              staffList: infoController.staffList,
+              relationList: infoController.relationList,
+              relationsIsLoading: infoController.relationsIsLoading,
+              relationsQueryTimeout: infoController.relationsQueryTimeout,
+              relationsHasLoaded: infoController.relationsHasLoaded,
+              loadRelations: loadRelations,
+              isLoading: showBangumiInfoSkeleton,
+            );
+          },
+        ),
       ),
       floatingActionButton: isLiquidGlassEnabled(context)
           ? LiquidGlassCapsuleButton(
@@ -536,19 +558,16 @@ class _InfoPageState extends State<InfoPage>
               tooltip: '开始观看',
               onPressed: _startWatching,
               label: const Text('开始观看'),
-              icon: Icon(apple
-                  ? CupertinoIcons.play_fill
-                  : Icons.play_arrow_rounded),
+              icon: Icon(
+                apple ? CupertinoIcons.play_fill : Icons.play_arrow_rounded,
+              ),
             ),
     );
   }
 }
 
 class _AppleInfoTabBar extends StatelessWidget {
-  const _AppleInfoTabBar({
-    required this.controller,
-    required this.tabs,
-  });
+  const _AppleInfoTabBar({required this.controller, required this.tabs});
 
   final TabController controller;
   final List<String> tabs;
@@ -558,45 +577,85 @@ class _AppleInfoTabBar extends StatelessWidget {
     final theme = Theme.of(context);
     final design = KazumiDesignTokens.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final textScaler = MediaQuery.textScalerOf(context);
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
-        final selected =
-            controller.index.clamp(0, tabs.length - 1).toInt();
-        final control = CupertinoSlidingSegmentedControl<int>(
-          groupValue: selected,
-          backgroundColor: design.tertiaryFill,
-          thumbColor: dark ? const Color(0xFF636366) : Colors.white,
-          padding: const EdgeInsets.all(2),
-          children: {
-            for (var i = 0; i < tabs.length; i++)
-              i: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                child: Text(
-                  tabs[i],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontSize: 13,
-                    fontWeight:
-                        i == selected ? FontWeight.w600 : FontWeight.w500,
-                    color: i == selected
-                        ? theme.colorScheme.onSurface
-                        : design.secondaryLabel,
+        final selected = controller.index.clamp(0, tabs.length - 1).toInt();
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            // Measure every label at the user's Dynamic Type size; when the
+            // equal-width segments would not fit the viewport the control
+            // falls back to a horizontally scrolling row instead of shrinking
+            // or ellipsizing its labels.
+            var widestTab = 0.0;
+            final painter = TextPainter(
+              textDirection: Directionality.of(context),
+              textScaler: textScaler,
+              maxLines: 1,
+            );
+            for (final tab in tabs) {
+              painter
+                ..text = TextSpan(
+                  text: tab,
+                  style: AppleTextStyles.footnoteMedium.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
-                ),
-              ),
-          },
-          onValueChanged: (value) {
-            if (value != null && value != controller.index) {
-              controller.animateTo(value);
+                )
+                ..layout();
+              widestTab = math.max(widestTab, painter.width);
             }
+            painter.dispose();
+            final segmentWidth = widestTab.ceilToDouble() + 32;
+            final requiredWidth = segmentWidth * tabs.length + 4;
+            final viewport = constraints.maxWidth;
+            final control = CupertinoSlidingSegmentedControl<int>(
+              groupValue: selected,
+              backgroundColor: design.tertiaryFill,
+              thumbColor: dark
+                  ? design.palette.systemGray2
+                  : design.palette.systemBackground,
+              padding: const EdgeInsets.all(2),
+              children: {
+                for (var i = 0; i < tabs.length; i++)
+                  i: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      tabs[i],
+                      maxLines: 1,
+                      softWrap: false,
+                      textScaler: textScaler,
+                      style: AppleTextStyles.footnoteMedium.copyWith(
+                        fontWeight: i == selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: i == selected
+                            ? theme.colorScheme.onSurface
+                            : design.secondaryLabel,
+                      ),
+                    ),
+                  ),
+              },
+              onValueChanged: (value) {
+                if (value != null && value != controller.index) {
+                  controller.animateTo(value);
+                }
+              },
+            );
+            final Widget sized = viewport.isFinite && requiredWidth > viewport
+                ? SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(width: requiredWidth, child: control),
+                  )
+                : SizedBox(width: viewport, child: control);
+            return ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: sized,
+            );
           },
-        );
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: SizedBox(width: double.infinity, child: control),
         );
       },
     );
@@ -604,9 +663,7 @@ class _AppleInfoTabBar extends StatelessWidget {
 }
 
 class _InfoHeaderBackground extends StatelessWidget {
-  const _InfoHeaderBackground({
-    required this.imageUrl,
-  });
+  const _InfoHeaderBackground({required this.imageUrl});
 
   static const double _downsample = 0.5;
   static const double _blurSigma = 15.0;
@@ -644,10 +701,7 @@ class _InfoHeaderBackground extends StatelessWidget {
                   return const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.white,
-                      Colors.transparent,
-                    ],
+                    colors: [Colors.white, Colors.transparent],
                     stops: [0.8, 1],
                   ).createShader(bounds);
                 },

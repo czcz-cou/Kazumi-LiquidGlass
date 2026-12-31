@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:kazumi/bean/widget/ios_motion.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/haptics.dart';
+import 'package:kazumi/utils/system_accessibility.dart';
 
 /// Variants aligned with Apple's Liquid Glass material specification:
 /// - [regular]: For navigation bars, tab bars, sheets, and text-bearing chrome.
@@ -36,8 +38,9 @@ int parseIosMajorVersion(String operatingSystemVersion) {
 /// Flutter-rendered Liquid Glass fallback is used instead.
 bool get isNativeLiquidGlassSupported {
   if (kIsWeb || !Platform.isIOS) return false;
-  final major = _cachedIosMajorVersion ??=
-      parseIosMajorVersion(Platform.operatingSystemVersion);
+  final major = _cachedIosMajorVersion ??= parseIosMajorVersion(
+    Platform.operatingSystemVersion,
+  );
   return major >= minNativeLiquidGlassIosMajorVersion;
 }
 
@@ -116,8 +119,7 @@ bool useNativeLiquidGlassViews(BuildContext context) {
 /// never for content cards, list rows, or full-screen backgrounds.
 abstract final class LiquidGlassTokens {
   static const double regularBlurSigma = 26.0;
-  static const double clearBlurSigma = 14.0;
-  static const double saturationBoost = 1.32;
+  static const double clearBlurSigma = 16.0;
 
   static const double tabBarHeight = 62.0;
   static const double tabBarHorizontalInset = 18.0;
@@ -129,43 +131,71 @@ abstract final class LiquidGlassTokens {
   static const double grabberWidth = 36.0;
   static const double grabberHeight = 5.0;
 
-  static const double specularBorderWidth = 0.75;
+  /// Hairline glass outline; Increase Contrast uses a solid 1.25 pt stroke.
+  static const double hairlineBorderWidth = 0.5;
   static const double highContrastBorderWidth = 1.25;
+
+  /// Fill opacities over the blurred backdrop.
+  static const double regularFillAlphaLight = 0.72;
+  static const double regularFillAlphaDark = 0.60;
+  static const double clearFillAlphaLight = 0.30;
+  static const double clearFillAlphaDark = 0.26;
+  static const double tintFillAlphaLight = 0.90;
+  static const double tintFillAlphaDark = 0.86;
+
+  /// Clear glass over media always carries Apple's 35% dark dimming scrim.
+  static const double clearDimAlpha = 0.35;
+
+  /// Outline opacities (neutral hairline in normal contrast, stronger stroke
+  /// in Increase Contrast).
+  static const double borderAlphaLight = 0.10;
+  static const double borderAlphaDark = 0.14;
+  static const double borderAlphaHighContrastLight = 0.55;
+  static const double borderAlphaHighContrastDark = 0.50;
+
+  /// Soft single elevation shadow; dark mode uses roughly half the light
+  /// mode's intensity (no stacked double shadows, no top specular gradient).
+  static const double shadowAlphaLight = 0.10;
+  static const double shadowAlphaDark = 0.18;
+  static const double shadowBlurRadius = 18.0;
+  static const double shadowOffsetY = 6.0;
 
   static const Duration morphDuration = Duration(milliseconds: 280);
   static const Curve morphCurve = Curves.easeOutCubic;
 
   static double blurSigmaOf(LiquidGlassVariant variant) => switch (variant) {
-        LiquidGlassVariant.regular => regularBlurSigma,
-        LiquidGlassVariant.clear => clearBlurSigma,
-      };
+    LiquidGlassVariant.regular => regularBlurSigma,
+    LiquidGlassVariant.clear => clearBlurSigma,
+  };
 
   static Color fillColorOf(
     BuildContext context, {
     required LiquidGlassVariant variant,
     Color? tint,
   }) {
-    final brightness = Theme.of(context).brightness;
-    final isDark = brightness == Brightness.dark;
+    final palette = KazumiDesignTokens.of(context).palette;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (tint != null) {
-      return tint.withValues(alpha: isDark ? 0.86 : 0.90);
+      return tint.withValues(
+        alpha: isDark ? tintFillAlphaDark : tintFillAlphaLight,
+      );
     }
     return switch (variant) {
-      LiquidGlassVariant.regular => isDark
-          ? const Color(0xFF1C1C1E).withValues(alpha: 0.68)
-          : const Color(0xFFFFFFFF).withValues(alpha: 0.72),
-      LiquidGlassVariant.clear => isDark
-          ? const Color(0xFF141416).withValues(alpha: 0.36)
-          : const Color(0xFFFFFFFF).withValues(alpha: 0.32),
+      LiquidGlassVariant.regular =>
+        palette.secondarySystemGroupedBackground.withValues(
+          alpha: isDark ? regularFillAlphaDark : regularFillAlphaLight,
+        ),
+      LiquidGlassVariant.clear =>
+        palette.systemBackground.withValues(
+          alpha: isDark ? clearFillAlphaDark : clearFillAlphaLight,
+        ),
     };
   }
 
-  static Color opaqueFallbackOf(
-    BuildContext context, {
-    Color? tint,
-  }) {
+  static Color opaqueFallbackOf(BuildContext context, {Color? tint}) {
     if (tint != null) return tint;
-    return Theme.of(context).colorScheme.surfaceContainerHigh;
+    return KazumiDesignTokens.of(context).palette
+        .secondarySystemGroupedBackground;
   }
 
   static Color borderColorOf(
@@ -175,29 +205,16 @@ abstract final class LiquidGlassTokens {
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     if (tint != null) {
-      return Colors.white.withValues(alpha: highContrast ? 0.6 : 0.28);
+      return Colors.white.withValues(alpha: highContrast ? 0.60 : 0.22);
     }
     if (highContrast) {
       return isDark
-          ? Colors.white.withValues(alpha: 0.48)
-          : Colors.black.withValues(alpha: 0.32);
+          ? Colors.white.withValues(alpha: borderAlphaHighContrastDark)
+          : Colors.black.withValues(alpha: borderAlphaHighContrastLight);
     }
     return isDark
-        ? Colors.white.withValues(alpha: 0.18)
-        : Colors.white.withValues(alpha: 0.78);
-  }
-
-  static ColorFilter saturationFilter(double saturation) {
-    final inv = 1.0 - saturation;
-    final r = 0.2126 * inv;
-    final g = 0.7152 * inv;
-    final b = 0.0722 * inv;
-    return ColorFilter.matrix(<double>[
-      r + saturation, g, b, 0, 0,
-      r, g + saturation, b, 0, 0,
-      r, g, b + saturation, 0, 0,
-      0, 0, 0, 1, 0,
-    ]);
+        ? Colors.white.withValues(alpha: borderAlphaDark)
+        : Colors.black.withValues(alpha: borderAlphaLight);
   }
 }
 
@@ -248,13 +265,22 @@ class LiquidGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final highContrast = MediaQuery.highContrastOf(context);
+    final reduceTransparency =
+        SystemAccessibilityScope.reduceTransparencyOf(context);
+    final opaque = highContrast || reduceTransparency;
     final effectiveRadius = shape == BoxShape.circle
         ? null
         : (borderRadius ?? BorderRadius.circular(24));
 
-    if (useNative && !highContrast && useNativeLiquidGlassViews(context)) {
-      final paddedChild =
-          padding != null ? Padding(padding: padding!, child: child) : child;
+    // Native UIGlassEffect is intentionally reserved for the persistent
+    // LiquidGlassTabBar (UiKitView `kazumi/native_tab_bar`). Floating controls
+    // always render in the Flutter scene (`useNative: false`) so route
+    // transitions never composite several UIKit platform views and regress
+    // the search-transition animation.
+    if (useNative && !opaque && useNativeLiquidGlassViews(context)) {
+      final paddedChild = padding != null
+          ? Padding(padding: padding!, child: child)
+          : child;
       final tl = effectiveRadius?.topLeft.x ?? 24.0;
       final tr = effectiveRadius?.topRight.x ?? 24.0;
       final bl = effectiveRadius?.bottomLeft.x ?? 24.0;
@@ -277,7 +303,7 @@ class LiquidGlassSurface extends StatelessWidget {
               ),
             ),
           ),
-          if (dimBrightBackground && variant == LiquidGlassVariant.clear)
+          if (variant == LiquidGlassVariant.clear)
             Positioned.fill(
               child: IgnorePointer(
                 child: DecoratedBox(
@@ -301,6 +327,7 @@ class LiquidGlassSurface extends StatelessWidget {
 
     return _buildFallbackGlass(
       context,
+      opaque: opaque,
       highContrast: highContrast,
       effectiveRadius: effectiveRadius,
     );
@@ -308,6 +335,7 @@ class LiquidGlassSurface extends StatelessWidget {
 
   Widget _buildFallbackGlass(
     BuildContext context, {
+    required bool opaque,
     required bool highContrast,
     required BorderRadius? effectiveRadius,
   }) {
@@ -317,87 +345,53 @@ class LiquidGlassSurface extends StatelessWidget {
       highContrast: highContrast,
       tint: tint,
     );
-    final fillColor = highContrast
+    final fillColor = opaque
         ? LiquidGlassTokens.opaqueFallbackOf(context, tint: tint)
-        : LiquidGlassTokens.fillColorOf(
-            context,
-            variant: variant,
-            tint: tint,
-          );
+        : LiquidGlassTokens.fillColorOf(context, variant: variant, tint: tint);
 
-    final shadows = !showShadow || highContrast
+    final shadows = !showShadow || opaque
         ? null
         : <BoxShadow>[
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.34 : 0.12),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.05),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
+              color: Colors.black.withValues(
+                alpha: isDark
+                    ? LiquidGlassTokens.shadowAlphaDark
+                    : LiquidGlassTokens.shadowAlphaLight,
+              ),
+              blurRadius: LiquidGlassTokens.shadowBlurRadius,
+              offset: const Offset(0, LiquidGlassTokens.shadowOffsetY),
             ),
           ];
-
-    final specularGradient = highContrast || tint != null
-        ? null
-        : LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.white.withValues(alpha: isDark ? 0.12 : 0.36),
-              Colors.white.withValues(alpha: 0.0),
-            ],
-            stops: const [0.0, 0.45],
-          );
 
     final innerContent = DecoratedBox(
       decoration: BoxDecoration(
         shape: shape,
         borderRadius: effectiveRadius,
-        color: specularGradient == null ? fillColor : null,
-        gradient: specularGradient == null
-            ? null
-            : LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color.alphaBlend(
-                    specularGradient.colors.first,
-                    fillColor,
-                  ),
-                  fillColor,
-                ],
-                stops: const [0.0, 0.55],
-              ),
+        color: fillColor,
         border: showBorder
             ? Border.all(
                 color: borderColor,
                 width: highContrast
                     ? LiquidGlassTokens.highContrastBorderWidth
-                    : LiquidGlassTokens.specularBorderWidth,
+                    : LiquidGlassTokens.hairlineBorderWidth,
               )
             : null,
       ),
       child: padding != null ? Padding(padding: padding!, child: child) : child,
     );
 
-    final clippedBody = highContrast
+    final clippedBody = opaque
         ? innerContent
         : BackdropFilter(
-            filter: ImageFilter.compose(
-              outer: LiquidGlassTokens.saturationFilter(
-                LiquidGlassTokens.saturationBoost,
-              ),
-              inner: ImageFilter.blur(
-                sigmaX: LiquidGlassTokens.blurSigmaOf(variant),
-                sigmaY: LiquidGlassTokens.blurSigmaOf(variant),
-              ),
+            filter: ImageFilter.blur(
+              sigmaX: LiquidGlassTokens.blurSigmaOf(variant),
+              sigmaY: LiquidGlassTokens.blurSigmaOf(variant),
             ),
-            child: dimBrightBackground && variant == LiquidGlassVariant.clear
+            child: variant == LiquidGlassVariant.clear
                 ? ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.35),
+                    color: Colors.black.withValues(
+                      alpha: LiquidGlassTokens.clearDimAlpha,
+                    ),
                     child: innerContent,
                   )
                 : innerContent,
@@ -405,10 +399,7 @@ class LiquidGlassSurface extends StatelessWidget {
 
     final clipped = shape == BoxShape.circle
         ? ClipOval(child: clippedBody)
-        : ClipRRect(
-            borderRadius: effectiveRadius!,
-            child: clippedBody,
-          );
+        : ClipRRect(borderRadius: effectiveRadius!, child: clippedBody);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -555,8 +546,9 @@ class LiquidGlassTabBar extends StatefulWidget {
   /// scrolling lists pass underneath the floating bar yet clear it at rest.
   static double totalHeightFor(BuildContext context) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final bottomMargin =
-        safeBottom > 0 ? (safeBottom * 0.55).clamp(12.0, 26.0) : 12.0;
+    final bottomMargin = safeBottom > 0
+        ? (safeBottom * 0.55).clamp(12.0, 26.0)
+        : 12.0;
     return LiquidGlassTokens.tabBarHeight +
         bottomMargin +
         LiquidGlassTokens.tabBarBottomGap;
@@ -612,10 +604,7 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
     if (_lastIsDark == isDark && _lastTint == tint) return;
     _lastIsDark = isDark;
     _lastTint = tint;
-    ch.invokeMethod<void>('setStyle', {
-      'isDark': isDark,
-      'tint': tint,
-    });
+    ch.invokeMethod<void>('setStyle', {'isDark': isDark, 'tint': tint});
   }
 
   Future<void> _fetchIntrinsicHeight() async {
@@ -645,7 +634,8 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
     final isDark = theme.brightness == Brightness.dark;
     final tint = theme.colorScheme.primary.toARGB32();
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final baseHeight = _nativeHeight ?? (62.0 + (safeBottom > 0 ? safeBottom : 12.0));
+    final baseHeight =
+        _nativeHeight ?? (62.0 + (safeBottom > 0 ? safeBottom : 12.0));
     // Extra transparent headroom above UITabBar so the iOS 26/27 interactive
     // liquid magnifying lens never clips vertically during drag/press.
     final containerHeight =
@@ -653,7 +643,9 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
 
     final creationParams = <String, dynamic>{
       'labels': widget.items.map((e) => e.label).toList(),
-      'sfSymbols': widget.items.map((e) => e.sfSymbol ?? 'circle.fill').toList(),
+      'sfSymbols': widget.items
+          .map((e) => e.sfSymbol ?? 'circle.fill')
+          .toList(),
       'selectedIndex': widget.selectedIndex,
       'isDark': isDark,
       'tint': tint,
@@ -702,8 +694,9 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
     final isDark = theme.brightness == Brightness.dark;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final bottomMargin =
-        safeBottom > 0 ? (safeBottom * 0.5).clamp(8.0, 20.0) : 12.0;
+    final bottomMargin = safeBottom > 0
+        ? (safeBottom * 0.5).clamp(8.0, 20.0)
+        : 12.0;
 
     final activePillColor = isDark
         ? Colors.white.withValues(alpha: 0.14)
@@ -740,8 +733,9 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final itemCount = widget.items.length;
-                  final slotWidth =
-                      itemCount > 0 ? constraints.maxWidth / itemCount : 0.0;
+                  final slotWidth = itemCount > 0
+                      ? constraints.maxWidth / itemCount
+                      : 0.0;
                   final duration = disableAnimations
                       ? Duration.zero
                       : LiquidGlassTokens.morphDuration;
@@ -752,7 +746,8 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
                         AnimatedPositioned(
                           duration: duration,
                           curve: LiquidGlassTokens.morphCurve,
-                          left: widget.selectedIndex.clamp(0, itemCount - 1) *
+                          left:
+                              widget.selectedIndex.clamp(0, itemCount - 1) *
                               slotWidth,
                           top: 0,
                           bottom: 0,
@@ -850,11 +845,11 @@ class _LiquidGlassTabSlot extends StatelessWidget {
                   item.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  textScaler:
-                      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.15,
+                  // HIG Tab bars: tab labels keep their fixed 11 pt caption
+                  // size and do not grow with Dynamic Type; the icon and
+                  // selection state carry the accessibility signal instead.
+                  textScaler: TextScaler.noScaling,
+                  style: AppleTextStyles.caption2.copyWith(
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: color,
                   ),
@@ -916,6 +911,7 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
     this.label,
     this.tooltip,
     this.prominent = false,
+    this.variant = LiquidGlassVariant.regular,
     this.width,
     this.height,
     this.iconSize,
@@ -926,9 +922,14 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
   final String? label;
   final String? tooltip;
 
-  /// When true, tints the glass with `colorScheme.primary` (limit to 1–2
-  /// prominent controls per screen).
+  /// When true, tints the glass with `colorScheme.primary`. HIG Color: at most
+  /// one colored primary control per screen (currently the detail page's
+  /// "开始观看" action).
   final bool prominent;
+
+  /// `clear` is reserved for controls floating over cover art/media; it
+  /// automatically carries a 35% dark dimming scrim inside the surface.
+  final LiquidGlassVariant variant;
 
   final double? width;
   final double? height;
@@ -936,46 +937,80 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
 
   static const double _horizontalPadding = 14;
   static const double _iconGap = 7;
-  static const TextStyle _labelStyle = TextStyle(
-    fontSize: 16,
-    height: 1.1,
-    fontWeight: FontWeight.w600,
-  );
+  static const double _verticalPadding = 8;
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final screenLimit = MediaQuery.sizeOf(context).width - 16;
+        final availableWidth = constraints.hasBoundedWidth
+            ? math.min(screenLimit, constraints.maxWidth)
+            : screenLimit;
+        return _buildButton(context, availableWidth);
+      },
+    );
+  }
+
+  Widget _buildButton(BuildContext context, double availableWidth) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isCircular = label == null || label!.isEmpty;
     final tint = prominent ? colors.primary : null;
     final foreground = prominent ? colors.onPrimary : colors.onSurface;
-    final visualHeight = height ?? (isCircular ? 44.0 : 50.0);
-    final screenWidth = MediaQuery.sizeOf(context).width;
+    final baseHeight = height ?? (isCircular ? 44.0 : 50.0);
     final effectiveIconSize = iconSize ?? (isCircular ? 18.0 : 16.0);
-    final textScaler =
-        MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.35);
-    final maxWidth = math.max(visualHeight, screenWidth - 16);
+    // Full Dynamic Type scaling: the pill grows and its label wraps onto
+    // additional lines instead of being clamped and ellipsized.
+    final textScaler = MediaQuery.textScalerOf(context);
+    final labelStyle = AppleTextStyles.callout.copyWith(
+      fontWeight: FontWeight.w600,
+    );
+    final maxWidth = math.max(baseHeight, availableWidth);
 
     // Measure the real label instead of estimating from character count so
-    // Latin labels get a snug pill while long CJK labels still fit and clamp.
-    double naturalWidth;
+    // Latin labels get a snug pill while long CJK labels wrap cleanly.
+    final double visualWidth;
+    final double visualHeight;
     if (isCircular) {
-      naturalWidth = visualHeight;
+      visualWidth = width != null
+          ? math.min(width!, availableWidth)
+          : baseHeight;
+      visualHeight = baseHeight;
     } else {
-      final painter = TextPainter(
-        text: TextSpan(text: label, style: _labelStyle),
+      final chrome = _horizontalPadding * 2 + effectiveIconSize + _iconGap;
+      final singleLine = TextPainter(
+        text: TextSpan(text: label, style: labelStyle),
         maxLines: 1,
         textDirection: Directionality.of(context),
         textScaler: textScaler,
       )..layout();
-      naturalWidth = _horizontalPadding * 2 +
-          effectiveIconSize +
-          _iconGap +
-          painter.width.ceilToDouble();
+      final singleWidth = chrome + singleLine.width.ceilToDouble();
+      final preferredWidth = width != null
+          ? math.max(width!, singleWidth)
+          : math.max(singleWidth, baseHeight);
+      if (preferredWidth <= maxWidth) {
+        visualWidth = preferredWidth;
+        visualHeight = math.max(
+          baseHeight,
+          singleLine.height + _verticalPadding * 2,
+        );
+      } else {
+        // The label no longer fits on one line at the current text size:
+        // use the available width and let the height follow the wrapped text.
+        visualWidth = maxWidth;
+        final labelWidth = math.max(1.0, maxWidth - chrome);
+        final wrapped = TextPainter(
+          text: TextSpan(text: label, style: labelStyle),
+          textDirection: Directionality.of(context),
+          textScaler: textScaler,
+        )..layout(maxWidth: labelWidth);
+        visualHeight = math.max(
+          baseHeight,
+          wrapped.height + _verticalPadding * 2,
+        );
+      }
     }
-    final visualWidth = width != null
-        ? math.min(width!, screenWidth - 16)
-        : math.min(math.max(naturalWidth, visualHeight), maxWidth);
     // Visual height can be as small as 40 pt (compact toolbar buttons), but
     // the tappable surface always stays at Apple's 44 pt minimum.
     const minTarget = LiquidGlassTokens.minTouchTarget;
@@ -987,7 +1022,7 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
       height: visualHeight,
       child: LiquidGlassSurface(
         useNative: false,
-        variant: LiquidGlassVariant.regular,
+        variant: variant,
         shape: isCircular ? BoxShape.circle : BoxShape.rectangle,
         capsule: true,
         borderRadius: isCircular
@@ -1009,11 +1044,10 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
                   Flexible(
                     child: Text(
                       label!,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      softWrap: true,
                       textScaler: textScaler,
-                      style: _labelStyle.copyWith(color: foreground),
+                      style: labelStyle.copyWith(color: foreground),
                     ),
                   ),
                 ],
@@ -1052,30 +1086,124 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
   }
 }
 
-/// Soft top scroll-edge fade matching iOS 26/27 `scrollEdgeEffectStyle(.soft)`.
-/// Avoids painting a flat frosted rectangle behind the navigation bar so
-/// circular Liquid Glass controls float freely over scrolling content.
-class LiquidGlassBarBackground extends StatelessWidget {
-  const LiquidGlassBarBackground({super.key});
+/// Unified Apple navigation-bar background.
+///
+/// * At rest it is fully transparent, so content scrolls under a clear bar.
+/// * Once content scrolls beneath the bar (`scrolledUnder`) it switches to the
+///   regular glass material: 26 pt backdrop blur with a 72% (light) / 60%
+///   (dark) `secondarySystemGroupedBackground` fill and a 0.5 pt hairline
+///   separator along the bottom edge.
+/// * When Reduce Transparency or Increase Contrast is enabled it becomes fully
+///   opaque `systemBackground` with no blur and no shadow; Increase Contrast
+///   uses a 1.25 pt separator line.
+///
+/// Scroll state is read from the enclosing [Scaffold]'s
+/// [ScrollNotificationObserver] using the same predicate as [AppBar], so the
+/// background stays in sync with the bar's `scrolledUnder` state without
+/// threading controllers through every page. Non-Apple platforms never build
+/// this widget (their top bars keep the original Material chrome).
+class KazumiNavBarBackground extends StatefulWidget {
+  const KazumiNavBarBackground({
+    super.key,
+    this.notificationPredicate = defaultScrollNotificationPredicate,
+  });
+
+  final ScrollNotificationPredicate notificationPredicate;
+
+  @override
+  State<KazumiNavBarBackground> createState() => _KazumiNavBarBackgroundState();
+}
+
+class _KazumiNavBarBackgroundState extends State<KazumiNavBarBackground> {
+  ScrollNotificationObserverState? _observer;
+  bool _scrolledUnder = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _observer?.removeListener(_handleScrollNotification);
+    _observer = ScrollNotificationObserver.maybeOf(context);
+    _observer?.addListener(_handleScrollNotification);
+  }
+
+  @override
+  void dispose() {
+    _observer?.removeListener(_handleScrollNotification);
+    _observer = null;
+    super.dispose();
+  }
+
+  void _handleScrollNotification(ScrollNotification notification) {
+    if (notification is! ScrollUpdateNotification ||
+        !widget.notificationPredicate(notification)) {
+      return;
+    }
+    final metrics = notification.metrics;
+    bool next = _scrolledUnder;
+    switch (metrics.axisDirection) {
+      case AxisDirection.up:
+        next = metrics.extentAfter > 0;
+      case AxisDirection.down:
+        next = metrics.extentBefore > 0;
+      case AxisDirection.left:
+      case AxisDirection.right:
+        break;
+    }
+    if (next != _scrolledUnder && mounted) {
+      setState(() => _scrolledUnder = next);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
-    return IgnorePointer(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              bg.withValues(alpha: 0.92),
-              bg.withValues(alpha: 0.62),
-              bg.withValues(alpha: 0.0),
-            ],
-            stops: const [0.0, 0.62, 1.0],
+    if (!_scrolledUnder) return const SizedBox.expand();
+    final theme = Theme.of(context);
+    final design = KazumiDesignTokens.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final reduceTransparency =
+        SystemAccessibilityScope.reduceTransparencyOf(context);
+
+    if (highContrast || reduceTransparency) {
+      return ColoredBox(
+        color: design.palette.systemBackground,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(
+            height: highContrast
+                ? LiquidGlassTokens.highContrastBorderWidth
+                : LiquidGlassTokens.hairlineBorderWidth,
+            width: double.infinity,
+            child: ColoredBox(color: design.palette.separator),
           ),
         ),
-        child: const SizedBox.expand(),
+      );
+    }
+
+    final fill = design.palette.secondarySystemGroupedBackground.withValues(
+      alpha: dark
+          ? LiquidGlassTokens.regularFillAlphaDark
+          : LiquidGlassTokens.regularFillAlphaLight,
+    );
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: LiquidGlassTokens.regularBlurSigma,
+          sigmaY: LiquidGlassTokens.regularBlurSigma,
+        ),
+        child: ColoredBox(
+          color: fill,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(
+              height: LiquidGlassTokens.hairlineBorderWidth,
+              width: double.infinity,
+              child: ColoredBox(
+                color: design.palette.separator.withValues(alpha: 0.5),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

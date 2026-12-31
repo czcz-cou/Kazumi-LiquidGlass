@@ -178,6 +178,7 @@ class _InfoActionsMenuState extends State<InfoActionsMenu> {
         return LiquidGlassCapsuleButton(
           tooltip: '更多操作',
           icon: CupertinoIcons.ellipsis,
+          variant: LiquidGlassVariant.clear,
           width: 40,
           height: 40,
           iconSize: 20,
