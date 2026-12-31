@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -74,7 +73,6 @@ class SysAppBar extends StatelessWidget implements PreferredSizeWidget {
                       tooltip: '返回',
                       onPressed: () => Navigator.maybePop(context),
                       icon: Icons.arrow_back_ios_new_rounded,
-                      sfSymbol: 'chevron.backward',
                       width: 40,
                       height: 40,
                       iconSize: 17,
@@ -107,7 +105,7 @@ class SysAppBar extends StatelessWidget implements PreferredSizeWidget {
                 child: title!,
               )
             : null,
-        centerTitle: Platform.isIOS,
+        centerTitle: usesAppleDesign(context),
         actions: appBarActions.map((action) {
           return EmbeddedNativeControlArea(
             requireOffset: needTopOffset,

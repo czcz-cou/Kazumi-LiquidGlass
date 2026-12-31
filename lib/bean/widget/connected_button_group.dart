@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'package:kazumi/bean/widget/expressive_motion.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/haptics.dart';
 
 // Compose Material 3 connected button group tokens, small size.
 const double _height = 40;
@@ -141,7 +141,13 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
     );
   }
 
-  Widget _slot(BuildContext context, ButtonSegment<T> segment, int index) {
+  Widget _slot(
+    BuildContext context,
+    ButtonSegment<T> segment,
+    int index, {
+    required double visualHeight,
+    ShapeDecoration? thumbDecoration,
+  }) {
     final theme = Theme.of(context);
     final design = KazumiDesignTokens.of(context);
     final isSelected = index == segments.indexWhere((s) => s.value == selected);
@@ -152,9 +158,44 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
             ? theme.colorScheme.onSurface
             : design.secondaryLabel;
     void activate() {
-      HapticFeedback.selectionClick();
+      KazumiHaptics.play(KazumiHaptic.selection);
       onSelected!(segment.value);
     }
+
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: _label(
+        context,
+        segment,
+        isSelected: isSelected,
+        color: color,
+      ),
+    );
+    // Compact segments keep their 32 pt visual pill while the semantic and
+    // pointer target always spans Apple's 44 pt minimum.
+    Widget visual = thumbDecoration == null
+        ? content
+        : ConstrainedBox(
+            constraints: BoxConstraints(minHeight: visualHeight, minWidth: 44),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: thumbDecoration,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: visualHeight,
+                    minWidth: 44,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: content,
+                  ),
+                ),
+              ),
+            ),
+          );
 
     final button = Semantics(
       button: true,
@@ -177,17 +218,11 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: enabled ? activate : null,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 32, minWidth: 44),
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
               child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: _label(
-                    context,
-                    segment,
-                    isSelected: isSelected,
-                    color: color,
-                  ),
-                ),
+                widthFactor: 1,
+                heightFactor: 1,
+                child: visual,
               ),
             ),
           ),
@@ -208,6 +243,11 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
       36.0,
       MediaQuery.textScalerOf(context).scale(13) + 20.0,
     );
+    // Visual track height is `height` (≥ 36); the touch target is always at
+    // least 44 pt tall and is centered on the track.
+    final targetHeight = math.max(height, 44.0);
+    final verticalInset = (targetHeight - height) / 2;
+    final visualHeight = height - _gutter * 2;
     final track = design.tertiaryFill;
     final thumbColor = theme.brightness == Brightness.dark
         ? const Color(0xFF636366)
@@ -230,22 +270,40 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
     if (!expanded) {
       return Opacity(
         opacity: enabled ? 1 : 0.55,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(color: track, shape: trackShape),
-          child: Padding(
-            padding: const EdgeInsets.all(_gutter),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (index, segment) in segments.indexed)
-                  index == selectedIndex
-                      ? DecoratedBox(
-                          decoration: thumbDecoration,
-                          child: _slot(context, segment, index),
-                        )
-                      : _slot(context, segment, index),
-              ],
-            ),
+        child: SizedBox(
+          height: targetHeight,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: verticalInset,
+                bottom: verticalInset,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(color: track, shape: trackShape),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _gutter),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (index, segment) in segments.indexed)
+                      _slot(
+                        context,
+                        segment,
+                        index,
+                        visualHeight: visualHeight,
+                        thumbDecoration: index == selectedIndex
+                            ? thumbDecoration
+                            : null,
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -254,41 +312,64 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
     return Opacity(
       opacity: enabled ? 1 : 0.55,
       child: SizedBox(
-        height: height,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(color: track, shape: trackShape),
-          child: Padding(
-            padding: const EdgeInsets.all(_gutter),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final count = segments.length;
-                final slotWidth = count == 0 ? 0.0 : constraints.maxWidth / count;
-                final hasSelection =
-                    selectedIndex >= 0 && selectedIndex < count;
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (hasSelection)
-                      AnimatedPositioned(
-                        duration: duration,
-                        curve: Curves.easeOutCubic,
-                        left: selectedIndex * slotWidth,
-                        top: 0,
-                        bottom: 0,
-                        width: slotWidth,
-                        child: DecoratedBox(decoration: thumbDecoration),
-                      ),
-                    Row(
-                      children: [
-                        for (final (index, segment) in segments.indexed)
-                          Expanded(child: _slot(context, segment, index)),
-                      ],
+        height: targetHeight,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: verticalInset,
+              bottom: verticalInset,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(color: track, shape: trackShape),
+                  child: Padding(
+                    padding: const EdgeInsets.all(_gutter),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final count = segments.length;
+                        final slotWidth =
+                            count == 0 ? 0.0 : constraints.maxWidth / count;
+                        final hasSelection =
+                            selectedIndex >= 0 && selectedIndex < count;
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (hasSelection)
+                              AnimatedPositioned(
+                                duration: duration,
+                                curve: Curves.easeOutCubic,
+                                left: selectedIndex * slotWidth,
+                                top: 0,
+                                bottom: 0,
+                                width: slotWidth,
+                                child: DecoratedBox(decoration: thumbDecoration),
+                              ),
+                          ],
+                        );
+                      },
                     ),
-                  ],
-                );
-              },
+                  ),
+                ),
+              ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _gutter),
+              child: Row(
+                children: [
+                  for (final (index, segment) in segments.indexed)
+                    Expanded(
+                      child: _slot(
+                        context,
+                        segment,
+                        index,
+                        visualHeight: visualHeight,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

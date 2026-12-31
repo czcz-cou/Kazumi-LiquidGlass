@@ -285,6 +285,10 @@ class _SkipRulesDialog extends StatelessWidget {
             : Icons.warning_amber_rounded,
         title: '暂不添加规则？',
         message: '没有规则时无法搜索和播放番剧。之后也可以在「设置 → 规则」中添加。',
+        // Material keeps the wide first-run dialog; Apple keeps the compact card.
+        constraints: usesAppleDesign(context)
+            ? null
+            : const BoxConstraints(maxWidth: 560),
         actions: [
           KazumiAlertAction(
             label: '仍然继续',
@@ -293,6 +297,7 @@ class _SkipRulesDialog extends StatelessWidget {
           KazumiAlertAction(
             label: '返回添加',
             isDefault: true,
+            autofocus: true,
             onPressed: () => Navigator.of(context).pop(false),
           ),
         ],

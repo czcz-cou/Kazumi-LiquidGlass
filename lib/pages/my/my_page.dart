@@ -99,7 +99,6 @@ class _MyPageState extends State<MyPage> {
                               child: LiquidGlassCapsuleButton(
                                 tooltip: '设置',
                                 icon: Icons.settings_rounded,
-                                sfSymbol: 'gearshape',
                                 width: 40,
                                 height: 40,
                                 iconSize: 17,
@@ -163,7 +162,6 @@ class _MyPageState extends State<MyPage> {
                     child: LiquidGlassCapsuleButton(
                       tooltip: '设置',
                       icon: Icons.settings_rounded,
-                      sfSymbol: 'gearshape',
                       width: 40,
                       height: 40,
                       iconSize: 17,

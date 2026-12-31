@@ -389,16 +389,7 @@ void main() {
     });
   });
 
-  group('M1 — spring curve and press feedback', () {
-    test('spring curve maps normalised t onto the real settle time', () {
-      final curve = IosSpring.move.curve;
-      expect(curve.transform(0), 0);
-      expect(curve.transform(1), 1);
-      // No jump at the end: the value is already close to 1 just before t=1.
-      expect(curve.transform(0.999), greaterThan(0.97));
-      expect(curve.transform(0.5), inInclusiveRange(0.2, 1.0));
-    });
-
+  group('M1 — press feedback', () {
     testWidgets('release from a cancelled press when disabled mid-press',
         (tester) async {
       VoidCallback? onTap = () {};

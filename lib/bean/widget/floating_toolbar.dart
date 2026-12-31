@@ -45,7 +45,10 @@ class _FloatingToolbar extends StatelessWidget {
     );
 
     if (liquidGlass) {
+      // Toolbars slide and fade with their content; render the glass in the
+      // Flutter scene so no UiKitView is composited during those animations.
       return LiquidGlassSurface(
+        useNative: false,
         variant: LiquidGlassVariant.regular,
         capsule: true,
         borderRadius: BorderRadius.circular(32),

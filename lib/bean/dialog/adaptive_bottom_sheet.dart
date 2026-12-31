@@ -2,10 +2,10 @@
 // Copyright (c) 2026 Mudit Purohit. See licenses/m3e_core.txt.
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/widget/liquid_glass.dart';
+import 'package:kazumi/utils/apple_design.dart';
 
 BoxConstraints _adaptiveBottomSheetConstraints(
   BuildContext context, {
@@ -40,14 +40,16 @@ const AnimationStyle _materialSheetAnimationStyle = AnimationStyle(
   reverseCurve: Easing.legacyDecelerate,
 );
 
-/// The route owns the entire sheet transition. On iOS it uses a critically
-/// damped, fast-settling ease without overshoot; adding a second entrance
-/// spring inside the sheet made the surface fight the route and stutter.
+/// The route owns the entire sheet transition. On Apple touch platforms
+/// (iOS / iPadOS) it uses a critically damped, fast-settling ease without
+/// overshoot; adding a second entrance spring inside the sheet made the
+/// surface fight the route and stutter. macOS shares the Apple theme but
+/// keeps the pointer-oriented Material sheet animation.
 AnimationStyle _sheetAnimationStyle(BuildContext context) {
   if (MediaQuery.disableAnimationsOf(context)) {
     return AnimationStyle.noAnimation;
   }
-  if (defaultTargetPlatform == TargetPlatform.iOS) {
+  if (usesAppleTouchUI(context)) {
     return const AnimationStyle(
       duration: Duration(milliseconds: 380),
       reverseDuration: Duration(milliseconds: 260),
@@ -182,7 +184,10 @@ class _MaterialSheetSurface extends StatelessWidget {
     );
 
     if (liquidGlass) {
+      // Modal sheets animate in/out; keep them in the Flutter scene instead of
+      // compositing a hybrid UiKitView through the 380 ms route animation.
       return LiquidGlassSurface(
+        useNative: false,
         variant: LiquidGlassVariant.regular,
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(LiquidGlassTokens.sheetTopRadius),

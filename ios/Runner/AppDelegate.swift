@@ -86,13 +86,24 @@ import app_links
             binaryMessenger: messenger
         )
         hapticsChannel.setMethodCallHandler { (call: FlutterMethodCall, result: @escaping FlutterResult) in
-            guard call.method == "play", let name = call.arguments as? String else {
+            switch call.method {
+            case "play":
+                guard let name = call.arguments as? String else {
+                    result(nil)
+                    return
+                }
+                KazumiHaptics.play(name)
+                result(nil)
+            case "prepare":
+                KazumiHaptics.prepare()
+                result(nil)
+            default:
                 result(FlutterMethodNotImplemented)
-                return
             }
-            KazumiHaptics.play(name)
-            result(nil)
         }
+        // Warm the cached generators as soon as the engine is up so the first
+        // tap does not pay the Taptic Engine spin-up delay.
+        KazumiHaptics.prepare()
     }
 
     // TODO: ADD VLC SUPPORT
@@ -162,6 +173,9 @@ private enum KazumiHaptics {
         default:
             break
         }
+        // Re-arm the Taptic Engine right after firing (Apple's recommended
+        // pattern for consecutive feedback).
+        prepare()
     }
 }
 
@@ -268,16 +282,11 @@ private final class NativeLiquidGlassTabBarPlatformView: NSObject, FlutterPlatfo
         if let tint = tint {
             bar.tintColor = tint
         }
-        // On iOS 26+, leave standardAppearance untouched so UIKit renders the
-        // authentic floating Liquid Glass capsule, refraction, and drag lens.
-        if #unavailable(iOS 26.0) {
-            let appearance = UITabBarAppearance()
-            appearance.configureWithDefaultBackground()
-            bar.standardAppearance = appearance
-            if #available(iOS 15.0, *) {
-                bar.scrollEdgeAppearance = appearance
-            }
-        }
+        // Leave standardAppearance untouched so UIKit renders its authentic
+        // floating Liquid Glass capsule, refraction and drag lens. Dart only
+        // creates this native tab bar on iOS 26+; on older systems the Flutter
+        // Liquid Glass fallback is used instead, and we deliberately avoid
+        // installing a legacy opaque UITabBarAppearance fallback here.
 
         bar.items = Self.buildItems(labels: labels, symbols: symbols)
         if let items = bar.items, selectedIndex >= 0, selectedIndex < items.count {
@@ -420,6 +429,7 @@ private final class NativeGlassBackdropUIView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         effectView.frame = bounds
+        updateFallbackMask()
         guard !isMounted else { return }
         if isEffectRenderable {
             installEffect()
@@ -498,12 +508,83 @@ private final class NativeGlassBackdropUIView: UIView {
         }
         #endif
 
-        // Fallback on iOS < 26
+        // Fallback on iOS < 26. Dart gates native glass views to iOS 26+, so
+        // this is a safety net only; it still honours the four independent
+        // corner radii requested by the Flutter side (e.g. a bottom sheet with
+        // rounded top corners and square bottom corners).
         effectView.effect = UIBlurEffect(style: isDarkMode ? .systemChromeMaterialDark : .systemChromeMaterialLight)
-        effectView.layer.cornerRadius = isCapsule ? bounds.height / 2 : topLeftRadius
         effectView.layer.cornerCurve = .continuous
-        effectView.clipsToBounds = true
+        if isCapsule {
+            effectView.layer.mask = nil
+            effectView.layer.cornerRadius = min(bounds.width, bounds.height) / 2
+            effectView.clipsToBounds = true
+            return
+        }
+        let radii = [topLeftRadius, topRightRadius, bottomLeftRadius, bottomRightRadius]
+        let uniform = radii.allSatisfy { abs($0 - radii[0]) < 0.01 }
+        if uniform {
+            effectView.layer.mask = nil
+            effectView.layer.cornerRadius = radii[0]
+            effectView.clipsToBounds = true
+        } else {
+            effectView.layer.cornerRadius = 0
+            effectView.clipsToBounds = false
+            let maskLayer = CAShapeLayer()
+            maskLayer.frame = effectView.bounds
+            maskLayer.path = kazumiRoundedRectPath(
+                in: effectView.bounds,
+                topLeft: topLeftRadius,
+                topRight: topRightRadius,
+                bottomLeft: bottomLeftRadius,
+                bottomRight: bottomRightRadius
+            )
+            effectView.layer.mask = maskLayer
+        }
     }
+
+    /// Recomputes the iOS < 26 corner mask after a bounds change.
+    fileprivate func updateFallbackMask() {
+        guard let maskLayer = effectView.layer.mask as? CAShapeLayer else { return }
+        maskLayer.frame = effectView.bounds
+        maskLayer.path = kazumiRoundedRectPath(
+            in: effectView.bounds,
+            topLeft: topLeftRadius,
+            topRight: topRightRadius,
+            bottomLeft: bottomLeftRadius,
+            bottomRight: bottomRightRadius
+        )
+    }
+}
+
+/// Rounded rectangle path with independent corner radii (works on every iOS
+/// version, unlike `CALayer.cornerRadius` which only supports uniform corners).
+private func kazumiRoundedRectPath(
+    in rect: CGRect,
+    topLeft: CGFloat,
+    topRight: CGFloat,
+    bottomLeft: CGFloat,
+    bottomRight: CGFloat
+) -> CGPath {
+    let maxRadius = max(0, min(rect.width, rect.height) / 2)
+    let tl = max(0, min(topLeft, maxRadius))
+    let tr = max(0, min(topRight, maxRadius))
+    let bl = max(0, min(bottomLeft, maxRadius))
+    let br = max(0, min(bottomRight, maxRadius))
+    let path = CGMutablePath()
+    path.move(to: CGPoint(x: rect.minX, y: rect.minY + tl))
+    path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY),
+                tangent2End: CGPoint(x: rect.minX + tl, y: rect.minY), radius: tl)
+    path.addLine(to: CGPoint(x: rect.maxX - tr, y: rect.minY))
+    path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY),
+                tangent2End: CGPoint(x: rect.maxX, y: rect.minY + tr), radius: tr)
+    path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - br))
+    path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY),
+                tangent2End: CGPoint(x: rect.maxX - br, y: rect.maxY), radius: br)
+    path.addLine(to: CGPoint(x: rect.minX + bl, y: rect.maxY))
+    path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY),
+                tangent2End: CGPoint(x: rect.minX, y: rect.maxY - bl), radius: bl)
+    path.closeSubpath()
+    return path
 }
 
 private final class NativeLiquidGlassSurfaceFactory: NSObject, FlutterPlatformViewFactory {

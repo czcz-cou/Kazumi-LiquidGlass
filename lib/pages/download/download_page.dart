@@ -163,7 +163,6 @@ class _DownloadPageState extends State<DownloadPage> {
         tooltip: label,
         label: label,
         icon: summary.isActive ? Icons.pause_rounded : Icons.play_arrow_rounded,
-        sfSymbol: summary.isActive ? 'pause.fill' : 'play.fill',
         width: 136,
         height: 50,
         iconSize: 18,

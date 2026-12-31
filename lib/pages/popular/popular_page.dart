@@ -147,7 +147,6 @@ class _PopularPageState extends State<PopularPage> {
                 icon: usesAppleDesign(context)
                     ? CupertinoIcons.arrow_up
                     : Icons.arrow_upward_rounded,
-                sfSymbol: 'arrow.up',
                 width: 48,
                 height: 48,
                 iconSize: 18,
@@ -319,7 +318,6 @@ class _PopularPageState extends State<PopularPage> {
               tooltip: '搜索',
               onPressed: () => context.pushNamed('/search/'),
               icon: apple ? CupertinoIcons.search : Icons.search,
-              sfSymbol: 'magnifyingglass',
               width: 40,
               height: 40,
               iconSize: 16,
@@ -332,7 +330,6 @@ class _PopularPageState extends State<PopularPage> {
             tooltip: '历史记录',
             onPressed: () => context.pushNamed('/settings/history/'),
             icon: apple ? CupertinoIcons.clock : Icons.history,
-            sfSymbol: 'clock.arrow.circlepath',
             width: 40,
             height: 40,
             iconSize: 16,

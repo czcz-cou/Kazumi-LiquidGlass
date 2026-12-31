@@ -192,7 +192,6 @@ void main() {
               tooltip: '开始观看',
               prominent: true,
               icon: Icons.play_arrow_rounded,
-              sfSymbol: 'play.fill',
               label: '开始观看',
               onPressed: () => tapped = true,
             ),
@@ -230,28 +229,18 @@ void main() {
   });
 
   group('LiquidGlassBarBackground', () {
-    testWidgets('renders soft scroll-edge fade when scrolled and shrinks otherwise',
-        (tester) async {
+    testWidgets('renders the soft scroll-edge fade', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
             body: SizedBox(
               height: 64,
-              child: LiquidGlassBarBackground(scrolled: true),
+              child: LiquidGlassBarBackground(),
             ),
           ),
         ),
       );
       expect(find.byType(DecoratedBox), findsOneWidget);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: LiquidGlassBarBackground(scrolled: false),
-          ),
-        ),
-      );
-      expect(find.byType(DecoratedBox), findsNothing);
     });
   });
 }

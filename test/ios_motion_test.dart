@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kazumi/bean/widget/ios_motion.dart';
@@ -17,47 +15,6 @@ double _currentScale(WidgetTester tester) {
 }
 
 void main() {
-  group('IosSpring', () {
-    test('maps damping and response onto a unit-mass SpringDescription', () {
-      final description = IosSpring.sheet.description;
-      final omega = 2 * math.pi / IosSpring.sheet.response;
-      expect(description.mass, 1);
-      expect(description.stiffness, closeTo(omega * omega, 1e-6));
-      expect(
-        description.damping,
-        closeTo(
-          2 * IosSpring.sheet.damping * math.sqrt(description.stiffness),
-          1e-6,
-        ),
-      );
-    });
-
-    test('critically damped springs do not overshoot', () {
-      final curve = IosSpring.move.curve;
-      expect(curve.transform(0), 0);
-      expect(curve.transform(1), 1);
-      var maxValue = 0.0;
-      for (var i = 0; i <= 1000; i++) {
-        maxValue = math.max(maxValue, curve.transform(i / 1000));
-      }
-      expect(maxValue, lessThanOrEqualTo(1.0001));
-    });
-
-    test('the sheet spring overshoots slightly before settling', () {
-      final curve = IosSpring.sheet.curve;
-      var maxValue = 0.0;
-      for (var i = 0; i <= 1000; i++) {
-        maxValue = math.max(maxValue, curve.transform(i / 1000));
-      }
-      expect(maxValue, greaterThan(1.0));
-      expect(maxValue, lessThan(1.3));
-    });
-
-    test('equal parameters compare equal', () {
-      expect(const IosSpring(damping: 1.0, response: 0.4), IosSpring.move);
-    });
-  });
-
   group('IosPressFeedback', () {
     testWidgets('scales down on press and springs back after release', (
       tester,

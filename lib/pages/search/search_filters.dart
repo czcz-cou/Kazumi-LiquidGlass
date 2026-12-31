@@ -121,7 +121,9 @@ class _FacetChips extends StatelessWidget {
     required this.onChanged,
   });
 
-  static const height = 40.0;
+  // The visual pill stays compact (~32–36 pt); the row height of 44 pt is
+  // reserved for the minimum tappable hit area.
+  static const height = 44.0;
 
   final SearchPageController controller;
   final double inset;
@@ -212,38 +214,52 @@ class _AppleFilterPill extends StatelessWidget {
     final colors = theme.colorScheme;
     final background = selected ? colors.primaryContainer : design.secondaryFill;
     final foreground = selected ? colors.onPrimaryContainer : colors.onSurfaceVariant;
+    // The visual capsule keeps its compact padding; the 44 pt hit area lives on
+    // the outer transparent layer, so taps near the pill edge still register
+    // without stretching the visual capsule or letting the press state paint
+    // outside its rounded corners.
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: background,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          overlayColor: KazumiDesignTokens.rowOverlay(context),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 176),
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: foreground),
-                  ),
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Material(
+              color: background,
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 176),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: foreground),
+                      ),
+                    ),
+                    if (trailing != null) ...[
+                      const SizedBox(width: 4),
+                      IconTheme(
+                        data: IconThemeData(color: foreground, size: 16),
+                        child: trailing!,
+                      ),
+                    ],
+                  ],
                 ),
-                if (trailing != null) ...[
-                  const SizedBox(width: 4),
-                  IconTheme(
-                    data: IconThemeData(color: foreground, size: 16),
-                    child: trailing!,
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         ),

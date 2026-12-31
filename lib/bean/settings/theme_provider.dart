@@ -23,6 +23,9 @@ class ThemeProvider extends ChangeNotifier {
   /// Always false when the system offers no palette.
   late bool useDynamicColor;
 
+  /// User preference for Liquid Glass chrome on iOS (defaults to true).
+  late bool liquidGlassEnabled;
+
   ({ColorScheme light, ColorScheme dark})? _systemSchemes;
 
   ColorScheme? systemScheme(Brightness brightness) =>
@@ -58,6 +61,7 @@ class ThemeProvider extends ChangeNotifier {
         : Color(int.parse(storedColor, radix: 16));
     useDynamicColor = _systemSchemes != null &&
         GStorage.getSetting(SettingsKeys.useDynamicColor);
+    liquidGlassEnabled = GStorage.getSetting(SettingsKeys.liquidGlassEnabled);
 
     light = _themeOf(Brightness.light);
     final darkTheme = _themeOf(Brightness.dark);
