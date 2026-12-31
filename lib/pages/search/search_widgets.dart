@@ -91,23 +91,26 @@ class _SearchSortMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     if (usesAppleDesign(context)) {
       final primary = Theme.of(context).colorScheme.primary;
-      return CupertinoButton(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        minimumSize: const Size(44, 44),
-        onPressed: () => _showAppleSort(context),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _searchSortLabels[value] ?? '热度',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: primary,
+      return Tooltip(
+        message: '排序方式',
+        child: CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(44, 44),
+          onPressed: () => _showAppleSort(context),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _searchSortLabels[value] ?? '热度',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: primary,
+                ),
               ),
-            ),
-            Icon(CupertinoIcons.chevron_down, size: 12, color: primary),
-          ],
+              Icon(CupertinoIcons.chevron_down, size: 12, color: primary),
+            ],
+          ),
         ),
       );
     }

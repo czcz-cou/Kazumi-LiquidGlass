@@ -571,13 +571,15 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
 
   Widget _buildSectionList() {
     final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final design = KazumiDesignTokens.of(context);
     final apple = usesAppleDesign(context);
     final style = StateActionButton.styleOf(context, medium: true);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (index, section) in _sections.indexed) ...[
-          if (index > 0) const SizedBox(height: splitListRowGap),
+          if (index > 0 && !apple) const SizedBox(height: splitListRowGap),
           SplitListRow(
             first: index == 0,
             last: index == _sections.length - 1,
@@ -599,11 +601,14 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 spacing: 4,
                                 children: [
-                                  Text(section.title),
+                                  Text(section.title,
+                                      style: text.bodyLarge),
                                   if (_summaryOf(index).isNotEmpty)
                                     Text(_summaryOf(index),
                                         maxLines: 1,
-                                        overflow: TextOverflow.ellipsis),
+                                        overflow: TextOverflow.ellipsis,
+                                        style: text.bodySmall?.copyWith(
+                                            color: design.secondaryLabel)),
                                 ]),
                           ),
                         ]),

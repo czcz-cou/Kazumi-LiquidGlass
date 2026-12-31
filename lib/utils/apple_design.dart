@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/cupertino.dart';
@@ -17,6 +18,13 @@ bool usesAppleDesign(BuildContext context) {
   final platform = Theme.of(context).platform;
   return platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
 }
+
+/// True on touch-first Apple platforms (iOS / iPadOS), where iOS conventions
+/// such as bottom action sheets apply. macOS shares the Apple design language
+/// but keeps pointer-driven desktop menus and hover affordances.
+bool usesAppleTouchUI(BuildContext context) =>
+    usesAppleDesign(context) &&
+    Theme.of(context).platform != TargetPlatform.macOS;
 
 /// Apple Human Interface Guidelines system colors.
 ///
@@ -155,11 +163,74 @@ Color appleAccentFor(Color seed, Brightness brightness) {
       : seed;
 }
 
+/// WCAG 2.1 contrast ratio between two opaque colors.
+double appleContrastRatio(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final hi = math.max(la, lb);
+  final lo = math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/// Returns [accent] adjusted toward black or white until it reaches
+/// [minRatio] contrast against [background].
+///
+/// Apple's semantic system accents are tuned for large glyphs and filled
+/// controls; painted as body text or toolbar labels on light surfaces they
+/// fall well below WCAG AA (systemGreen on white is ~1.9:1). Foregrounds use
+/// this accessible variant while fills keep the brand accent.
+Color appleAccessibleAccent(
+  Color accent,
+  Color background, {
+  double minRatio = 4.5,
+}) {
+  if (appleContrastRatio(accent, background) >= minRatio) return accent;
+  final backgroundIsLight = background.computeLuminance() > 0.5;
+  final target =
+      backgroundIsLight ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
+  var low = 0.0;
+  var high = 1.0;
+  var best = target;
+  for (var i = 0; i < 14; i++) {
+    final mid = (low + high) / 2;
+    final candidate = Color.lerp(accent, target, mid)!;
+    if (appleContrastRatio(candidate, background) >= minRatio) {
+      best = candidate;
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+  return best;
+}
+
 /// Text color that stays legible on top of [background].
 Color appleContrastingColor(Color background) =>
     ThemeData.estimateBrightnessForColor(background) == Brightness.dark
         ? const Color(0xFFFFFFFF)
         : const Color(0xFF000000);
+
+/// [appleAccessibleAccent] that stays readable on every listed [backgrounds].
+///
+/// Accents are painted on both inset cards and the grouped page background;
+/// adjusting against the harder of the two guarantees contrast everywhere.
+Color _appleAccessibleAccentOn(
+  Color accent,
+  List<Color> backgrounds,
+  double minRatio,
+) {
+  var candidate = accent;
+  for (var pass = 0; pass < 2; pass++) {
+    for (final background in backgrounds) {
+      candidate = appleAccessibleAccent(
+        candidate,
+        background,
+        minRatio: minRatio,
+      );
+    }
+  }
+  return candidate;
+}
 
 /// Apple's Dynamic Type ramp mapped onto Material's [TextTheme] slots.
 TextTheme appleTextTheme() {
@@ -404,6 +475,7 @@ abstract final class KazumiAppleTheme {
       accent.withValues(alpha: dark ? 0.24 : 0.14),
       card,
     );
+    final accentOnSoft = appleAccessibleAccent(accent, accentSoft);
     final error = dark
         ? const Color(0xFFFF453A)
         : const Color(0xFFFF3B30);
@@ -447,13 +519,21 @@ abstract final class KazumiAppleTheme {
           dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
       inversePrimary: accent,
       primaryContainer: accentSoft,
-      onPrimaryContainer: accent,
+      onPrimaryContainer: accentOnSoft,
       secondaryContainer: accentSoft,
-      onSecondaryContainer: accent,
+      onSecondaryContainer: accentOnSoft,
       tertiaryContainer: accentSoft,
-      onTertiaryContainer: accent,
+      onTertiaryContainer: accentOnSoft,
     );
   }
+
+  /// Resolves the Apple [ColorScheme] for [seedColor] without building a
+  /// full [ThemeData] (used by theme previews).
+  static ColorScheme colorSchemeFor({
+    required Brightness brightness,
+    required Color seedColor,
+  }) =>
+      _colorScheme(brightness, appleAccentFor(seedColor, brightness));
 
   static ThemeData build({
     required Brightness brightness,
@@ -466,6 +546,19 @@ abstract final class KazumiAppleTheme {
     final text = appleTextTheme().apply(bodyColor: label, displayColor: label);
     final design = KazumiDesignTokens.apple(brightness: brightness);
     final onAccent = scheme.onPrimary;
+    // Accents used as text / glyph colours: Apple's system accents are tuned
+    // for large glyphs and fail WCAG AA on light surfaces, so darken (or
+    // lighten in dark mode) until they reach 4.5:1 for text and 3:1 for icons.
+    final accentText = _appleAccessibleAccentOn(
+      accent,
+      [design.cardBackground, design.groupedBackground],
+      4.5,
+    );
+    final accentUi = _appleAccessibleAccentOn(
+      accent,
+      [design.cardBackground, design.groupedBackground],
+      3.0,
+    );
     final superellipseControls = RoundedSuperellipseBorder(
       borderRadius: _controlShapeRadius,
     );
@@ -514,7 +607,10 @@ abstract final class KazumiAppleTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      platform: TargetPlatform.iOS,
+      // Keep macOS hosts on the desktop platform (text selection, keyboard
+      // navigation, scroll physics); the Apple design language is detected
+      // through the theme platform, which accepts both iOS and macOS.
+      platform: Platform.isMacOS ? TargetPlatform.macOS : TargetPlatform.iOS,
       colorScheme: scheme,
       scaffoldBackgroundColor: design.groupedBackground,
       canvasColor: design.cardBackground,
@@ -532,8 +628,8 @@ abstract final class KazumiAppleTheme {
       primaryIconTheme: IconThemeData(color: label),
       cupertinoOverrideTheme: CupertinoThemeData(
         brightness: brightness,
-        primaryColor: accent,
-        primaryContrastingColor: onAccent,
+        primaryColor: accentText,
+        primaryContrastingColor: appleContrastingColor(accentText),
         scaffoldBackgroundColor: design.groupedBackground,
         barBackgroundColor: design.cardBackground,
       ),
@@ -546,15 +642,15 @@ abstract final class KazumiAppleTheme {
         centerTitle: true,
         titleTextStyle: text.titleMedium,
         toolbarTextStyle: text.bodyMedium,
-        iconTheme: IconThemeData(color: accent, size: 24),
-        actionsIconTheme: IconThemeData(color: accent, size: 24),
+        iconTheme: IconThemeData(color: accentUi, size: 24),
+        actionsIconTheme: IconThemeData(color: accentUi, size: 24),
       ),
       dividerTheme: DividerThemeData(
         color: design.separator,
         thickness: 0.5,
       ),
       listTileTheme: ListTileThemeData(
-        iconColor: accent,
+        iconColor: accentUi,
         textColor: label,
         titleTextStyle: text.bodyLarge,
         subtitleTextStyle: text.bodySmall?.copyWith(
@@ -608,7 +704,7 @@ abstract final class KazumiAppleTheme {
         contentTextStyle: text.bodyMedium?.copyWith(
           color: const Color(0xFFFFFFFF),
         ),
-        actionTextColor: accent,
+        actionTextColor: appleAccessibleAccent(accent, const Color(0xFF1C1C1E)),
         elevation: 0,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(22),
@@ -671,7 +767,7 @@ abstract final class KazumiAppleTheme {
         ),
         hintStyle: text.bodyLarge?.copyWith(color: design.tertiaryLabel),
         labelStyle: text.bodyLarge?.copyWith(color: design.secondaryLabel),
-        floatingLabelStyle: text.bodyMedium?.copyWith(color: accent),
+        floatingLabelStyle: text.bodyMedium?.copyWith(color: accentText),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(design.controlRadius - 2),
           borderSide: BorderSide.none,
@@ -682,7 +778,7 @@ abstract final class KazumiAppleTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(design.controlRadius - 2),
-          borderSide: BorderSide(color: accent, width: 1.5),
+          borderSide: BorderSide(color: accentUi, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(design.controlRadius - 2),
@@ -701,7 +797,7 @@ abstract final class KazumiAppleTheme {
         side: BorderSide.none,
         shape: StadiumBorder(side: BorderSide.none),
         labelStyle: text.bodyMedium?.copyWith(color: label),
-        secondaryLabelStyle: text.bodyMedium?.copyWith(color: accent),
+        secondaryLabelStyle: text.bodyMedium?.copyWith(color: accentText),
         pressElevation: 0,
         elevation: 0,
       ),
@@ -714,7 +810,7 @@ abstract final class KazumiAppleTheme {
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.disabled)
                 ? scheme.onSurface.withValues(alpha: 0.38)
-                : accent,
+                : accentText,
           ),
           // Ink splash is disabled on iOS, so the pressed state needs an
           // explicit Apple-style tint highlight on touch-down.
@@ -736,15 +832,15 @@ abstract final class KazumiAppleTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: buttonStyle(
           background: cardSurface,
-          foreground: accent,
+          foreground: accentText,
           elevation: 1,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: buttonStyle(
           background: Colors.transparent,
-          foreground: accent,
-          side: BorderSide(color: accent.withValues(alpha: 0.6)),
+          foreground: accentText,
+          side: BorderSide(color: accentUi.withValues(alpha: 0.6)),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -791,7 +887,7 @@ abstract final class KazumiAppleTheme {
           if (states.contains(WidgetState.disabled)) {
             return design.tertiaryLabel;
           }
-          if (states.contains(WidgetState.selected)) return accent;
+          if (states.contains(WidgetState.selected)) return accentUi;
           return design.tertiaryLabel;
         }),
         overlayColor: WidgetStatePropertyAll(

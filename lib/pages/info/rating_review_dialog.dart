@@ -392,30 +392,46 @@ class _RatingReviewDialogState extends State<RatingReviewDialog> {
       );
 
   Widget _buildComment() {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     if (usesAppleDesign(context)) {
       final design = KazumiDesignTokens.of(context);
-      return CupertinoTextField(
-        key: const ValueKey('review-comment'),
-        controller: _commentController,
-        onChanged: (_) => setState(() {}),
-        enabled: !_submitting,
-        minLines: 4,
-        maxLines: 8,
-        maxLength: _maxCommentLength,
-        textCapitalization: TextCapitalization.sentences,
-        textInputAction: TextInputAction.newline,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.6),
-        placeholder: '吐槽',
-        placeholderStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              height: 1.6,
-              color: design.tertiaryLabel,
+      final counter = _commentController.text.characters.length;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CupertinoTextField(
+            key: const ValueKey('review-comment'),
+            controller: _commentController,
+            onChanged: (_) => setState(() {}),
+            enabled: !_submitting,
+            minLines: 4,
+            maxLines: 8,
+            maxLength: _maxCommentLength,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.newline,
+            style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
+            placeholder: '吐槽',
+            placeholderStyle: theme.textTheme.bodyLarge?.copyWith(
+                  height: 1.6,
+                  color: design.tertiaryLabel,
+                ),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: design.tertiaryFill,
+              borderRadius: BorderRadius.circular(20),
             ),
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: design.tertiaryFill,
-          borderRadius: BorderRadius.circular(20),
-        ),
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Text(
+              '$counter/$_maxCommentLength',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: design.tertiaryLabel),
+            ),
+          ),
+        ],
       );
     }
     return TextField(
@@ -825,22 +841,36 @@ class _AppleTagPill extends StatelessWidget {
               color: filled ? colors.onPrimary : colors.primary),
           const SizedBox(width: 4),
         ],
-        Text(
-          label,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: foreground,
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: foreground,
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
         if (onRemove != null) ...[
           const SizedBox(width: 4),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          Semantics(
+            button: true,
+            label: '移除标签 $label',
+            // excludeSemantics drops the GestureDetector action; expose it
+            // on the node so VoiceOver can activate the remove button.
             onTap: onRemove,
-            child: Icon(CupertinoIcons.xmark_circle_fill,
-                size: 16, color: foreground.withValues(alpha: 0.7)),
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onRemove,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                child: Icon(CupertinoIcons.xmark_circle_fill,
+                    size: 18, color: foreground.withValues(alpha: 0.7)),
+              ),
+            ),
           ),
         ],
       ],

@@ -62,20 +62,42 @@ class IosSpring {
 }
 
 class _IosSpringCurve extends Curve {
-  const _IosSpringCurve(this.spring);
+  _IosSpringCurve(this.spring);
 
   final IosSpring spring;
 
+  late final SpringSimulation _simulation = SpringSimulation(
+    spring.description,
+    0.0,
+    1.0,
+    0.0,
+    snapToEnd: false,
+    tolerance: const Tolerance(distance: 1e-3, velocity: 1e-3),
+  );
+
+  /// Time (in seconds) the spring needs to settle from 0 to 1.
+  ///
+  /// [Curve.transform] hands us a normalised `t ∈ [0, 1]`, not seconds, so the
+  /// normalised value has to be scaled onto the spring's real settle time.
+  /// Feeding `t` straight into `SpringSimulation.x` made every implicit
+  /// animation finish after 1 second of simulation — and jump to the end when
+  /// the spring had not settled yet.
+  late final double _duration = _computeSettleTime();
+
+  double _computeSettleTime() {
+    var time = 0.0;
+    const step = 1 / 240;
+    while (time < 10.0 && !_simulation.isDone(time)) {
+      time += step;
+    }
+    return time;
+  }
+
   @override
   double transformInternal(double t) {
-    final simulation = SpringSimulation(
-      spring.description,
-      0.0,
-      1.0,
-      0.0,
-      snapToEnd: false,
-    );
-    return simulation.x(t);
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    return _simulation.x(t * _duration);
   }
 }
 
@@ -92,12 +114,17 @@ class IosPressFeedback extends StatefulWidget {
     required this.onTap,
     this.pressedScale = 0.97,
     this.behavior = HitTestBehavior.opaque,
+    this.semanticLabel,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final double pressedScale;
   final HitTestBehavior behavior;
+
+  /// Optional accessibility label. When set, this widget owns the button
+  /// semantics; callers should not wrap it in a second `Semantics(button: true)`.
+  final String? semanticLabel;
 
   @override
   State<IosPressFeedback> createState() => _IosPressFeedbackState();
@@ -124,6 +151,18 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _disableAnimations = MediaQuery.disableAnimationsOf(context);
+  }
+
+  @override
+  void didUpdateWidget(covariant IosPressFeedback oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A press that is in flight while the button becomes disabled must not
+    // leave the surface stuck at the pressed scale once the finger lifts.
+    if (widget.onTap == null && _pointer != null) {
+      _pointer = null;
+      _downPosition = null;
+      _setPressed(false);
+    }
   }
 
   @override
@@ -184,15 +223,21 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
 
   @override
   Widget build(BuildContext context) {
+    final label = widget.semanticLabel;
     return Semantics(
       button: true,
       enabled: widget.onTap != null,
+      label: label,
+      // `excludeSemantics` drops the inner GestureDetector's semantics, so the
+      // node must carry the tap action itself or VoiceOver cannot activate it.
+      onTap: label != null ? widget.onTap : null,
+      excludeSemantics: label != null,
       child: Listener(
         behavior: widget.behavior,
         onPointerDown: widget.onTap == null ? null : _handlePointerDown,
-        onPointerMove: widget.onTap == null ? null : _handlePointerMove,
-        onPointerUp: widget.onTap == null ? null : _handlePointerEnd,
-        onPointerCancel: widget.onTap == null ? null : _handlePointerEnd,
+        onPointerMove: _handlePointerMove,
+        onPointerUp: _handlePointerEnd,
+        onPointerCancel: _handlePointerEnd,
         child: GestureDetector(
           behavior: widget.behavior,
           onTap: widget.onTap,

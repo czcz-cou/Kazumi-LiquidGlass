@@ -105,7 +105,7 @@
 
       flutter-build-android:
         needs: [flutter-test, flutter-analyze]
-        if: ${{ (github.event_name == 'pull_request' && ! github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && (inputs.run_android || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux))) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.run_android || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux)) }}
         name: "Release for android"
         runs-on: "ubuntu-latest"
         permissions: write-all
@@ -155,7 +155,7 @@
 
       flutter-build-windows:
         needs: [flutter-test, flutter-analyze]
-        if: ${{ (github.event_name == 'pull_request' && ! github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && (inputs.run_windows || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux))) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.run_windows || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux)) }}
         name: "Release for windows"
         runs-on: "windows-latest"
         permissions: write-all
@@ -231,7 +231,7 @@
 
       flutter-build-ios:
         needs: [flutter-test, flutter-analyze]
-        if: ${{ (github.event_name == 'pull_request' && ! github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && (inputs.run_ios || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux))) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.run_ios || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux)) }}
         name: "Release for iOS"
         runs-on: "xcode-27"
         permissions: write-all
@@ -267,7 +267,7 @@
 
       flutter-build-macos:
         needs: [flutter-test, flutter-analyze]
-        if: ${{ (github.event_name == 'pull_request' && ! github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && (inputs.run_macos || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux))) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.run_macos || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux)) }}
         name: "Release for Macos"
         runs-on: "macos-latest"
         permissions: write-all
@@ -303,7 +303,7 @@
 
       flutter-build-linux-amd64:
         needs: [flutter-test, flutter-analyze]
-        if: ${{ (github.event_name == 'pull_request' && ! github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && (inputs.run_linux || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux))) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.run_linux || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux)) }}
         name: "Release for Linux amd64"
         runs-on: "ubuntu-latest" 
         permissions: write-all
@@ -403,7 +403,7 @@
 
       flutter-build-linux-arm64:
         needs: [flutter-test, flutter-analyze]
-        if: ${{ (github.event_name == 'pull_request' && ! github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && (inputs.run_linux || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux))) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.run_linux || (! inputs.run_android && ! inputs.run_windows && ! inputs.run_ios && ! inputs.run_macos && ! inputs.run_linux)) }}
         name: "Release for Linux arm64"
         runs-on: ${{ vars.LINUX_ARM64_RUNNER || 'ubuntu-24.04-arm' }}
         permissions: write-all

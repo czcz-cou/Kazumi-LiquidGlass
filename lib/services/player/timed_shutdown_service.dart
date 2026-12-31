@@ -243,22 +243,27 @@ class _CustomTimerDialogState extends State<_CustomTimerDialog> {
 
   Widget _buildAppleDialog(BuildContext context) {
     return KazumiAlertDialog(
-      content: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildField(
-            label: '小时',
-            itemCount: 25,
-            onChanged: (index) => setState(() => _hours = index),
-          ),
-          _buildSeparator(),
-          _buildField(
-            label: '分钟',
-            itemCount: 60,
-            onChanged: (index) => setState(() => _minutes = index),
-          ),
-        ],
+      // The dialog body stretches full width; center the hour/minute wheels
+      // so the picker group is not pushed to the left edge.
+      content: Center(
+        widthFactor: 1,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildField(
+              label: '小时',
+              itemCount: 25,
+              onChanged: (index) => setState(() => _hours = index),
+            ),
+            _buildSeparator(),
+            _buildField(
+              label: '分钟',
+              itemCount: 60,
+              onChanged: (index) => setState(() => _minutes = index),
+            ),
+          ],
+        ),
       ),
       actions: [
         KazumiAlertAction(

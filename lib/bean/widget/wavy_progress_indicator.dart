@@ -32,24 +32,34 @@ class LinearWavyProgressIndicator extends StatefulWidget {
 class _LinearWavyProgressIndicatorState
     extends State<LinearWavyProgressIndicator>
     with SingleTickerProviderStateMixin {
-  late final _phase = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 1),
-  );
+  /// Created lazily: Apple builds render a calm static bar and never start
+  /// the looping wave ticker.
+  AnimationController? _phase;
+
+  AnimationController _ensureController() =>
+      _phase ??= AnimationController(
+        vsync: this,
+        duration: const Duration(seconds: 1),
+      );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (KazumiDesignTokens.of(context).apple) {
+      _phase?.stop();
+      return;
+    }
+    final controller = _ensureController();
     if (MediaQuery.disableAnimationsOf(context)) {
-      _phase.stop();
-    } else if (!_phase.isAnimating) {
-      _phase.repeat();
+      controller.stop();
+    } else if (!controller.isAnimating) {
+      controller.repeat();
     }
   }
 
   @override
   void dispose() {
-    _phase.dispose();
+    _phase?.dispose();
     super.dispose();
   }
 
@@ -84,6 +94,7 @@ class _LinearWavyProgressIndicatorState
         ),
       );
     }
+    final controller = _ensureController();
     return Semantics(
       label: widget.semanticsLabel,
       value: '${(value * 100).round()}%',
@@ -97,7 +108,7 @@ class _LinearWavyProgressIndicatorState
             child: CustomPaint(
               size: const Size(double.infinity, _height),
               painter: _WavyPainter(
-                phase: _phase,
+                phase: controller,
                 progress: progress.clamp(0, 1),
                 amplitude: _amplitude * wave.clamp(0, 1),
                 color: colors.primary,

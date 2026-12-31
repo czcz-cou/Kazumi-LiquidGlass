@@ -121,7 +121,7 @@ class _FacetChips extends StatelessWidget {
     required this.onChanged,
   });
 
-  static const height = 48.0;
+  static const height = 40.0;
 
   final SearchPageController controller;
   final double inset;
@@ -223,7 +223,7 @@ class _AppleFilterPill extends StatelessWidget {
           onTap: onTap,
           overlayColor: KazumiDesignTokens.rowOverlay(context),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -252,7 +252,7 @@ class _AppleFilterPill extends StatelessWidget {
   }
 }
 
-/// iOS 观感的开关行：标题居左，自适应开关居右。
+/// iOS 观感的开关行：标题居左，自适应开关居右。整行点击切换开关。
 class _AppleSwitchRow extends StatelessWidget {
   const _AppleSwitchRow({
     required this.title,
@@ -266,17 +266,22 @@ class _AppleSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SplitListRow(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Row(
-          children: [
-            Expanded(child: Text(title)),
-            Switch.adaptive(
-              value: value,
-              onChanged: onChanged,
-            ),
-          ],
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        statesController: SplitListRow.statesOf(context),
+        overlayColor: KazumiDesignTokens.rowOverlay(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Row(
+            children: [
+              Expanded(child: Text(title)),
+              Switch.adaptive(
+                value: value,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -443,7 +448,7 @@ class _FacetControls extends StatelessWidget {
           _Facet.airing => _AiringControls(controller.filters, onChanged),
           _Facet.rating => _RatingControls(controller.filters, onChanged),
           _Facet.library => usesAppleDesign(context)
-              ? Column(
+              ? SplitListGroup(
                   children: [
                     _AppleSwitchRow(
                       title: '隐藏看过的',
@@ -493,6 +498,7 @@ class _ChoiceChips<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
         spacing: 8,
+        runSpacing: 8,
         children: [
           for (final value in values)
             usesAppleDesign(context)
@@ -575,11 +581,14 @@ class _GenreControlsState extends State<_GenreControls> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 onSubmitted: (_) => _addCustom(),
-                suffix: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size.square(36),
-                  onPressed: _addCustom,
-                  child: const Icon(CupertinoIcons.add, size: 20),
+                suffix: Tooltip(
+                  message: '添加标签',
+                  child: CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size.square(36),
+                    onPressed: _addCustom,
+                    child: const Icon(CupertinoIcons.add, size: 20),
+                  ),
                 ),
               )
             : TextField(

@@ -84,6 +84,7 @@ class SplitListRow extends StatefulWidget {
 class _SplitListRowState extends State<SplitListRow> {
   final _states = WidgetStatesController();
   double? _interactionRadius;
+  bool _apple = false;
 
   @override
   void initState() {
@@ -98,7 +99,7 @@ class _SplitListRowState extends State<SplitListRow> {
   }
 
   void _handleStates() => runOutsideBuild(() {
-        if (!mounted) return;
+        if (!mounted || _apple) return;
         final states = _states.value;
         final radius = states.contains(WidgetState.disabled)
             ? null
@@ -118,7 +119,8 @@ class _SplitListRowState extends State<SplitListRow> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final design = KazumiDesignTokens.of(context);
-    final child = ListTileTheme(
+    _apple = design.apple;
+    final content = ListTileTheme(
       data: theme.listTileTheme.copyWith(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         titleTextStyle:
@@ -126,18 +128,22 @@ class _SplitListRowState extends State<SplitListRow> {
         subtitleTextStyle: theme.textTheme.bodyMedium
             ?.copyWith(color: design.secondaryLabel),
       ),
-      child: widget.onTap == null && widget.onLongPress == null
-          ? widget.child
-          : InkWell(
-              onTap: widget.onTap,
-              onLongPress: widget.onLongPress,
-              statesController: _states,
-              child: widget.child,
-            ),
+      child: widget.child,
     );
     if (design.apple) {
-      return _buildAppleRow(context, colors, design, child);
+      // The Apple row owns its own InkWell (with a flat fill overlay); building
+      // a second Material InkWell around it would win the gesture arena and
+      // swallow the pressed highlight.
+      return _buildAppleRow(context, colors, design, content);
     }
+    final child = widget.onTap == null && widget.onLongPress == null
+        ? content
+        : InkWell(
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
+            statesController: _states,
+            child: content,
+          );
     final radius = widget.selected ? _outerRadius : _interactionRadius;
     return SpringBuilder(
       value: radius ?? (widget.first ? _outerRadius : _innerRadius),
@@ -198,16 +204,17 @@ class _SplitListRowState extends State<SplitListRow> {
                 : BorderRadius.zero;
     final baseColor = widget.color ?? design.cardBackground;
     final selection = widget.selected ? 1.0 : 0.0;
-    final row = InkWell(
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-      statesController: _states,
-      overlayColor: KazumiDesignTokens.rowOverlay(context),
-      customBorder: RoundedSuperellipseBorder(borderRadius: radius),
-      child: content,
-    );
     final interactiveRow =
-        widget.onTap == null && widget.onLongPress == null ? content : row;
+        widget.onTap == null && widget.onLongPress == null
+            ? content
+            : InkWell(
+                onTap: widget.onTap,
+                onLongPress: widget.onLongPress,
+                statesController: _states,
+                overlayColor: KazumiDesignTokens.rowOverlay(context),
+                customBorder: RoundedSuperellipseBorder(borderRadius: radius),
+                child: content,
+              );
     final surface = Material(
       animationDuration: Duration.zero,
       color: Color.lerp(baseColor, colors.primaryContainer, selection)!,
@@ -220,12 +227,16 @@ class _SplitListRowState extends State<SplitListRow> {
       ),
     );
     if (widget.last) return surface;
+    // StackFit.passthrough keeps the row stretched to the full available width
+    // when its content is narrower than the card, so the separator below and
+    // the following rows line up.
     return Stack(
+      fit: StackFit.passthrough,
       children: [
         surface,
-        Positioned(
-          left: 16,
-          right: 0,
+        PositionedDirectional(
+          start: 16,
+          end: 0,
           bottom: 0,
           child: IgnorePointer(
             child: ColoredBox(

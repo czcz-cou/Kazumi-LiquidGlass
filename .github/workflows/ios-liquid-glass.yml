@@ -32,7 +32,7 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --fatal-warnings
-      - run: flutter test test/apple_design_test.dart test/liquid_glass_test.dart test/ios_motion_test.dart test/ios_controls_test.dart
+      - run: flutter test
 
   build-ios:
     name: Build Unsigned iOS IPA

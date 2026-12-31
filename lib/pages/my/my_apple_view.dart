@@ -306,8 +306,8 @@ class _StatsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 86,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 86),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 6,
@@ -370,8 +370,10 @@ class _DayBar extends StatelessWidget {
               builder: (context, constraints) {
                 final trackWidth = math.min(constraints.maxWidth, 22.0);
                 final minHeight = day.episodes == 0 ? 0.0 : trackWidth;
-                final barHeight =
-                    math.max(minHeight, constraints.maxHeight * fraction);
+                final barHeight = math.min(
+                  constraints.maxHeight,
+                  math.max(minHeight, constraints.maxHeight * fraction),
+                );
                 return Center(
                   child: Container(
                     width: trackWidth,

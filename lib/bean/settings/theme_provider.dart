@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -63,7 +61,12 @@ class ThemeProvider extends ChangeNotifier {
 
     light = _themeOf(Brightness.light);
     final darkTheme = _themeOf(Brightness.dark);
-    dark = GStorage.getSetting(SettingsKeys.oledEnhance)
+    // Apple dark surfaces are already pure black (#000000 grouped background),
+    // and the Material-oriented OLED override rewrites onPrimary to black,
+    // which destroys contrast on the Apple theme's filled buttons. Only apply
+    // the OLED optimisation to the Material theme.
+    dark = !isAppleDesignPlatform &&
+            GStorage.getSetting(SettingsKeys.oledEnhance)
         ? oledDarkTheme(darkTheme)
         : darkTheme;
   }
@@ -88,14 +91,6 @@ class ThemeProvider extends ChangeNotifier {
       brightness: brightness,
       colorScheme: (useDynamicColor ? systemScheme(brightness) : null) ??
           ColorScheme.fromSeed(seedColor: seedColor, brightness: brightness),
-      splashFactory: Platform.isIOS ? NoSplash.splashFactory : null,
-      highlightColor: Platform.isIOS ? Colors.transparent : null,
-      appBarTheme: Platform.isIOS
-          ? const AppBarTheme(
-              surfaceTintColor: Colors.transparent,
-              scrolledUnderElevation: 0,
-            )
-          : null,
       progressIndicatorTheme: progressIndicatorTheme2024,
       sliderTheme: sliderTheme2024,
       pageTransitionsTheme: pageTransitionsTheme2024,

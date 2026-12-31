@@ -70,11 +70,21 @@ class SettingsDetailScaffold extends StatelessWidget {
         title: title,
       );
     } else {
+      final leading = scope == null
+          ? null
+          : (design.apple
+              ? IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: scope.onBack,
+                  icon: const Icon(CupertinoIcons.back, size: 26),
+                  color: colors.primary,
+                )
+              : BackButton(onPressed: scope.onBack));
       appBar = SysAppBar(
         toolbarHeight: 64,
         title: title,
         titleSpacing: scope == null ? null : 0,
-        leading: scope == null ? null : BackButton(onPressed: scope.onBack),
+        leading: leading,
       );
     }
 

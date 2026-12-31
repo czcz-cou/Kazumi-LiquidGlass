@@ -20,7 +20,7 @@ class LowMemoryModeSettingsTile extends StatelessWidget {
             ? Text(isMetered ? '已自动开启' : '已自动关闭')
             : null,
         value: Text(mode.label),
-        trailing: _adaptiveTrailingChevron(context),
+        trailing: SettingsTile.chevron(context),
         onPressed: (_) => KazumiDialog.show<void>(
           builder: (_) => const _LowMemoryModeDialog(),
         ),
@@ -140,14 +140,6 @@ class _LowMemoryModeDialogState extends State<_LowMemoryModeDialog> {
   }
 }
 
-Widget _adaptiveTrailingChevron(BuildContext context) {
-  final apple = usesAppleDesign(context);
-  return Icon(
-    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
-    size: apple ? 16 : 24,
-    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
-  );
-}
 
 class _ModeBuilder extends StatefulWidget {
   const _ModeBuilder({required this.builder});

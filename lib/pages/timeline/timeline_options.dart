@@ -126,7 +126,7 @@ class _TimelineSortPill extends StatelessWidget {
   }
 }
 
-/// iOS 观感的开关行：标题居左，自适应开关居右。
+/// iOS 观感的开关行：标题居左，自适应开关居右。整行点击切换开关。
 class _TimelineSwitchRow extends StatelessWidget {
   const _TimelineSwitchRow({
     required this.title,
@@ -140,17 +140,22 @@ class _TimelineSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SplitListRow(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Row(
-          children: [
-            Expanded(child: Text(title)),
-            Switch.adaptive(
-              value: value,
-              onChanged: onChanged,
-            ),
-          ],
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        statesController: SplitListRow.statesOf(context),
+        overlayColor: KazumiDesignTokens.rowOverlay(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Row(
+            children: [
+              Expanded(child: Text(title)),
+              Switch.adaptive(
+                value: value,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
         ),
       ),
     );

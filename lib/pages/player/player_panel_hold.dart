@@ -184,11 +184,17 @@ class PlayerPanelHoldCollectButton extends StatefulWidget {
     required this.acquirePlayerPanelHold,
     required this.bangumiItem,
     this.color = Colors.white,
+    this.useGlass = true,
   });
 
   final PlayerPanelHold Function() acquirePlayerPanelHold;
   final BangumiItem bangumiItem;
   final Color color;
+
+  /// Pass `false` when the button floats above the live video surface: the
+  /// Liquid Glass blur can abort Impeller over video textures
+  /// (flutter/flutter#185506).
+  final bool useGlass;
 
   @override
   State<PlayerPanelHoldCollectButton> createState() =>
@@ -222,6 +228,7 @@ class _PlayerPanelHoldCollectButtonState
     return CollectButton(
       bangumiItem: widget.bangumiItem,
       color: widget.color,
+      useGlass: widget.useGlass,
       onOpen: _acquireHold,
       onClose: _releaseHold,
     );

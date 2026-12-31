@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/update_available_dialog.dart';
 import 'package:kazumi/bean/widget/ios_controls.dart';
-import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/request/clients/download_http_client.dart';
 import 'package:kazumi/request/config/api_endpoints.dart';
@@ -313,10 +312,9 @@ class AutoUpdater {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (usesAppleDesign(context))
-                    const LoadingIndicator(size: 28)
-                  else
-                    const LinearProgressIndicator(),
+                  // This prepare flow only runs on Windows portable packages;
+                  // there is no Apple UI path here, so keep the Material bar.
+                  const LinearProgressIndicator(),
                   const SizedBox(height: 12),
                   const Text('正在解压更新包，完成后 Kazumi 将重新启动。'),
                 ],

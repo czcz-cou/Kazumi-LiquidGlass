@@ -128,12 +128,15 @@ class _DanmakuTimeOffsetSheetState extends State<DanmakuTimeOffsetSheet> {
                   ]),
                   const SizedBox(height: 16),
                   apple
-                      ? CupertinoSlider(
-                          value: _offset,
-                          min: _minDanmakuTimeOffset,
-                          max: _maxDanmakuTimeOffset,
-                          divisions: _danmakuTimeOffsetDivisions,
-                          onChanged: _updateOffset,
+                      ? SizedBox(
+                          width: double.infinity,
+                          child: CupertinoSlider(
+                            value: _offset,
+                            min: _minDanmakuTimeOffset,
+                            max: _maxDanmakuTimeOffset,
+                            divisions: _danmakuTimeOffsetDivisions,
+                            onChanged: _updateOffset,
+                          ),
                         )
                       : Slider(
                           value: _offset,

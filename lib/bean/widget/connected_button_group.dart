@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/painting.dart' show RoundedSuperellipseBorder;
 import 'package:flutter/services.dart';
 
 import 'package:kazumi/bean/widget/expressive_motion.dart';
@@ -152,29 +151,43 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
         : isSelected
             ? theme.colorScheme.onSurface
             : design.secondaryLabel;
+    void activate() {
+      HapticFeedback.selectionClick();
+      onSelected!(segment.value);
+    }
+
     final button = Semantics(
       button: true,
       selected: isSelected,
       enabled: enabled,
       inMutuallyExclusiveGroup: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: enabled
-            ? () {
-                HapticFeedback.selectionClick();
-                onSelected!(segment.value);
-              }
-            : null,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 32, minWidth: 44),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: _label(
-                context,
-                segment,
-                isSelected: isSelected,
-                color: color,
+      child: MouseRegion(
+        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        child: FocusableActionDetector(
+          enabled: enabled,
+          actions: <Type, Action<Intent>>{
+            ActivateIntent: CallbackAction<Intent>(
+              onInvoke: (_) {
+                activate();
+                return null;
+              },
+            ),
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: enabled ? activate : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32, minWidth: 44),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: _label(
+                    context,
+                    segment,
+                    isSelected: isSelected,
+                    color: color,
+                  ),
+                ),
               ),
             ),
           ),
@@ -193,8 +206,7 @@ class _AppleSegmentedControl<T> extends StatelessWidget {
     final selectedIndex = segments.indexWhere((s) => s.value == selected);
     final height = math.max(
       36.0,
-      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3).scale(13) +
-          20.0,
+      MediaQuery.textScalerOf(context).scale(13) + 20.0,
     );
     final track = design.tertiaryFill;
     final thumbColor = theme.brightness == Brightness.dark

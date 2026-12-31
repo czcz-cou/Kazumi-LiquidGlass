@@ -95,7 +95,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
               ),
               SettingsTile(
                 title: const Text('错误日志'),
-                trailing: _adaptiveTrailingChevron(context),
+                trailing: SettingsTile.chevron(context),
                 onPressed: (_) => context.pushNamed('/settings/storage/logs'),
               ),
             ]),
@@ -104,11 +104,3 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
       );
 }
 
-Widget _adaptiveTrailingChevron(BuildContext context) {
-  final apple = usesAppleDesign(context);
-  return Icon(
-    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
-    size: apple ? 16 : 24,
-    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
-  );
-}

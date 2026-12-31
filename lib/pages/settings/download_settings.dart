@@ -142,7 +142,7 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage> {
                             : Icons.restore_rounded),
                         onPressed: _resetDownloadDirectory,
                       )
-                    : _adaptiveTrailingChevron(context),
+                    : SettingsTile.chevron(context),
             onPressed: (_) => _selectDownloadDirectory(),
           ),
           SettingsTile.switchTile(
@@ -160,11 +160,3 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage> {
   }
 }
 
-Widget _adaptiveTrailingChevron(BuildContext context) {
-  final apple = usesAppleDesign(context);
-  return Icon(
-    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
-    size: apple ? 16 : 24,
-    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
-  );
-}

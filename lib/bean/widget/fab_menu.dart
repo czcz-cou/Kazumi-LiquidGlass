@@ -40,7 +40,6 @@ class _FabMenuState extends State<FabMenu> {
   /// iOS turns the speed-dial into a native action sheet anchored on a
   /// Liquid Glass capsule (or a tinted circular button when glass is off).
   Future<void> _showAppleMenu(BuildContext context) async {
-    KazumiHaptics.play(KazumiHaptic.light);
     await showCupertinoModalPopup<void>(
       context: context,
       builder: (sheetContext) => CupertinoActionSheet(
@@ -90,7 +89,12 @@ class _FabMenuState extends State<FabMenu> {
         button: true,
         label: widget.tooltip,
         child: IosPressFeedback(
-          onTap: () => _showAppleMenu(context),
+          onTap: () {
+            // The LiquidGlass capsule plays its own haptic; this tinted
+            // circular button needs the feedback explicitly here.
+            KazumiHaptics.play(KazumiHaptic.light);
+            _showAppleMenu(context);
+          },
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: colors.primary,

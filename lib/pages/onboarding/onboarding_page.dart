@@ -148,7 +148,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final Widget primary;
     if (apple) {
       secondary = CupertinoButton(
-        minSize: 44,
+        minimumSize: const Size(0, 44),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         onPressed: secondaryAction,
         child: Text(
@@ -157,18 +157,22 @@ class _OnboardingPageState extends State<OnboardingPage> {
         ),
       );
       primary = CupertinoButton.filled(
-        minSize: 50,
+        minimumSize: const Size(0, 50),
         borderRadius: BorderRadius.circular(28),
         padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
         onPressed: () => _navigate(forward: true),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              _primaryLabel,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: CupertinoColors.white,
+            Flexible(
+              child: Text(
+                _primaryLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onPrimary,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -216,10 +220,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 children: [primary, const SizedBox(height: 4), secondary],
               )
             : Row(children: [
-                secondary,
+                Flexible(child: secondary),
                 const SizedBox(width: 16),
                 const Spacer(),
-                primary,
+                Flexible(child: primary),
               ]),
       );
     });

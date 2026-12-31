@@ -197,8 +197,11 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
     return SplitListGroup(
       children: [
         InkWell(
-          onTap: () => setState(
-              () => _disableAutoUpdate = !_disableAutoUpdate),
+          onTap: () {
+            final next = !_disableAutoUpdate;
+            setState(() => _disableAutoUpdate = next);
+            widget.onDisableAutoUpdateChanged!(next);
+          },
           overlayColor: KazumiDesignTokens.rowOverlay(context),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

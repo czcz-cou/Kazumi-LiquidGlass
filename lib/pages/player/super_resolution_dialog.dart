@@ -123,6 +123,11 @@ class _SuperResolutionDialogState extends State<SuperResolutionDialog> {
     if (usesAppleDesign(context)) {
       return KazumiAlertDialog(
         title: '超分辨率',
+        // The default 320 pt iOS alert width leaves the four mode segments
+        // (关闭 / 仅锐化 / 效率档 / 质量档) too cramped and truncates labels on
+        // narrow phones; widen the rich-body card and let it clamp to the
+        // viewport.
+        constraints: const BoxConstraints(maxWidth: 360),
         content: contentBody,
         actions: [
           KazumiAlertAction(

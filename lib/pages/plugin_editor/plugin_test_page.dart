@@ -451,26 +451,32 @@ class _PluginTestPageState extends State<PluginTestPage> {
           child: Wrap(spacing: 8, runSpacing: 8, children: [
             for (final (index, road) in roads.indexed)
               if (apple)
-                IosPressFeedback(
-                  onTap: () => setState(() => _roadIndex = index),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 36),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: index == _roadIndex
-                          ? colors.primary
-                          : tokens.secondaryFill,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Text(
-                      '${road.name} · ${road.data.length}',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
+                Semantics(
+                  button: true,
+                  selected: index == _roadIndex,
+                  toggled: index == _roadIndex,
+                  child: IosPressFeedback(
+                    onTap: () => setState(() => _roadIndex = index),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
                         color: index == _roadIndex
-                            ? colors.onPrimary
-                            : colors.onSurface,
+                            ? colors.primary
+                            : tokens.secondaryFill,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Text(
+                        '${road.name} · ${road.data.length}',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: index == _roadIndex
+                              ? colors.onPrimary
+                              : colors.onSurface,
+                        ),
                       ),
                     ),
                   ),

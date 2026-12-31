@@ -408,6 +408,17 @@ class SettingsSliderTile extends StatelessWidget {
 }
 
 class SettingsTile<T> extends StatelessWidget {
+  /// Trailing disclosure chevron for navigable rows, matching the active
+  /// platform (Cupertino chevron on Apple, Material chevron elsewhere).
+  static Widget chevron(BuildContext context) {
+    final apple = usesAppleDesign(context);
+    return Icon(
+      apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
+      size: apple ? 16 : 24,
+      color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
+    );
+  }
+
   const SettingsTile({
     super.key,
     required this.title,
@@ -476,71 +487,89 @@ class SettingsTile<T> extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: _tapHandler(context),
-        statesController: SplitListRow.statesOf(context),
-        overlayColor: KazumiDesignTokens.rowOverlay(context),
-        child: SettingsTileFrame(
-          twoLine: description != null,
-          child: Row(
-            children: [
-              Expanded(
-                child: _TileLabel(
-                  title: title,
-                  description: description,
-                  enabled: enabled,
-                ),
+  Widget build(BuildContext context) {
+    final isRadio = _kind == _TileKind.radio;
+    final radioGroup = isRadio ? RadioGroup.maybeOf<T>(context) : null;
+    final radioSelected =
+        isRadio && radioGroup?.groupValue == radioValue;
+    final row = InkWell(
+      onTap: _tapHandler(context),
+      statesController: SplitListRow.statesOf(context),
+      overlayColor: KazumiDesignTokens.rowOverlay(context),
+      child: SettingsTileFrame(
+        twoLine: description != null,
+        child: Row(
+          children: [
+            Expanded(
+              child: _TileLabel(
+                title: title,
+                description: description,
+                enabled: enabled,
               ),
-              if (value != null) ...[
-                const SizedBox(width: 12),
-                _TileValue(enabled: enabled, child: value!),
-              ],
-              if (trailing != null) ...[
-                SizedBox(width: value == null ? 12 : 4),
-                IconTheme.merge(
-                  data: IconThemeData(
-                    color: enabled
-                        ? Theme.of(context).colorScheme.onSurfaceVariant
-                        : _disabledOn(context),
-                  ),
-                  child: trailing!,
-                ),
-              ],
-              if (_kind == _TileKind.toggle) ...[
-                const SizedBox(width: 12),
-                // Adaptive: renders the native Cupertino switch on iOS and
-                // the Material switch everywhere else.
-                Switch.adaptive(
-                  value: initialValue ?? false,
-                  padding: EdgeInsets.zero,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  onChanged: enabled ? onToggle : null,
-                ),
-              ],
-              if (_kind == _TileKind.radio) ...[
-                const SizedBox(width: 12),
-                if (KazumiDesignTokens.of(context).apple)
-                  // iOS grouped lists mark the selection with a tinted checkmark
-                  // instead of a Material radio ring.
-                  SizedBox.square(
-                    dimension: 20,
-                    child: RadioGroup.maybeOf<T>(context)?.groupValue ==
-                            radioValue
-                        ? Icon(
-                            CupertinoIcons.checkmark,
-                            size: 20,
-                            color: Theme.of(context).colorScheme.primary,
-                          )
-                        : null,
-                  )
-                else
-                  SizedBox.square(
-                    dimension: 20,
-                    child: Radio<T>(value: radioValue as T, enabled: enabled),
-                  ),
-              ],
+            ),
+            if (value != null) ...[
+              const SizedBox(width: 12),
+              _TileValue(enabled: enabled, child: value!),
             ],
-          ),
+            if (trailing != null) ...[
+              SizedBox(width: value == null ? 12 : 4),
+              IconTheme.merge(
+                data: IconThemeData(
+                  color: enabled
+                      ? Theme.of(context).colorScheme.onSurfaceVariant
+                      : _disabledOn(context),
+                ),
+                child: trailing!,
+              ),
+            ],
+            if (_kind == _TileKind.toggle) ...[
+              const SizedBox(width: 12),
+              // Adaptive: renders the native Cupertino switch on iOS and
+              // the Material switch everywhere else.
+              Switch.adaptive(
+                value: initialValue ?? false,
+                padding: EdgeInsets.zero,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: enabled ? onToggle : null,
+              ),
+            ],
+            if (isRadio) ...[
+              const SizedBox(width: 12),
+              if (KazumiDesignTokens.of(context).apple)
+                // iOS grouped lists mark the selection with a tinted checkmark
+                // instead of a Material radio ring.
+                SizedBox.square(
+                  dimension: 20,
+                  child: radioSelected
+                      ? Icon(
+                          CupertinoIcons.checkmark,
+                          size: 20,
+                          color: enabled
+                              ? Theme.of(context).colorScheme.primary
+                              : _disabledOn(context),
+                        )
+                      : null,
+                )
+              else
+                SizedBox.square(
+                  dimension: 20,
+                  child: Radio<T>(value: radioValue as T, enabled: enabled),
+                ),
+            ],
+          ],
         ),
-      );
+      ),
+    );
+    if (!isRadio) return row;
+    // Apple drops the Material Radio widget, so restore the single-choice
+    // group semantics, checked state and disabled state for VoiceOver and
+    // keyboard navigation.
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: radioSelected,
+      selected: radioSelected,
+      enabled: enabled,
+      child: row,
+    );
+  }
 }

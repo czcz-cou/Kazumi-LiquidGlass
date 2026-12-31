@@ -30,6 +30,8 @@ class EditorTextField extends StatelessWidget {
         controller: controller,
         minLines: 1,
         maxLines: maxLines,
+        autocorrect: false,
+        enableSuggestions: false,
         placeholder: hint ?? '未填写',
         placeholderStyle: TextStyle(color: design.tertiaryLabel),
         style: monospace
@@ -43,7 +45,8 @@ class EditorTextField extends StatelessWidget {
       );
       final helperText = helper;
       return Padding(
-        padding: EdgeInsets.only(bottom: helperText == null ? 0 : 12),
+        padding: EdgeInsets.fromLTRB(
+            16, 12, 16, helperText == null ? 12 : 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -166,25 +169,36 @@ class EditorSwitchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final design = KazumiDesignTokens.of(context);
     if (design.apple) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+      return InkWell(
+        onTap: () => onChanged(!value),
+        statesController: SplitListRow.statesOf(context),
+        overlayColor: KazumiDesignTokens.rowOverlay(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: MergeSemantics(
+            child: Semantics(
+              checked: value,
+              label: title,
+              child: Row(
                 children: [
-                  Text(title),
-                  Text(description,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: design.secondaryLabel)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(title),
+                        Text(description,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: design.secondaryLabel)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  CupertinoSwitch(value: value, onChanged: onChanged),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            CupertinoSwitch(value: value, onChanged: onChanged),
-          ],
+          ),
         ),
       );
     }

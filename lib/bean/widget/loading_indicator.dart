@@ -29,23 +29,34 @@ class LoadingIndicator extends StatefulWidget {
 
 class _LoadingIndicatorState extends State<LoadingIndicator>
     with SingleTickerProviderStateMixin {
-  /// Seconds the indicator has been running.
-  late final _elapsed = AnimationController.unbounded(vsync: this);
+  /// Seconds the indicator has been running. Created lazily so Apple builds
+  /// (which render the native system spinner) never register a Dart ticker.
+  AnimationController? _elapsed;
+
+  AnimationController _ensureController() =>
+      _elapsed ??= AnimationController.unbounded(vsync: this);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (usesAppleDesign(context)) {
+      // The native CupertinoActivityIndicator animates itself; stop any
+      // running Dart clock so ProMotion can downshift and no repaints occur.
+      _elapsed?.stop();
+      return;
+    }
+    final controller = _ensureController();
     if (MediaQuery.disableAnimationsOf(context) ||
         !TickerMode.valuesOf(context).enabled) {
-      _elapsed.stop();
-    } else if (!_elapsed.isAnimating) {
-      _elapsed.animateWith(_Clock(_elapsed.value));
+      controller.stop();
+    } else if (!controller.isAnimating) {
+      controller.animateWith(_Clock(controller.value));
     }
   }
 
   @override
   void dispose() {
-    _elapsed.dispose();
+    _elapsed?.dispose();
     super.dispose();
   }
 
@@ -67,6 +78,7 @@ class _LoadingIndicatorState extends State<LoadingIndicator>
         ),
       );
     }
+    final controller = _ensureController();
     return Semantics(
       label: widget.semanticsLabel,
       child: RepaintBoundary(
@@ -74,7 +86,7 @@ class _LoadingIndicatorState extends State<LoadingIndicator>
           dimension: widget.size,
           child: CustomPaint(
             painter: _LoadingShapePainter(
-              elapsed: _elapsed,
+              elapsed: controller,
               color: color,
             ),
           ),

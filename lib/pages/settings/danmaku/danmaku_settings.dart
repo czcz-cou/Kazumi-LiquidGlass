@@ -6,7 +6,6 @@ import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/bean/widget/ios_controls.dart';
 import 'package:kazumi/pages/settings/danmaku/danmaku_ch_convert_tile.dart';
 import 'package:kazumi/services/storage/storage.dart';
-import 'package:kazumi/utils/apple_design.dart';
 
 class DanmakuSettingsPage extends StatefulWidget {
   const DanmakuSettingsPage({super.key});
@@ -248,7 +247,7 @@ class _DanmakuSettingsPageState extends State<DanmakuSettingsPage> {
                 context.pushNamed('/settings/danmaku/shield');
               },
               title: const Text('关键词屏蔽'),
-              trailing: _adaptiveTrailingChevron(context),
+              trailing: SettingsTile.chevron(context),
             ),
             SettingsTile.switchTile(
               onToggle: (value) async {
@@ -391,11 +390,3 @@ class _DanmakuSettingsPageState extends State<DanmakuSettingsPage> {
   }
 }
 
-Widget _adaptiveTrailingChevron(BuildContext context) {
-  final apple = usesAppleDesign(context);
-  return Icon(
-    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
-    size: apple ? 16 : 24,
-    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
-  );
-}

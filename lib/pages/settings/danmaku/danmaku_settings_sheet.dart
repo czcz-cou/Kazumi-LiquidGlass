@@ -215,14 +215,14 @@ class _DanmakuSettingsSheetState extends State<_DanmakuSettingsSheet> {
                       normalizeDanmakuTimeOffset(GStorage.getSetting<double>(
                           SettingsKeys.danmakuTimeOffset)),
                     )),
-                    trailing: _adaptiveTrailingChevron(context),
+                    trailing: SettingsTile.chevron(context),
                     onPressed: (context) => Navigator.of(context)
                         .pop(_DanmakuSettingsDestination.timeOffset),
                   ),
                   SettingsTile(
                     title: const Text('屏蔽规则'),
                     description: const Text('关键词与正则表达式'),
-                    trailing: _adaptiveTrailingChevron(context),
+                    trailing: SettingsTile.chevron(context),
                     onPressed: (context) => Navigator.of(context)
                         .pop(_DanmakuSettingsDestination.shield),
                   ),
@@ -242,29 +242,28 @@ class _DanmakuSettingsSheetState extends State<_DanmakuSettingsSheet> {
     }
     final tokens = KazumiDesignTokens.of(context);
     final colors = Theme.of(context).colorScheme;
-    return IosPressFeedback(
-      onTap: () => onSelected(!selected),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? colors.primary : tokens.secondaryFill,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-              color: selected ? colors.onPrimary : colors.onSurface),
+    return Semantics(
+      button: true,
+      selected: selected,
+      toggled: selected,
+      child: IosPressFeedback(
+        onTap: () => onSelected(!selected),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? colors.primary : tokens.secondaryFill,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+                color: selected ? colors.onPrimary : colors.onSurface),
+          ),
         ),
       ),
     );
   }
 }
 
-Widget _adaptiveTrailingChevron(BuildContext context) {
-  final apple = usesAppleDesign(context);
-  return Icon(
-    apple ? CupertinoIcons.chevron_right : Icons.chevron_right_rounded,
-    size: apple ? 16 : 24,
-    color: apple ? KazumiDesignTokens.of(context).tertiaryLabel : null,
-  );
-}

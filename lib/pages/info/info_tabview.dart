@@ -18,7 +18,6 @@ import 'package:kazumi/modules/staff/staff_item.dart';
 import 'package:kazumi/bean/widget/ios_motion.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
-import 'package:kazumi/utils/device.dart';
 
 class InfoTabView extends StatefulWidget {
   const InfoTabView({
@@ -143,7 +142,7 @@ class _InfoTabViewState extends State<InfoTabView> {
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8.0,
-                runSpacing: (isDesktop() || usesAppleDesign(context)) ? 8 : 0,
+                runSpacing: 8.0,
                 children: List<Widget>.generate(
                     fullTag || widget.bangumiItem.tags.length < 13
                         ? widget.bangumiItem.tags.length

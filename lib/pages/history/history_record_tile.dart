@@ -215,6 +215,24 @@ class HistoryRecordTile extends StatelessWidget {
     );
   }
 
+  /// Disabled, non-interactive sheet row: muted text with no tap handler, so a
+  /// press neither runs an action nor dismisses the sheet.
+  static Widget _disabledCollectRow(BuildContext context, String label) {
+    final design = KazumiDesignTokens.of(context);
+    return Semantics(
+      button: false,
+      enabled: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: design.tertiaryLabel),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showAppleActions(BuildContext context) async {
     KazumiHaptics.play(KazumiHaptic.light);
     await showCupertinoModalPopup<void>(
@@ -234,24 +252,26 @@ class HistoryRecordTile extends StatelessWidget {
             child: const Text('番剧详情'),
           ),
           for (final type in CollectType.values)
-            CupertinoActionSheetAction(
-              onPressed: () {
-                if (onChangeCollect == null) return;
-                Navigator.of(sheetContext).pop();
-                onChangeCollect!(type);
-              },
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (collectType == type) ...[
-                    const Icon(CupertinoIcons.checkmark, size: 18),
-                    const SizedBox(width: 6),
+            if (onChangeCollect == null)
+              _disabledCollectRow(context, '追番状态：${type.label}')
+            else
+              CupertinoActionSheetAction(
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  onChangeCollect!(type);
+                },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (collectType == type) ...[
+                      const Icon(CupertinoIcons.checkmark, size: 18),
+                      const SizedBox(width: 6),
+                    ],
+                    Text('追番状态：${type.label}'),
                   ],
-                  Text('追番状态：${type.label}'),
-                ],
+                ),
               ),
-            ),
           CupertinoActionSheetAction(
             isDestructiveAction: true,
             onPressed: () {

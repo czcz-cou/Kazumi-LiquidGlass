@@ -180,8 +180,8 @@ class _HistoryListViewState extends State<HistoryListView> {
   ) {
     if (usesAppleDesign(context)) {
       final design = KazumiDesignTokens.of(context);
-      return SizedBox(
-        height: 44,
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
         child: CupertinoSearchTextField(
           controller: _searchController,
           focusNode: _searchFocus,

@@ -317,14 +317,17 @@ class _SyncTextFieldState extends State<SyncTextField> {
   Widget _buildAppleField(BuildContext context) {
     final design = KazumiDesignTokens.of(context);
     final suffix = widget.secret
-        ? CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            minimumSize: const Size.square(36),
-            onPressed: () => setState(() => _obscured = !_obscured),
-            child: Icon(
-              _obscured ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
-              size: 20,
-              color: design.secondaryLabel,
+        ? Tooltip(
+            message: _obscured ? '显示${widget.label}' : '隐藏${widget.label}',
+            child: CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size.square(36),
+              onPressed: () => setState(() => _obscured = !_obscured),
+              child: Icon(
+                _obscured ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                size: 20,
+                color: design.secondaryLabel,
+              ),
             ),
           )
         : null;
@@ -334,41 +337,50 @@ class _SyncTextFieldState extends State<SyncTextField> {
       enabled: widget.enabled,
       builder: (state) {
         final error = state.hasError ? state.errorText : widget.errorText;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            CupertinoTextField(
-              controller: widget.controller,
-              obscureText: _obscured,
-              enabled: widget.enabled,
-              keyboardType: widget.keyboardType,
-              textInputAction: widget.textInputAction,
-              placeholder: widget.hint ?? widget.label,
-              placeholderStyle: TextStyle(color: design.tertiaryLabel),
-              onChanged: (value) {
-                state.didChange(value);
-                widget.onChanged?.call(value);
-              },
-              onSubmitted: widget.onSubmitted,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: design.tertiaryFill,
-                borderRadius: BorderRadius.circular(12),
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(widget.label,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: design.secondaryLabel)),
+              const SizedBox(height: 6),
+              CupertinoTextField(
+                controller: widget.controller,
+                obscureText: _obscured,
+                enabled: widget.enabled,
+                autocorrect: false,
+                enableSuggestions: false,
+                keyboardType: widget.keyboardType,
+                textInputAction: widget.textInputAction,
+                placeholder: widget.hint ?? widget.label,
+                placeholderStyle: TextStyle(color: design.tertiaryLabel),
+                onChanged: (value) {
+                  state.didChange(value);
+                  widget.onChanged?.call(value);
+                },
+                onSubmitted: widget.onSubmitted,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: design.tertiaryFill,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                suffix: suffix,
               ),
-              suffix: suffix,
-            ),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8, left: 4),
-                child: Text(
-                  error,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.error,
-                    fontSize: 13,
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, left: 4),
+                  child: Text(
+                    error,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
       },
     );

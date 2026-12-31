@@ -108,30 +108,45 @@ class SettingsLargeAppBar extends StatelessWidget {
       title: control(
         searchField ??
             DragToMoveArea(
-              child: SizedBox(
-                width: double.infinity,
-                child: _CollapseFade(
-                  showCollapsed: true,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: centerCollapsedTitle
-                        ? CrossAxisAlignment.center
-                        : CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        textAlign:
-                            centerCollapsedTitle ? TextAlign.center : null,
-                        style: apple ? text.titleMedium : null,
-                      ),
-                      if (embedded && subtitle != null)
-                        Text(
-                          subtitle!,
-                          style: embeddedSubtitleStyle,
+              child: _CollapseFade(
+                showCollapsed: true,
+                child: centerCollapsedTitle
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: apple ? text.titleMedium : null,
+                          ),
+                          if (embedded && subtitle != null)
+                            Text(
+                              subtitle!,
+                              style: embeddedSubtitleStyle,
+                            ),
+                        ],
+                      )
+                    : SizedBox(
+                        width: double.infinity,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: apple ? text.titleMedium : null,
+                            ),
+                            if (embedded && subtitle != null)
+                              Text(
+                                subtitle!,
+                                style: embeddedSubtitleStyle,
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
-                ),
+                      ),
               ),
             ),
       ),

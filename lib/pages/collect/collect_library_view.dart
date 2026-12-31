@@ -329,8 +329,8 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
       final colors = Theme.of(context).colorScheme;
       return Semantics(
         label: '搜索收藏',
-        child: SizedBox(
-          height: 44,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
           child: CupertinoSearchTextField(
             controller: _searchController,
             focusNode: _searchFocus,

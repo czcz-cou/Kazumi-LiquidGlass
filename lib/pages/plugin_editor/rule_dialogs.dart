@@ -315,7 +315,7 @@ class _RuleTextField extends StatelessWidget {
     required this.label,
     required this.hint,
     this.minLines,
-    this.maxLines,
+    this.maxLines = 1,
     this.autofocus = false,
     this.enabled = true,
     this.keyboardType,
@@ -344,64 +344,71 @@ class _RuleTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final design = KazumiDesignTokens.of(context);
     final colors = Theme.of(context).colorScheme;
-    final textField = design.apple
-        ? CupertinoTextField(
-            controller: controller,
-            enabled: enabled,
-            minLines: minLines,
-            maxLines: maxLines,
-            autofocus: autofocus,
-            keyboardType: keyboardType,
-            placeholder: hint,
-            placeholderStyle: TextStyle(color: design.tertiaryLabel),
-            onChanged: onChanged,
-            onSubmitted: onSubmitted,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: design.tertiaryFill,
-              borderRadius: BorderRadius.circular(16),
-            ),
-          )
-        : TextField(
-            controller: controller,
-            enabled: enabled,
-            minLines: minLines,
-            maxLines: maxLines,
-            autofocus: autofocus,
-            keyboardType: keyboardType,
-            onChanged: onChanged,
-            onSubmitted: onSubmitted,
-            decoration: _inputDecoration(context, label: label, hint: hint)
-                .copyWith(
-              alignLabelWithHint: true,
-              errorText: errorText,
-              errorMaxLines: errorMaxLines,
-              helperText: helperText,
-            ),
-          );
+    final multiline = (maxLines ?? 1) > 1 || (minLines ?? 1) > 1;
     if (design.apple) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          textField,
-          if (helperText != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8, left: 4),
-              child: Text(helperText!,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: colors.onSurfaceVariant)),
-            ),
-          if (errorText != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8, left: 4),
-              child: Text(errorText!,
-                  maxLines: errorMaxLines,
-                  style: TextStyle(color: colors.error, fontSize: 13)),
-            ),
-        ],
+      final field = CupertinoTextField(
+        controller: controller,
+        enabled: enabled,
+        minLines: minLines,
+        maxLines: maxLines,
+        autofocus: autofocus,
+        keyboardType: keyboardType,
+        autocorrect: false,
+        enableSuggestions: false,
+        placeholder: hint,
+        placeholderStyle: TextStyle(color: design.tertiaryLabel),
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: design.tertiaryFill,
+          borderRadius: BorderRadius.circular(16),
+        ),
       );
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(label,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: design.secondaryLabel)),
+            const SizedBox(height: 6),
+            field,
+            if (helperText != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, left: 4),
+                child: Text(helperText!,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.onSurfaceVariant)),
+              ),
+            if (errorText != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, left: 4),
+                child: Text(errorText!,
+                    maxLines: errorMaxLines,
+                    style: TextStyle(color: colors.error, fontSize: 13)),
+              ),
+          ],
+        );
     }
-    return textField;
+    return TextField(
+      controller: controller,
+      enabled: enabled,
+      minLines: minLines,
+      maxLines: multiline ? maxLines : 1,
+      autofocus: autofocus,
+      keyboardType: keyboardType,
+      autocorrect: false,
+      enableSuggestions: false,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      decoration: _inputDecoration(context, label: label, hint: hint)
+          .copyWith(
+        alignLabelWithHint: true,
+        errorText: errorText,
+        errorMaxLines: errorMaxLines,
+        helperText: helperText,
+      ),
+    );
   }
 }
 
