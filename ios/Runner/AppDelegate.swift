@@ -43,11 +43,23 @@ import app_links
         )
         channel.setMethodCallHandler { [weak self] (call: FlutterMethodCall, result: @escaping FlutterResult) in
             if call.method == "openWithReferer" {
-                guard let args = call.arguments else { return }
-                if let myArgs = args as? [String: Any],
-                   let url = myArgs["url"] as? String,
-                   let referer = myArgs["referer"] as? String {
-                    self?.openVideoWithReferer(url: url, referer: referer)
+                guard let myArgs = call.arguments as? [String: Any],
+                      let url = myArgs["url"] as? String,
+                      let referer = myArgs["referer"] as? String else {
+                    result(FlutterError(
+                        code: "bad_args",
+                        message: "openWithReferer requires string url and referer",
+                        details: nil
+                    ))
+                    return
+                }
+                guard self?.openVideoWithReferer(url: url, referer: referer) == true else {
+                    result(FlutterError(
+                        code: "present_failed",
+                        message: "Unable to present AVPlayerViewController",
+                        details: nil
+                    ))
+                    return
                 }
                 result(nil)
             } else {
@@ -109,8 +121,11 @@ import app_links
     // TODO: ADD VLC SUPPORT
     // VLC can be downloaded from iOS App Store, but don't know how to build selectable app lists, while checking if it is installled.
     // VLC supports more video formats than AVPlayer but does not support referer while AVPlayer does
-    private func openVideoWithReferer(url: String, referer: String) {
-        guard let videoUrl = URL(string: url) else { return }
+    @discardableResult
+    private func openVideoWithReferer(url: String, referer: String) -> Bool {
+        guard let videoUrl = URL(string: url), let presenter = topViewController() else {
+            return false
+        }
 
         let headers: [String: String] = [
             "Referer": referer,
@@ -118,18 +133,44 @@ import app_links
         let asset = AVURLAsset(url: videoUrl, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
         let playerItem = AVPlayerItem(asset: asset)
         let player = AVPlayer(playerItem: playerItem)
-        let playerViewController = AVPlayerViewController()
+        let playerViewController = KazumiExternalPlayerViewController()
         playerViewController.player = player
         playerViewController.videoGravity = AVLayerVideoGravity.resizeAspect
+        // UIViewController defaults to a page sheet on iPad; the external player
+        // must always open full screen, like AVPlayerViewController expects.
+        playerViewController.modalPresentationStyle = .fullScreen
 
-        // Use UIScene API instead of deprecated keyWindow
-        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let rootViewController = windowScene.windows.first?.rootViewController else {
-            return
+        presenter.present(playerViewController, animated: true) {
+            player.play()
         }
+        return true
+    }
 
-        rootViewController.present(playerViewController, animated: true) {
-            playerViewController.player?.play()
+    /// Returns the top-most view controller of the active window scene so a
+    /// presented Flutter dialog/sheet never blocks the external player.
+    private func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive })
+            ?? scenes.first else {
+            return nil
+        }
+        let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController {
+            top = presented
+        }
+        return top
+    }
+}
+
+/// AVPlayerViewController keeps playing audio after it is dismissed unless it
+/// is told to stop; stop playback and drop the player when the screen goes away.
+private final class KazumiExternalPlayerViewController: AVPlayerViewController {
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed || isMovingFromParent {
+            player?.pause()
+            player = nil
         }
     }
 }
@@ -155,27 +196,33 @@ private enum KazumiHaptics {
     }
 
     static func play(_ name: String) {
+        // Re-arm only the generator that fired (Apple's recommended pattern
+        // for consecutive feedback) instead of waking all five every time.
         switch name {
         case "selection":
             selectionGenerator.selectionChanged()
+            selectionGenerator.prepare()
         case "light":
             lightGenerator.impactOccurred()
+            lightGenerator.prepare()
         case "medium":
             mediumGenerator.impactOccurred()
+            mediumGenerator.prepare()
         case "heavy":
             heavyGenerator.impactOccurred()
+            heavyGenerator.prepare()
         case "success":
             notificationGenerator.notificationOccurred(.success)
+            notificationGenerator.prepare()
         case "warning":
             notificationGenerator.notificationOccurred(.warning)
+            notificationGenerator.prepare()
         case "error":
             notificationGenerator.notificationOccurred(.error)
+            notificationGenerator.prepare()
         default:
             break
         }
-        // Re-arm the Taptic Engine right after firing (Apple's recommended
-        // pattern for consecutive feedback).
-        prepare()
     }
 }
 
@@ -187,18 +234,6 @@ private func kazumiColorFromARGB(_ argb: Int) -> UIColor {
     let g = CGFloat((argb >> 8) & 0xFF) / 255.0
     let b = CGFloat(argb & 0xFF) / 255.0
     return UIColor(red: r, green: g, blue: b, alpha: a)
-}
-
-private func kazumiIsUIGlassAvailable() -> Bool {
-    #if compiler(>=6.2)
-    if #available(iOS 26.0, *) {
-        guard let cls = NSClassFromString("UIGlassEffect") as? NSObject.Type else {
-            return false
-        }
-        return cls.responds(to: Selector(("effectWithStyle:")))
-    }
-    #endif
-    return false
 }
 
 // MARK: - 1. Native iOS 26/27 Liquid Glass UITabBar Platform View
@@ -363,22 +398,9 @@ private final class NativeLiquidGlassTabBarPlatformView: NSObject, FlutterPlatfo
 
 // MARK: - 2. Native iOS 26/27 UIGlassEffect Backdrop Surface Platform View
 
-private final class WeakGlassDisplayLinkProxy: NSObject {
-    private weak var target: NativeGlassBackdropUIView?
-
-    init(_ target: NativeGlassBackdropUIView) {
-        self.target = target
-    }
-
-    @objc func tick() {
-        target?.onVisibilityTick()
-    }
-}
-
 private final class NativeGlassBackdropUIView: UIView {
     private let effectView = UIVisualEffectView()
     private var isMounted = false
-    private var visibilityLink: CADisplayLink?
 
     var styleName: String = "regular"
     var isInteractiveGlass: Bool = false
@@ -406,79 +428,36 @@ private final class NativeGlassBackdropUIView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    deinit {
-        visibilityLink?.invalidate()
-    }
-
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         return nil
-    }
-
-    private var isEffectRenderable: Bool {
-        guard window != nil else { return false }
-        var opacity: CGFloat = 1.0
-        var cursor: UIView? = self
-        while let current = cursor {
-            if current.isHidden { return false }
-            opacity *= current.alpha
-            cursor = current.superview
-        }
-        return opacity > 0.02
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         effectView.frame = bounds
         updateFallbackMask()
-        guard !isMounted else { return }
-        if isEffectRenderable {
+        if !isMounted {
             installEffect()
-        } else {
-            startWaitingForVisibility()
         }
     }
 
     override func willMove(toWindow newWindow: UIWindow?) {
         super.willMove(toWindow: newWindow)
         if newWindow == nil {
+            isMounted = false
             effectView.effect = UIVisualEffect()
         }
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil {
-            isMounted = false
-            stopWaitingForVisibility()
-        } else {
+        if window != nil {
             setNeedsLayout()
         }
-    }
-
-    fileprivate func onVisibilityTick() {
-        if isEffectRenderable {
-            setNeedsLayout()
-        }
-    }
-
-    private func startWaitingForVisibility() {
-        guard visibilityLink == nil else { return }
-        let link = CADisplayLink(
-            target: WeakGlassDisplayLinkProxy(self),
-            selector: #selector(WeakGlassDisplayLinkProxy.tick)
-        )
-        link.add(to: .main, forMode: .common)
-        visibilityLink = link
-    }
-
-    private func stopWaitingForVisibility() {
-        visibilityLink?.invalidate()
-        visibilityLink = nil
     }
 
     private func installEffect() {
         isMounted = true
-        stopWaitingForVisibility()
         effectView.effect = UIVisualEffect()
         applyEffect()
     }
@@ -488,7 +467,7 @@ private final class NativeGlassBackdropUIView: UIView {
         guard isMounted else { return }
 
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *), kazumiIsUIGlassAvailable() {
+        if #available(iOS 26.0, *) {
             let uiStyle: UIGlassEffect.Style = (styleName == "clear") ? .clear : .regular
             let glass = UIGlassEffect(style: uiStyle)
             glass.isInteractive = isInteractiveGlass
