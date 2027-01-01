@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kazumi/bean/appbar/kazumi_large_title_bar.dart';
 import 'package:kazumi/bean/dialog/adaptive_bottom_sheet.dart';
 import 'package:kazumi/bean/widget/ios_motion.dart';
+import 'package:kazumi/modules/collect/collect_layout.dart';
+import 'package:kazumi/pages/collect/collect_library_view.dart';
 import 'package:kazumi/utils/apple_design.dart';
 
 ThemeData get _appleLight =>
@@ -86,6 +88,49 @@ void main() {
       // transparent inline copy.
       expect(find.bySemanticsLabel('追番'), findsOneWidget);
       handle.dispose();
+    });
+
+    testWidgets('collect library header stays visible below the large title', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1206, 2622);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: _appleLight,
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(402, 874),
+              padding: EdgeInsets.only(top: 59),
+              viewPadding: EdgeInsets.only(top: 59),
+            ),
+            child: Scaffold(
+              body: CollectLibraryView(
+                leadingSliver: const KazumiLargeTitleBar(title: '追番'),
+                entries: const [],
+                ratingLabelOf: (_) => null,
+                showRating: false,
+                layout: CollectLayout.cards,
+                onLayoutChanged: (_) {},
+                canEdit: (_) => false,
+                onOpen: (_) {},
+                onChangeType: (_, _) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final largeTitle = tester
+          .widgetList<Text>(find.text('追番'))
+          .firstWhere((t) => t.style?.fontSize == 34);
+      final titleRect = tester.getRect(find.byWidget(largeTitle));
+      final categoryRect = tester.getRect(find.text('全部'));
+      expect(categoryRect.top, greaterThan(titleRect.bottom));
+      expect(find.byType(SliverOverlapAbsorber), findsNothing);
+      expect(find.byType(SliverOverlapInjector), findsNothing);
     });
 
     testWidgets('follows Dynamic Type and grows the bar without clipping', (

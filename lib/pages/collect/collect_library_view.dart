@@ -65,7 +65,6 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
   final _searchFocus = FocusNode();
   final _libraryFocus = FocusNode();
   final _nestedScrollKey = GlobalKey<NestedScrollViewState>();
-  final _headerOverlapHandle = SliverOverlapAbsorberHandle();
   late TabController _tabController;
   bool? _disableAnimations;
   PageStorageBucket _resultsStorage = PageStorageBucket();
@@ -206,11 +205,7 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
                     context,
                   ).copyWith(overscroll: false, scrollbars: false),
                   headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                    if (widget.leadingSliver != null)
-                      SliverOverlapAbsorber(
-                        handle: _headerOverlapHandle,
-                        sliver: widget.leadingSliver!,
-                      ),
+                    if (widget.leadingSliver != null) widget.leadingSliver!,
                     SliverPadding(
                       padding: EdgeInsets.symmetric(horizontal: inset),
                       sliver: SliverToBoxAdapter(child: header),
@@ -423,8 +418,6 @@ class _CollectLibraryViewState extends State<CollectLibraryView>
             key: PageStorageKey('collect-results-${type?.value ?? 'all'}'),
             semanticChildCount: entries.length,
             slivers: [
-              if (widget.leadingSliver != null)
-                SliverOverlapInjector(handle: _headerOverlapHandle),
               if (entries.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
