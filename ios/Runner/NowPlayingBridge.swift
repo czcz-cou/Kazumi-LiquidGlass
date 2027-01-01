@@ -95,13 +95,29 @@ final class KazumiNowPlayingBridge: NSObject {
         }
     }
 
-    /// media_kit/libmpv does not configure AVAudioSession itself. Dart's
-    /// audio_session already requests playback + active; this is the native
-    /// safeguard for the video background audio path.
+    /// Keeps the app's AVAudioSession in a Now Playing-eligible state.
+    ///
+    /// Dart's audio_session already requests playback + active; this is the
+    /// native safeguard for the video background audio path.
+    ///
+    /// media_kit's libmpv (its iOS "audiounit" audio output) configures the
+    /// shared AVAudioSession too when audio output starts: it calls
+    /// `setCategory:withOptions:` with `AVAudioSessionCategoryOptionMixWithOthers`
+    /// (plus `AVAudioSessionModeMoviePlayback`). audiomxd records that as
+    /// `InterruptionStyle = MixWithEveryone` and its NowPlayingAppManager then
+    /// reports `allowedToBeNowPlayingApp NO` -> the audio I/O node is marked
+    /// "not Now Playing eligible" -> mediaremoted treats this app as "not the
+    /// now-playing client" and rejects every MediaSession activation request
+    /// (`requestToBecomeApplicationPrimary` / `requestToBecomeSystemPrimary`).
+    /// The result is that the system never shows the Lock Screen / Dynamic
+    /// Island Now Playing UI. Re-assert a non-mixable `.playback` category
+    /// whenever the options (or category / mode) get changed behind our back.
     private func ensurePlaybackAudioSession() {
         let session = AVAudioSession.sharedInstance()
         do {
-            if session.category != .playback || session.mode != .moviePlayback {
+            if session.category != .playback
+                || session.mode != .moviePlayback
+                || !session.categoryOptions.isEmpty {
                 try session.setCategory(.playback, mode: .moviePlayback, options: [])
             }
             if !audioSessionConfigured {
