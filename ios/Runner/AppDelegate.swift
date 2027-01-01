@@ -8,6 +8,8 @@ import app_links
     // Native bridge for Reduce Transparency plus the system color channel,
     // both registered together in didInitializeImplicitFlutterEngine.
     private var accessibilityChannel: FlutterMethodChannel?
+    // iOS 27+ NowPlaying framework bridge (iOS 15-26 still use audio_service).
+    private var nowPlayingBridge: KazumiNowPlayingBridge?
 
     override func application(
         _ application: UIApplication,
@@ -158,6 +160,8 @@ import app_links
         // Warm the cached generators as soon as the engine is up so the first
         // tap does not pay the Taptic Engine spin-up delay.
         KazumiHaptics.prepare()
+        // Keep a strong reference so the channel handler stays alive.
+        nowPlayingBridge = KazumiNowPlayingBridge(messenger: messenger)
     }
 
     @objc private func handleReduceTransparencyStatusDidChange() {

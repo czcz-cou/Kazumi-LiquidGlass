@@ -5,14 +5,17 @@ import 'package:audio_service/audio_service.dart';
 import 'package:audio_service_mpris/audio_service_mpris.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/services/network/proxy_aware_image_cache_manager.dart';
+import 'package:kazumi/services/player/now_playing_bridge.dart';
 import 'package:kazumi/utils/async_session.dart';
 
 typedef AudioCallback = Future<void> Function();
 typedef AudioSeekCallback = Future<void> Function(Duration position);
 
 class AudioController {
-  AudioController();
+  AudioController({NowPlayingBridge? nowPlayingBridge})
+      : _nowPlaying = nowPlayingBridge ?? NowPlayingBridge();
 
+  final NowPlayingBridge _nowPlaying;
   _KazumiAudioHandler? _handler;
   Future<void>? _initFuture;
   String? _lastMediaItemCacheKey;
@@ -21,12 +24,22 @@ class AudioController {
   StreamSubscription<void>? _becomingNoisySubscription;
   AudioCallback? _onPlay;
   AudioCallback? _onPause;
+  AudioCallback? _onToggle;
+  AudioCallback? _onSkipToNext;
+  AudioCallback? _onSkipToPrevious;
+  AudioSeekCallback? _onSeek;
+  AudioSeekCallback? _onSeekBy;
   bool _playInterrupted = false;
   bool? _lastAudioSessionActive;
   final AsyncSessionOwner _sessions = AsyncSessionOwner();
   AsyncSession? _boundSession;
   bool _artworkPending = false;
   Uri? _artworkUri;
+  bool _usingNativeNowPlaying = false;
+  bool _sessionSuspended = false;
+  bool _lastPlaying = false;
+  Duration _lastPosition = Duration.zero;
+  Duration? _lastDuration;
 
   Future<void> ensureInitialized() {
     _initFuture ??= _initialize();
@@ -34,7 +47,6 @@ class AudioController {
   }
 
   Future<void> _initialize() async {
-    late _KazumiAudioHandler rawHandler;
     if (Platform.isLinux) {
       AudioServiceMpris.init(
         dBusName: 'io.github.Predidit.Kazumi.channel.audio',
@@ -46,18 +58,30 @@ class AudioController {
         canGoPrevious: true,
       );
     }
-    await AudioService.init(
-      builder: () {
-        rawHandler = _KazumiAudioHandler();
-        return rawHandler;
-      },
-      config: const AudioServiceConfig(
-        androidNotificationChannelId: 'io.github.Predidit.Kazumi.channel.audio',
-        androidNotificationChannelName: 'Kazumi Playback',
-        androidNotificationOngoing: true,
-      ),
-    );
-    _handler = rawHandler;
+    if (_nowPlaying.isIos) {
+      _usingNativeNowPlaying = await _nowPlaying.supportsMediaSession();
+    }
+    if (_usingNativeNowPlaying) {
+      // iOS 27+ is owned by the native NowPlaying bridge; keeping
+      // audio_service out avoids two owners fighting over Now Playing.
+      _nowPlaying.setCommandHandler(_handleNativeCommand);
+    } else {
+      late _KazumiAudioHandler rawHandler;
+      await AudioService.init(
+        builder: () {
+          rawHandler = _KazumiAudioHandler();
+          return rawHandler;
+        },
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'io.github.Predidit.Kazumi.channel.audio',
+          androidNotificationChannelName: 'Kazumi Playback',
+          androidNotificationOngoing: true,
+        ),
+      );
+      _handler = rawHandler;
+    }
+    // audio_session setup (including interruption and noisy listeners) is
+    // independent of which Now Playing implementation is active.
     await _initializeAudioSession();
   }
 
@@ -75,7 +99,7 @@ class AudioController {
         _becomingNoisySubscription?.cancel();
         _becomingNoisySubscription =
             _audioSession!.becomingNoisyEventStream.listen((_) {
-          if (_handler?.playbackState.value.playing ?? false) {
+          if (_isCurrentlyPlaying) {
             unawaited(_safePause());
           }
         });
@@ -85,8 +109,15 @@ class AudioController {
     }
   }
 
+  bool get _isCurrentlyPlaying {
+    if (_usingNativeNowPlaying) {
+      return _lastPlaying;
+    }
+    return _handler?.playbackState.value.playing ?? _lastPlaying;
+  }
+
   void _handleInterruptionEvent(AudioInterruptionEvent event) {
-    final isPlaying = _handler?.playbackState.value.playing ?? false;
+    final isPlaying = _isCurrentlyPlaying;
     if (event.begin) {
       if (!isPlaying) return;
       switch (event.type) {
@@ -114,6 +145,7 @@ class AudioController {
       if (_onPause != null) {
         await _onPause!();
       }
+      _lastPlaying = false;
     } catch (e) {
       KazumiLogger().w('AudioController: interruption pause failed', error: e);
     }
@@ -124,6 +156,7 @@ class AudioController {
       if (_onPlay != null) {
         await _onPlay!();
       }
+      _lastPlaying = true;
     } catch (e) {
       KazumiLogger().w('AudioController: interruption resume failed', error: e);
     }
@@ -139,12 +172,66 @@ class AudioController {
     }
   }
 
+  Future<void> _handleNativeCommand(NowPlayingCommand command) async {
+    switch (command.type) {
+      case NowPlayingCommandType.play:
+        _lastPlaying = true;
+        await _onPlay?.call();
+        return;
+      case NowPlayingCommandType.pause:
+        _lastPlaying = false;
+        await _onPause?.call();
+        return;
+      case NowPlayingCommandType.toggle:
+        final toggle = _onToggle;
+        if (toggle != null) {
+          await toggle();
+        } else if (_lastPlaying) {
+          _lastPlaying = false;
+          await _onPause?.call();
+        } else {
+          _lastPlaying = true;
+          await _onPlay?.call();
+        }
+        return;
+      case NowPlayingCommandType.seek:
+        await _onSeek?.call(command.position ?? Duration.zero);
+        return;
+      case NowPlayingCommandType.skipForward:
+      case NowPlayingCommandType.skipBackward:
+        final offset = command.offset ?? const Duration(seconds: 15);
+        final onSeekBy = _onSeekBy;
+        if (onSeekBy != null) {
+          await onSeekBy(offset);
+          return;
+        }
+        var target = _lastPosition + offset;
+        if (target.isNegative) {
+          target = Duration.zero;
+        }
+        final duration = _lastDuration;
+        if (duration != null && duration > Duration.zero && target > duration) {
+          target = duration;
+        }
+        await _onSeek?.call(target);
+        return;
+      case NowPlayingCommandType.nextEpisode:
+        await _onSkipToNext?.call();
+        return;
+      case NowPlayingCommandType.previousEpisode:
+        await _onSkipToPrevious?.call();
+        return;
+    }
+  }
+
   Future<void> bindCallbacks({
     required AudioCallback onPlay,
     required AudioCallback onPause,
     required AudioCallback onSkipToNext,
     required AudioCallback onSkipToPrevious,
     required AudioSeekCallback onSeek,
+    AudioCallback? onToggle,
+    AudioSeekCallback? onSeekBy,
     required String? artworkUrl,
   }) async {
     final binding = _sessions.begin();
@@ -157,6 +244,11 @@ class AudioController {
     }
     _onPlay = onPlay;
     _onPause = onPause;
+    _onToggle = onToggle;
+    _onSkipToNext = onSkipToNext;
+    _onSkipToPrevious = onSkipToPrevious;
+    _onSeek = onSeek;
+    _onSeekBy = onSeekBy;
     _handler?.bindCallbacks(
       onPlay: onPlay,
       onPause: onPause,
@@ -174,6 +266,11 @@ class AudioController {
   void _clearCallbacks() {
     _onPlay = null;
     _onPause = null;
+    _onToggle = null;
+    _onSkipToNext = null;
+    _onSkipToPrevious = null;
+    _onSeek = null;
+    _onSeekBy = null;
     _handler?.clearCallbacks();
   }
 
@@ -193,13 +290,57 @@ class AudioController {
     int? queueIndex,
     required bool canSkipToNext,
     required bool canSkipToPrevious,
+    int skipSeconds = 15,
   }) async {
     final binding = _boundSession;
     if (binding == null || binding.isStale) return;
     await ensureInitialized();
     if (binding.isStale) return;
-    await _setAudioSessionActive(playing);
+    if (_sessionSuspended) return;
+    _lastPlaying = playing;
+    // iOS keeps the audio session active for the lifetime of the published
+    // media session (including paused state) so Lock Screen / Dynamic Island
+    // can resume it. Other platforms keep the original playing-based toggle.
+    await _setAudioSessionActive(_nowPlaying.isIos ? true : playing);
     if (binding.isStale || _artworkPending) return;
+
+    final normalizedPosition = duration == null
+        ? updatePosition
+        : updatePosition > duration
+            ? duration
+            : updatePosition;
+    final normalizedBufferedPosition = duration == null
+        ? bufferedPosition
+        : bufferedPosition > duration
+            ? duration
+            : bufferedPosition;
+    _lastPosition = normalizedPosition;
+    _lastDuration = duration;
+
+    if (_usingNativeNowPlaying) {
+      await _nowPlaying.update(
+        NowPlayingSnapshot(
+          mediaId: mediaId,
+          title: title,
+          subtitle: artist,
+          album: album,
+          artworkPath: _artworkUri?.toFilePath(),
+          duration: duration,
+          position: normalizedPosition,
+          bufferedPosition: normalizedBufferedPosition,
+          playing: playing,
+          loading: loading,
+          buffering: buffering,
+          completed: completed,
+          speed: speed,
+          skipSeconds: skipSeconds,
+          canSkipToNext: canSkipToNext,
+          canSkipToPrevious: canSkipToPrevious,
+        ),
+      );
+      return;
+    }
+
     final handler = _handler;
     if (handler == null) return;
 
@@ -246,17 +387,6 @@ class AudioController {
                 ? AudioProcessingState.buffering
                 : AudioProcessingState.ready;
 
-    final normalizedPosition = duration == null
-        ? updatePosition
-        : updatePosition > duration
-            ? duration
-            : updatePosition;
-    final normalizedBufferedPosition = duration == null
-        ? bufferedPosition
-        : bufferedPosition > duration
-            ? duration
-            : bufferedPosition;
-
     handler.updatePlaybackState(
       PlaybackState(
         controls: controls,
@@ -272,6 +402,59 @@ class AudioController {
         bufferedPosition: normalizedBufferedPosition,
         speed: speed,
         queueIndex: queueIndex,
+      ),
+    );
+  }
+
+  /// Clears the system Now Playing entry while keeping callbacks bound.
+  ///
+  /// Used on iOS when background playback is disabled (or playback finishes):
+  /// the card should disappear rather than leave a misleading paused entry.
+  /// Android/Linux/Windows keep their original behavior (no-op here).
+  Future<void> suspendNowPlaying() async {
+    if (!_nowPlaying.isIos) return;
+    _sessionSuspended = true;
+    await ensureInitialized();
+    if (_usingNativeNowPlaying) {
+      await _nowPlaying.clear();
+    } else {
+      _publishIdleToHandler();
+      _lastMediaItemCacheKey = null;
+    }
+    _lastAudioSessionActive = null;
+    await _setAudioSessionActive(false);
+  }
+
+  /// Allows [updateSession] to publish again after [suspendNowPlaying].
+  Future<void> resumeNowPlaying() async {
+    if (!_nowPlaying.isIos) return;
+    _sessionSuspended = false;
+    await ensureInitialized();
+  }
+
+  void _publishIdleToHandler() {
+    final handler = _handler;
+    if (handler == null) return;
+    // The platform only stops on a transition into idle. Retain the current
+    // controls so the intermediate state cannot repaint the notification.
+    final current = handler.playbackState.value;
+    if (current.processingState == AudioProcessingState.idle) {
+      handler.updatePlaybackState(
+        current.copyWith(
+          processingState: AudioProcessingState.completed,
+          playing: false,
+        ),
+      );
+    }
+    handler.updatePlaybackState(
+      PlaybackState(
+        controls: [],
+        systemActions: const {},
+        processingState: AudioProcessingState.idle,
+        playing: false,
+        updatePosition: Duration.zero,
+        bufferedPosition: Duration.zero,
+        speed: 1.0,
       ),
     );
   }
@@ -309,6 +492,10 @@ class AudioController {
     _resetArtwork();
     _clearCallbacks();
     _playInterrupted = false;
+    _lastPlaying = false;
+    _lastPosition = Duration.zero;
+    _lastDuration = null;
+    _sessionSuspended = false;
     final initialization = _initFuture;
     if (initialization == null) {
       return Future<void>.value();
@@ -324,32 +511,15 @@ class AudioController {
     if (deactivation.isStale) return;
     _lastMediaItemCacheKey = null;
     _lastAudioSessionActive = null;
+    if (_usingNativeNowPlaying) {
+      await _nowPlaying.clear();
+      if (deactivation.isStale) return;
+      await _setAudioSessionActive(false);
+      return;
+    }
     await _setAudioSessionActive(false);
     if (deactivation.isStale) return;
-    final handler = _handler;
-    if (handler == null) return;
-    // The platform only stops on a transition into idle. Retain the current
-    // controls so the intermediate state cannot repaint the notification.
-    final current = handler.playbackState.value;
-    if (current.processingState == AudioProcessingState.idle) {
-      handler.updatePlaybackState(
-        current.copyWith(
-          processingState: AudioProcessingState.completed,
-          playing: false,
-        ),
-      );
-    }
-    handler.updatePlaybackState(
-      PlaybackState(
-        controls: [],
-        systemActions: const {},
-        processingState: AudioProcessingState.idle,
-        playing: false,
-        updatePosition: Duration.zero,
-        bufferedPosition: Duration.zero,
-        speed: 1.0,
-      ),
-    );
+    _publishIdleToHandler();
   }
 }
 

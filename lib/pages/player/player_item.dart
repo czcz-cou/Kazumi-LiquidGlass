@@ -150,6 +150,9 @@ class _PlayerItemState extends State<PlayerItem>
   late mobx.ReactionDisposer _playerSizeListener;
 
   late mobx.ReactionDisposer _fullscreenListener;
+  late mobx.ReactionDisposer _playbackStateListener;
+  bool _nowPlayingSuppressedForBackground = false;
+  bool _nowPlayingSuppressedForCompletion = false;
 
   @override
   void didChangeMetrics() {
@@ -161,6 +164,7 @@ class _PlayerItemState extends State<PlayerItem>
   void didChangeAppLifecycleState(AppLifecycleState state) async {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.paused && !backgroundPlayback) {
+      _nowPlayingSuppressedForBackground = true;
       // Suspend before awaiting pause so a later resume wins; pause alone keeps prefetching.
       final suspend = playerController.playback.setPrefetchSuspended(true);
       if (playerController.playback.mediaPlayer != null &&
@@ -170,10 +174,35 @@ class _PlayerItemState extends State<PlayerItem>
         } catch (_) {}
       }
       await suspend;
+      try {
+        await _audioController.suspendNowPlaying();
+      } catch (e) {
+        KazumiLogger().w(
+          'PlayerItem: failed to clear Now Playing on background',
+          error: e,
+        );
+      }
       return;
+    }
+    if (state == AppLifecycleState.paused) {
+      // Push one final state before iOS suspends the process so the system
+      // extrapolates progress from the latest timestamp.
+      _syncAudioServiceState();
     }
     if (state == AppLifecycleState.resumed) {
       await playerController.playback.setPrefetchSuspended(false);
+      if (_nowPlayingSuppressedForBackground) {
+        _nowPlayingSuppressedForBackground = false;
+        try {
+          await _audioController.resumeNowPlaying();
+        } catch (e) {
+          KazumiLogger().w(
+            'PlayerItem: failed to restore Now Playing on foreground',
+            error: e,
+          );
+        }
+      }
+      _syncAudioServiceState();
     }
     try {
       if (playerController.playback.playerPlaying) {
@@ -608,11 +637,28 @@ class _PlayerItemState extends State<PlayerItem>
   Future<void> _bindAudioService() async {
     try {
       await _audioController.bindCallbacks(
-        onPlay: () => playerController.play(),
-        onPause: () => playerController.pause(),
+        onPlay: () async {
+          await playerController.play();
+          _syncAudioServiceState();
+        },
+        onPause: () async {
+          await playerController.pause();
+          _syncAudioServiceState();
+        },
+        onToggle: () async {
+          await playerController.playOrPause();
+          _syncAudioServiceState();
+        },
         onSkipToNext: () => handlePreNextEpisode('next'),
         onSkipToPrevious: () => handlePreNextEpisode('prev'),
-        onSeek: (position) => playerController.seek(position),
+        onSeek: (position) async {
+          await playerController.seek(position);
+          _syncAudioServiceState();
+        },
+        onSeekBy: (offset) async {
+          await playerController.seekBy(offset);
+          _syncAudioServiceState();
+        },
         artworkUrl: videoPageController.bangumiItem.images['large'],
       );
       _syncAudioServiceState();
@@ -621,8 +667,30 @@ class _PlayerItemState extends State<PlayerItem>
     }
   }
 
+  String _formatNowPlayingSubtitle(String displayTitle, int currentEpisode) {
+    final display = displayTitle.trim();
+    final episodeLabel = '第 $currentEpisode 集';
+    if (display.isEmpty) {
+      return episodeLabel;
+    }
+    if (display == episodeLabel) {
+      return episodeLabel;
+    }
+    if (RegExp('^第\\s*$currentEpisode\\s*集\$').hasMatch(display)) {
+      return episodeLabel;
+    }
+    return '$episodeLabel · $display';
+  }
+
   void _syncAudioServiceState() {
     try {
+      if (_nowPlayingSuppressedForBackground) return;
+      if (_nowPlayingSuppressedForCompletion) {
+        if (playerController.playback.completed) return;
+        if (playerController.playback.duration <= Duration.zero) return;
+        _nowPlayingSuppressedForCompletion = false;
+        unawaited(_audioController.resumeNowPlaying());
+      }
       final selection = videoPageController.playbackEpisode;
       final currentRoad = selection.road;
       final currentEpisode = selection.episode;
@@ -653,7 +721,8 @@ class _PlayerItemState extends State<PlayerItem>
           album: videoPageController.isOfflineMode
               ? videoPageController.offlinePluginName
               : videoPageController.currentPlugin.name,
-          artist: episodeRef.displayTitle,
+          artist:
+              _formatNowPlayingSubtitle(episodeRef.displayTitle, currentEpisode),
           duration: playerController.playback.duration,
           playing: playerController.playback.playing,
           loading: playerController.playback.loading,
@@ -665,6 +734,7 @@ class _PlayerItemState extends State<PlayerItem>
           queueIndex: queueIndex,
           canSkipToNext: canSkipToNext,
           canSkipToPrevious: canSkipToPrevious,
+          skipSeconds: playerController.playback.buttonSkipTime,
         ),
       );
     } catch (e) {
@@ -1167,6 +1237,9 @@ class _PlayerItemState extends State<PlayerItem>
           } catch (_) {}
           widget.changeEpisode(playingSelection.episode + 1,
               currentRoad: playingSelection.road);
+        } else if (!_nowPlayingSuppressedForCompletion) {
+          _nowPlayingSuppressedForCompletion = true;
+          unawaited(_audioController.suspendNowPlaying());
         }
       }
       playerController.setSyncPlayCurrentPosition();
@@ -1217,6 +1290,19 @@ class _PlayerItemState extends State<PlayerItem>
           '${playerController.debug.playerWidth}:${playerController.debug.playerHeight}',
       (_) {
         unawaited(_syncPIPAspectWhenVideoSizeReady());
+      },
+    );
+    _playbackStateListener = mobx.reaction<String>(
+      (_) => [
+        playerController.playback.playing,
+        playerController.playback.completed,
+        playerController.playback.duration.inMilliseconds,
+        playerController.playback.playerSpeed,
+        videoPageController.playbackEpisode.road,
+        videoPageController.playbackEpisode.episode,
+      ].join('|'),
+      (_) {
+        _syncAudioServiceState();
       },
     );
     if (Platform.isAndroid) {
@@ -1305,6 +1391,7 @@ class _PlayerItemState extends State<PlayerItem>
     // The route-scoped PlayerController owns playback disposal.
     _fullscreenListener();
     _playerSizeListener();
+    _playbackStateListener();
     WidgetsBinding.instance.removeObserver(this);
     windowManager.removeListener(this);
     playerController.seeking.invalidateInteractiveSeek();
