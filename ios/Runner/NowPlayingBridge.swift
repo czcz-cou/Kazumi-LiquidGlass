@@ -346,13 +346,21 @@ private final class KazumiNowPlayingModel: MediaSessionRepresentable {
                 let milliseconds = Int((max(0, time) * 1000.0).rounded())
                 self.sendCommand("seek", milliseconds)
             },
-            .skipForward(preferredIntervals: [interval]) { [weak self] _ in
+            .skipForward(preferredIntervals: [interval]) { [weak self] systemInterval in
                 guard let self else { return }
-                self.sendCommand("skipForward", self.skipSeconds)
+                let seconds = Self.resolveSkipSeconds(
+                    systemInterval,
+                    fallback: self.skipSeconds
+                )
+                self.sendCommand("skipForward", seconds)
             },
-            .skipBackward(preferredIntervals: [interval]) { [weak self] _ in
+            .skipBackward(preferredIntervals: [interval]) { [weak self] systemInterval in
                 guard let self else { return }
-                self.sendCommand("skipBackward", self.skipSeconds)
+                let seconds = Self.resolveSkipSeconds(
+                    systemInterval,
+                    fallback: self.skipSeconds
+                )
+                self.sendCommand("skipBackward", seconds)
             },
             .next { [weak self] in
                 guard let self else { return }
@@ -372,28 +380,54 @@ private final class KazumiNowPlayingModel: MediaSessionRepresentable {
             subtitle != payload.subtitle ||
             durationSeconds != payload.durationSeconds ||
             artworkPath != payload.artworkPath
+        // Refresh the snapshot time anchor only when playback state/rate or
+        // position changed; stationary paused updates leave timestamp alone.
+        let timingChanged =
+            isPlaying != payload.isPlaying ||
+            isLoading != payload.isLoading ||
+            isBuffering != payload.isBuffering ||
+            isCompleted != payload.isCompleted ||
+            speed != payload.speed ||
+            elapsedTime != payload.elapsedTime
 
-        mediaId = payload.mediaId
-        title = payload.title
-        subtitle = payload.subtitle
-        durationSeconds = payload.durationSeconds
+        // Observation notifies on every write, so only assign changed fields.
+        if mediaId != payload.mediaId { mediaId = payload.mediaId }
+        if title != payload.title { title = payload.title }
+        if subtitle != payload.subtitle { subtitle = payload.subtitle }
+        if durationSeconds != payload.durationSeconds {
+            durationSeconds = payload.durationSeconds
+        }
         if metadataChanged || artwork == nil {
-            artworkPath = payload.artworkPath
+            if artworkPath != payload.artworkPath {
+                artworkPath = payload.artworkPath
+            }
             artwork = Self.makeArtwork(
                 mediaId: payload.mediaId,
                 path: payload.artworkPath
             )
         }
-        isPlaying = payload.isPlaying
-        isLoading = payload.isLoading
-        isBuffering = payload.isBuffering
-        isCompleted = payload.isCompleted
-        speed = payload.speed
-        elapsedTime = payload.elapsedTime
-        timestamp = Date()
-        canSkipNext = payload.canSkipNext
-        canSkipPrevious = payload.canSkipPrevious
-        skipSeconds = payload.skipSeconds
+        if isPlaying != payload.isPlaying { isPlaying = payload.isPlaying }
+        if isLoading != payload.isLoading { isLoading = payload.isLoading }
+        if isBuffering != payload.isBuffering { isBuffering = payload.isBuffering }
+        if isCompleted != payload.isCompleted {
+            isCompleted = payload.isCompleted
+        }
+        if speed != payload.speed { speed = payload.speed }
+        if elapsedTime != payload.elapsedTime {
+            elapsedTime = payload.elapsedTime
+        }
+        if timingChanged {
+            timestamp = Date()
+        }
+        if canSkipNext != payload.canSkipNext {
+            canSkipNext = payload.canSkipNext
+        }
+        if canSkipPrevious != payload.canSkipPrevious {
+            canSkipPrevious = payload.canSkipPrevious
+        }
+        if skipSeconds != payload.skipSeconds {
+            skipSeconds = payload.skipSeconds
+        }
     }
 
     func reset() {
@@ -423,9 +457,21 @@ private final class KazumiNowPlayingModel: MediaSessionRepresentable {
         let url = URL(fileURLWithPath: path)
         let artworkId = "\(mediaId)|\(path)"
         return Artwork(id: artworkId) { _ in
-            let data = try Data(contentsOf: url)
+            // Move blocking disk IO off the caller's executor so large cover
+            // files never stall a Swift concurrency cooperative-pool thread.
+            let data = try await Task.detached(priority: .userInitiated) {
+                try Data(contentsOf: url)
+            }.value
             return try ArtworkRepresentation(data: data)
         }
+    }
+
+    private static func resolveSkipSeconds(
+        _ value: TimeInterval,
+        fallback: Int
+    ) -> Int {
+        guard value.isFinite, value > 0, value < 3600 else { return fallback }
+        return Int(value.rounded())
     }
 }
 

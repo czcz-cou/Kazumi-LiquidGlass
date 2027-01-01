@@ -138,6 +138,9 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   Future<void> _loadSystemSchemes() async {
+    // Apple themes use UIKit semantic colors and never use dynamic_color;
+    // non-Apple platforms keep loading the system palette/accent as before.
+    if (isAppleDesignPlatform) return;
     try {
       final palette = await DynamicColorPlugin.getCorePalette();
       if (palette != null) {

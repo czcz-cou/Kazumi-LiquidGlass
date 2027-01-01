@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -233,20 +232,13 @@ class _PopularPageState extends State<PopularPage> {
     if (usesAppleDesign(context)) return _buildAppleSliverAppBar();
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
-    // On Apple platforms the title follows the user's Dynamic Type size
-    // without clamping; the toolbar and expanded bar grow with it so the tag
-    // menu button never clips or overflows. Other platforms keep the original
-    // fixed bar and 1.34x clamp.
-    final apple = usesAppleDesign(context);
-    final baseScaler = MediaQuery.textScalerOf(context);
-    final textScaler = apple
-        ? baseScaler
-        : baseScaler.clamp(maxScaleFactor: 1.34);
-    final menuHeight = apple
-        ? math.max(48.0, textScaler.scale(28) * (25 / 20) + 12)
-        : 48.0;
-    final toolbarHeight = apple ? math.max(72.0, menuHeight + 16) : 72.0;
-    final expandedHeight = apple ? math.max(120.0, toolbarHeight + 48) : 120.0;
+    // Non-Apple platforms keep the original fixed bar and 1.34x clamp.
+    final textScaler = MediaQuery.textScalerOf(context).clamp(
+      maxScaleFactor: 1.34,
+    );
+    const menuHeight = 48.0;
+    const toolbarHeight = 72.0;
+    const expandedHeight = 120.0;
     final collapsible =
         size.width < LayoutBreakpoint.compact['width']! &&
         size.height > size.width;

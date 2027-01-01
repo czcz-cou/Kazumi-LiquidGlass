@@ -433,6 +433,10 @@ private final class NativeLiquidGlassTabBarPlatformView: NSObject, FlutterPlatfo
         }
     }
 
+    deinit {
+        channel.setMethodCallHandler(nil)
+    }
+
     func view() -> UIView {
         return container
     }
@@ -681,6 +685,10 @@ private final class NativeLiquidGlassSurfacePlatformView: NSObject, FlutterPlatf
                 result(FlutterMethodNotImplemented)
             }
         }
+    }
+
+    deinit {
+        channel.setMethodCallHandler(nil)
     }
 
     func view() -> UIView {

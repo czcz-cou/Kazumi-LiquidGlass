@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -218,6 +219,18 @@ abstract final class LiquidGlassTokens {
   }
 }
 
+Future<void> _invokeNativeChannel(
+  MethodChannel channel,
+  String method, [
+  Object? arguments,
+]) async {
+  try {
+    await channel.invokeMethod<void>(method, arguments);
+  } catch (_) {
+    // The native platform view may already be disposed; ignore late updates.
+  }
+}
+
 /// Core Liquid Glass container.
 ///
 /// On iOS 26/27 devices, backs the widget with Apple's real native UIKit
@@ -250,12 +263,21 @@ class LiquidGlassSurface extends StatelessWidget {
   final bool capsule;
   final bool interactive;
   final Color? tint;
+
+  /// Custom drop shadow. Only applies to the Flutter fallback surface;
+  /// ignored by the native UIKit branch (`useNative` on iOS 26+).
   final bool showShadow;
+
+  /// Custom hairline border. Only applies to the Flutter fallback surface;
+  /// ignored by the native UIKit branch (`useNative` on iOS 26+).
   final bool showBorder;
   final EdgeInsetsGeometry? padding;
 
   /// Adds Apple's recommended 35% dark dimming scrim behind clear glass over
   /// bright media backgrounds.
+  ///
+  /// Currently the scrim is drawn whenever `variant` is `LiquidGlassVariant.clear`
+  /// in both native and fallback branches; this flag itself is not read.
   final bool dimBrightBackground;
 
   /// When false, renders the Flutter glass surface even on iOS devices.
@@ -265,6 +287,7 @@ class LiquidGlassSurface extends StatelessWidget {
 
   /// Multiplier applied to the glass fill alpha. Disabled controls use a
   /// lighter fill instead of wrapping the whole surface in an [Opacity] layer.
+  /// Ignored by the native UIKit branch (`useNative` on iOS 26+).
   final double fillOpacity;
 
   @override
@@ -482,7 +505,7 @@ class _NativeLiquidGlassBackdropState
     final last = _lastSentProps;
     if (last != null && mapEquals(last, props)) return;
     _lastSentProps = props;
-    ch.invokeMethod<void>('setProps', props);
+    unawaited(_invokeNativeChannel(ch, 'setProps', props));
   }
 
   @override
@@ -600,7 +623,11 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
     final ch = _channel;
     if (ch == null || _lastSelectedIndex == widget.selectedIndex) return;
     _lastSelectedIndex = widget.selectedIndex;
-    ch.invokeMethod<void>('setSelectedIndex', {'index': widget.selectedIndex});
+    unawaited(
+      _invokeNativeChannel(ch, 'setSelectedIndex', {
+        'index': widget.selectedIndex,
+      }),
+    );
   }
 
   void _syncStyle() {
@@ -612,7 +639,9 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar> {
     if (_lastIsDark == isDark && _lastTint == tint) return;
     _lastIsDark = isDark;
     _lastTint = tint;
-    ch.invokeMethod<void>('setStyle', {'isDark': isDark, 'tint': tint});
+    unawaited(
+      _invokeNativeChannel(ch, 'setStyle', {'isDark': isDark, 'tint': tint}),
+    );
   }
 
   Future<void> _fetchIntrinsicHeight() async {
@@ -879,12 +908,6 @@ class _LiquidGlassTabSlot extends StatelessWidget {
   }
 }
 
-/// Prominent or neutral Liquid Glass button.
-///
-/// Floating controls render the Liquid Glass material entirely inside
-/// Flutter's scene. Using one UIKit platform view per button causes hybrid
-/// composition lag during page transitions and sheet animations, so only the
-/// persistent tab bar and large glass surfaces use the native bridge.
 /// Gives the shell body extra bottom padding for the floating Liquid Glass
 /// tab bar.
 ///
@@ -919,6 +942,12 @@ class LiquidGlassTabBarInset extends StatelessWidget {
   }
 }
 
+/// Prominent or neutral Liquid Glass button.
+///
+/// Floating controls render the Liquid Glass material entirely inside
+/// Flutter's scene. Using one UIKit platform view per button causes hybrid
+/// composition lag during page transitions and sheet animations, so only the
+/// persistent tab bar and large glass surfaces use the native bridge.
 class LiquidGlassCapsuleButton extends StatelessWidget {
   const LiquidGlassCapsuleButton({
     super.key,
@@ -1005,30 +1034,38 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
         textDirection: Directionality.of(context),
         textScaler: textScaler,
       )..layout();
-      final singleWidth = chrome + singleLine.width.ceilToDouble();
-      final preferredWidth = width != null
-          ? math.max(width!, singleWidth)
-          : math.max(singleWidth, baseHeight);
-      if (preferredWidth <= maxWidth) {
-        visualWidth = preferredWidth;
-        visualHeight = math.max(
-          baseHeight,
-          singleLine.height + _verticalPadding * 2,
-        );
-      } else {
-        // The label no longer fits on one line at the current text size:
-        // use the available width and let the height follow the wrapped text.
-        visualWidth = maxWidth;
-        final labelWidth = math.max(1.0, maxWidth - chrome);
-        final wrapped = TextPainter(
-          text: TextSpan(text: label, style: labelStyle),
-          textDirection: Directionality.of(context),
-          textScaler: textScaler,
-        )..layout(maxWidth: labelWidth);
-        visualHeight = math.max(
-          baseHeight,
-          wrapped.height + _verticalPadding * 2,
-        );
+      try {
+        final singleWidth = chrome + singleLine.width.ceilToDouble();
+        final preferredWidth = width != null
+            ? math.max(width!, singleWidth)
+            : math.max(singleWidth, baseHeight);
+        if (preferredWidth <= maxWidth) {
+          visualWidth = preferredWidth;
+          visualHeight = math.max(
+            baseHeight,
+            singleLine.height + _verticalPadding * 2,
+          );
+        } else {
+          // The label no longer fits on one line at the current text size:
+          // use the available width and let the height follow the wrapped text.
+          visualWidth = maxWidth;
+          final labelWidth = math.max(1.0, maxWidth - chrome);
+          final wrapped = TextPainter(
+            text: TextSpan(text: label, style: labelStyle),
+            textDirection: Directionality.of(context),
+            textScaler: textScaler,
+          )..layout(maxWidth: labelWidth);
+          try {
+            visualHeight = math.max(
+              baseHeight,
+              wrapped.height + _verticalPadding * 2,
+            );
+          } finally {
+            wrapped.dispose();
+          }
+        }
+      } finally {
+        singleLine.dispose();
       }
     }
     // Visual height can be as small as 40 pt (compact toolbar buttons), but
