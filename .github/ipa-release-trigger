@@ -12,3 +12,4 @@
 # Last trigger: 2027-01-01 — rebuild after collect filter header layout fix
 # Last trigger: 2027-01-01 — rebuild after iPhone landscape compact action sheet fix
 # Last trigger: 2027-01-01 — rebuild after iOS 27 Now Playing / Dynamic Island integration
+# Last trigger: 2027-01-01 — rebuild after mpv MixWithOthers audio-session repair (Now Playing eligibility)
