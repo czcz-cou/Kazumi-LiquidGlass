@@ -9,3 +9,4 @@
 # Last trigger: 2026-12-31 — rebuild with full P0 set (tab bar channel dispose fix included)
 # Last trigger: 2027-01-01 — rebuild after Apple redesign stages 1-4 (Swift color/accessibility channels included)
 # Last trigger: 2027-01-01 — retry IPA build after run #36 failed to acquire xcode-27 runner
+# Last trigger: 2027-01-01 — rebuild after collect filter header layout fix
