@@ -1,7 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/utils/apple_design.dart';
+
+/// Maximum width of the compact action panel used on iPhone landscape.
+const double _kCompactLandscapePanelMaxWidth = 340;
+
+/// Whether the action sheet should use the compact, centered panel used on
+/// iPhone landscape instead of the full-width bottom sheet.
+bool _usesCompactPhoneLandscape(BuildContext context) {
+  if (!usesAppleTouchUI(context)) return false;
+  final size = MediaQuery.sizeOf(context);
+  return size.width > size.height && size.shortestSide < 600;
+}
 
 /// One row of a [showVideoActionSheet].
 class VideoActionSheetAction {
@@ -26,15 +39,19 @@ class VideoActionSheetAction {
   final bool enabled;
 }
 
-/// A bottom action sheet that is safe to present above live video output.
+/// A blur-free action sheet that is safe to present above live video output.
 ///
 /// Flutter's [CupertinoActionSheet] paints a [BackdropFilter] behind its actions.
 /// On iOS Impeller a `BackdropFilter` composited over a live video texture can
 /// abort the process (`flutter/flutter#185506`, `Check failed: back_texture`),
 /// so the player uses this opaque, blur-free sheet instead. It renders the same
 /// iOS visual grammar: a rounded action group, hairline separators, tinted
-/// 44 pt+ rows and a detached cancel button, positioned above the home
-/// indicator.
+/// 44 pt+ rows and a detached cancel button.
+///
+/// In portrait and on iPad it is a bottom action sheet positioned above the
+/// home indicator. On iPhone landscape it becomes a centered compact panel
+/// (at most 340 pt wide) whose action group scrolls inside its card while the
+/// cancel button stays pinned and visible.
 Future<T?> showVideoActionSheet<T>({
   required BuildContext context,
   String? title,
@@ -42,15 +59,44 @@ Future<T?> showVideoActionSheet<T>({
   required List<VideoActionSheetAction> actions,
   String cancelLabel = '取消',
 }) {
+  Widget builder(BuildContext sheetContext) => _VideoActionSheet<T>(
+    title: title,
+    message: message,
+    actions: actions,
+    cancelLabel: cancelLabel,
+  );
+
+  if (_usesCompactPhoneLandscape(context)) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss',
+      barrierColor: Colors.black.withValues(alpha: 0.4),
+      transitionDuration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) =>
+          builder(dialogContext),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = animation.drive(
+          CurveTween(curve: Curves.easeOutCubic),
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   return showCupertinoModalPopup<T>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.4),
-    builder: (sheetContext) => _VideoActionSheet<T>(
-      title: title,
-      message: message,
-      actions: actions,
-      cancelLabel: cancelLabel,
-    ),
+    builder: builder,
   );
 }
 
@@ -99,34 +145,98 @@ class _VideoActionSheet<T> extends StatelessWidget {
           ),
         ),
     ];
-
-    final group = Material(
-      color: surface,
-      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (header.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 12),
-              child: Column(mainAxisSize: MainAxisSize.min, children: header),
-            ),
-          for (var i = 0; i < actions.length; i++) ...[
-            // Index-based: two `const` actions with equal fields are
-            // canonicalised into the same instance, so identity checks would
-            // drop the separator between them.
-            if (header.isNotEmpty || i > 0)
-              ColoredBox(
-                color: design.separator,
-                child: const SizedBox(height: 0.5, width: double.infinity),
-              ),
-            _VideoSheetActionButton(action: actions[i]),
-          ],
-        ],
+    final groupShape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(24),
+    );
+    final groupChildren = <Widget>[
+      if (header.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 16, bottom: 12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: header),
+        ),
+      for (var i = 0; i < actions.length; i++) ...[
+        // Index-based: two `const` actions with equal fields are
+        // canonicalised into the same instance, so identity checks would
+        // drop the separator between them.
+        if (header.isNotEmpty || i > 0)
+          ColoredBox(
+            color: design.separator,
+            child: const SizedBox(height: 0.5, width: double.infinity),
+          ),
+        _VideoSheetActionButton(action: actions[i]),
+      ],
+    ];
+    final cancelButton = _VideoSheetActionButton(
+      showCheckmark: false,
+      action: VideoActionSheetAction(
+        label: cancelLabel,
+        isDefault: true,
+        onPressed: () => Navigator.of(context).pop<T>(),
       ),
     );
+
+    if (_usesCompactPhoneLandscape(context)) {
+      final panelShadow = [
+        BoxShadow(
+          color: Colors.black.withValues(
+            alpha: theme.brightness == Brightness.dark ? 0.12 : 0.22,
+          ),
+          blurRadius: 24,
+          offset: const Offset(0, 8),
+        ),
+      ];
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final panelWidth = math.min(
+                _kCompactLandscapePanelMaxWidth,
+                constraints.maxWidth,
+              );
+              return Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: panelWidth,
+                    maxHeight: constraints.maxHeight,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Flexible(
+                        // Only the action group scrolls: the pinned Cancel
+                        // button below stays fully visible at every height
+                        // and text size.
+                        child: _VideoSheetCard(
+                          color: surface,
+                          shape: groupShape,
+                          shadows: panelShadow,
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: groupChildren,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _VideoSheetCard(
+                        color: surface,
+                        shape: groupShape,
+                        shadows: panelShadow,
+                        child: cancelButton,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    }
 
     // No text-scale clamp: at accessibility sizes the sheet scrolls vertically
     // and labels wrap, instead of clipping or ellipsizing actions.
@@ -140,26 +250,51 @@ class _VideoActionSheet<T> extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              group,
-              const SizedBox(height: 14),
-              Material(
+              _VideoSheetCard(
                 color: surface,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(24),
+                shape: groupShape,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: groupChildren,
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: _VideoSheetActionButton(
-                  showCheckmark: false,
-                  action: VideoActionSheetAction(
-                    label: cancelLabel,
-                    isDefault: true,
-                    onPressed: () => Navigator.of(context).pop<T>(),
-                  ),
-                ),
+              ),
+              const SizedBox(height: 14),
+              _VideoSheetCard(
+                color: surface,
+                shape: groupShape,
+                child: cancelButton,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _VideoSheetCard extends StatelessWidget {
+  const _VideoSheetCard({
+    required this.color,
+    required this.shape,
+    required this.child,
+    this.shadows,
+  });
+
+  final Color color;
+  final ShapeBorder shape;
+  final Widget child;
+  final List<BoxShadow>? shadows;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: ShapeDecoration(shape: shape, shadows: shadows),
+      child: Material(
+        color: color,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: child,
       ),
     );
   }
