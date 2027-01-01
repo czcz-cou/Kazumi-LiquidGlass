@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kazumi/services/player/audio_controller.dart';
@@ -502,6 +505,130 @@ void main() {
         canSkipToPrevious: false,
       );
       expect(bridge.updates.length, updatesBefore);
+    });
+
+    test('native path publishes while artwork is still pending (P2-1)',
+        () async {
+      final bridge = _FakeNowPlayingBridge();
+      final completer = Completer<File>();
+      addTearDown(() {
+        if (!completer.isCompleted) {
+          completer.complete(
+              File('${Directory.systemTemp.path}/fallback.jpg'));
+        }
+      });
+      final controller = AudioController(
+        nowPlayingBridge: bridge,
+        artworkDownloadOverride: (url) {
+          expect(url, 'https://example.com/cover.jpg');
+          return completer.future;
+        },
+      );
+
+      await controller.bindCallbacks(
+        onPlay: () async {},
+        onPause: () async {},
+        onSkipToNext: () async {},
+        onSkipToPrevious: () async {},
+        onSeek: (position) async {},
+        artworkUrl: 'https://example.com/cover.jpg',
+      );
+
+      Future<void> push(Duration position) {
+        return controller.updateSession(
+          mediaId: '1_0_1',
+          title: '番名',
+          artist: '第 1 集',
+          duration: const Duration(minutes: 24),
+          playing: true,
+          loading: false,
+          buffering: false,
+          completed: false,
+          updatePosition: position,
+          bufferedPosition: position,
+          speed: 1.0,
+          canSkipToNext: true,
+          canSkipToPrevious: false,
+        );
+      }
+
+      await push(const Duration(seconds: 20));
+      expect(bridge.updates, hasLength(1));
+      expect(bridge.updates.single.artworkPath, isNull);
+      expect(bridge.updates.single.title, '番名');
+      expect(bridge.updates.single.position, const Duration(seconds: 20));
+
+      final coverFile =
+          File('${Directory.systemTemp.path}/kazumi-cover-ready.jpg');
+      completer.complete(coverFile);
+      await pumpEventQueue();
+      await push(const Duration(seconds: 21));
+      expect(bridge.updates, hasLength(2));
+      final expectedPath = Uri.file(coverFile.path).toFilePath();
+      expect(bridge.updates.last.artworkPath, expectedPath);
+
+      await controller.deactivate();
+    });
+
+    test('failed setActive is not cached and retries next update (P2-5)',
+        () async {
+      final bridge = _FakeNowPlayingBridge();
+      final calls = <bool>[];
+      var failNext = true;
+      final controller = AudioController(
+        nowPlayingBridge: bridge,
+        setActiveOverride: (active) async {
+          calls.add(active);
+          if (failNext) {
+            failNext = false;
+            throw StateError('simulated setActive failure');
+          }
+        },
+      );
+
+      await controller.bindCallbacks(
+        onPlay: () async {},
+        onPause: () async {},
+        onSkipToNext: () async {},
+        onSkipToPrevious: () async {},
+        onSeek: (position) async {},
+        artworkUrl: null,
+      );
+
+      Future<void> push() {
+        return controller.updateSession(
+          mediaId: '1_0_1',
+          title: '番名',
+          artist: '第 1 集',
+          duration: const Duration(minutes: 24),
+          playing: true,
+          loading: false,
+          buffering: false,
+          completed: false,
+          updatePosition: Duration.zero,
+          bufferedPosition: Duration.zero,
+          speed: 1.0,
+          canSkipToNext: false,
+          canSkipToPrevious: false,
+        );
+      }
+
+      await push();
+      expect(calls, [true]);
+      expect(bridge.updates, hasLength(1));
+
+      // The failed activation must be retried rather than skipped by cache.
+      await push();
+      expect(calls, [true, true]);
+      expect(bridge.updates, hasLength(2));
+
+      // Once succeeded, the cache suppresses redundant calls again.
+      await push();
+      expect(calls, [true, true]);
+      expect(bridge.updates, hasLength(3));
+
+      await controller.deactivate();
+      expect(calls.last, false);
     });
   });
 }

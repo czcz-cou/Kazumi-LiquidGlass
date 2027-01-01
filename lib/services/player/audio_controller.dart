@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:audio_session/audio_session.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_service_mpris/audio_service_mpris.dart';
+import 'package:flutter/foundation.dart';
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:kazumi/services/network/proxy_aware_image_cache_manager.dart';
 import 'package:kazumi/services/player/now_playing_bridge.dart';
@@ -10,12 +11,21 @@ import 'package:kazumi/utils/async_session.dart';
 
 typedef AudioCallback = Future<void> Function();
 typedef AudioSeekCallback = Future<void> Function(Duration position);
+typedef AudioSessionSetActiveOverride = Future<void> Function(bool active);
+typedef ArtworkDownloadOverride = Future<File> Function(String url);
 
 class AudioController {
-  AudioController({NowPlayingBridge? nowPlayingBridge})
-      : _nowPlaying = nowPlayingBridge ?? NowPlayingBridge();
+  AudioController({
+    NowPlayingBridge? nowPlayingBridge,
+    @visibleForTesting AudioSessionSetActiveOverride? setActiveOverride,
+    @visibleForTesting ArtworkDownloadOverride? artworkDownloadOverride,
+  })  : _nowPlaying = nowPlayingBridge ?? NowPlayingBridge(),
+        _setActiveOverride = setActiveOverride,
+        _artworkDownloadOverride = artworkDownloadOverride;
 
   final NowPlayingBridge _nowPlaying;
+  final AudioSessionSetActiveOverride? _setActiveOverride;
+  final ArtworkDownloadOverride? _artworkDownloadOverride;
   _KazumiAudioHandler? _handler;
   Future<void>? _initFuture;
   String? _lastMediaItemCacheKey;
@@ -164,10 +174,21 @@ class AudioController {
 
   Future<void> _setAudioSessionActive(bool active) async {
     if (_lastAudioSessionActive == active) return;
-    _lastAudioSessionActive = active;
+    final session = _audioSession;
+    final override = _setActiveOverride;
+    if (session == null && override == null) {
+      _lastAudioSessionActive = null;
+      return;
+    }
     try {
-      await _audioSession?.setActive(active);
+      if (override != null) {
+        await override(active);
+      } else {
+        await session!.setActive(active);
+      }
+      _lastAudioSessionActive = active;
     } catch (e) {
+      _lastAudioSessionActive = null;
       KazumiLogger().w('AudioController: setActive($active) failed', error: e);
     }
   }
@@ -302,7 +323,10 @@ class AudioController {
     // media session (including paused state) so Lock Screen / Dynamic Island
     // can resume it. Other platforms keep the original playing-based toggle.
     await _setAudioSessionActive(_nowPlaying.isIos ? true : playing);
-    if (binding.isStale || _artworkPending) return;
+    // Native Now Playing tolerates progressive artwork updates, so don't hold
+    // metadata/playback hostage to a slow cover download. audio_service still
+    // publishes MediaItem + PlaybackState together once artwork is resolved.
+    if (binding.isStale || (!_usingNativeNowPlaying && _artworkPending)) return;
 
     final normalizedPosition = duration == null
         ? updatePosition
@@ -464,19 +488,23 @@ class AudioController {
     _artworkUri = null;
   }
 
-  /// Resolves the session artwork to a local file before the media item is
-  /// published, so each item reaches the platform in a single write.
+  /// Resolves the session artwork to a local file.
   ///
-  /// A follow-up write is unsafe at any point in the session: the plugin
-  /// dispatches `setMediaItem` to a detached thread while `setState` runs
-  /// inline, so it can land after [deactivate] and repost the notification
-  /// that the idle state just cancelled.
+  /// On audio_service paths the first publish waits for this, so each item
+  /// reaches the platform in a single write: the plugin dispatches
+  /// `setMediaItem` to a detached thread while `setState` runs inline, so it
+  /// can land after [deactivate] and repost the notification that the idle
+  /// state just cancelled. The native Now Playing path publishes immediately
+  /// and picks up [_artworkUri] on a later update once this completes.
   Future<void> _resolveArtwork(AsyncSession binding, String artworkUrl) async {
     Uri? resolved;
     try {
-      final file = await ProxyAwareImageCacheManager.instance
-          .getSingleFile(artworkUrl)
-          .timeout(const Duration(seconds: 8));
+      final override = _artworkDownloadOverride;
+      final file = override != null
+          ? await override(artworkUrl).timeout(const Duration(seconds: 8))
+          : await ProxyAwareImageCacheManager.instance
+              .getSingleFile(artworkUrl)
+              .timeout(const Duration(seconds: 8));
       resolved = Uri.file(file.path);
     } catch (e) {
       KazumiLogger().w('AudioController: artwork resolution failed', error: e);

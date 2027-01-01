@@ -18,6 +18,9 @@ final class KazumiNowPlayingBridge: NSObject {
     private let channel: FlutterMethodChannel
     private var modernController: AnyObject?
     private var audioSessionConfigured = false
+    private var audioSessionFailureCount = 0
+    private var nextAudioSessionRetryDate = Date.distantPast
+    private var lastAudioSessionLogDate = Date.distantPast
 
     init(messenger: FlutterBinaryMessenger) {
         channel = FlutterMethodChannel(
@@ -89,6 +92,8 @@ final class KazumiNowPlayingBridge: NSObject {
             }
             #endif
             audioSessionConfigured = false
+            audioSessionFailureCount = 0
+            nextAudioSessionRetryDate = .distantPast
             result(nil)
         default:
             result(FlutterMethodNotImplemented)
@@ -112,7 +117,13 @@ final class KazumiNowPlayingBridge: NSObject {
     /// The result is that the system never shows the Lock Screen / Dynamic
     /// Island Now Playing UI. Re-assert a non-mixable `.playback` category
     /// whenever the options (or category / mode) get changed behind our back.
+    /// Retries on failure use exponential backoff (2s -> 4s -> ... -> 30s cap)
+    /// and logs are rate-limited to one line per 10s. Normal updates never enter
+    /// backoff, so the mpv `MixWithOthers` category check above still runs on
+    /// every player update when there is no failure.
     private func ensurePlaybackAudioSession() {
+        let now = Date()
+        guard now >= nextAudioSessionRetryDate else { return }
         let session = AVAudioSession.sharedInstance()
         do {
             if session.category != .playback
@@ -124,8 +135,21 @@ final class KazumiNowPlayingBridge: NSObject {
                 try session.setActive(true)
                 audioSessionConfigured = true
             }
+            audioSessionFailureCount = 0
+            nextAudioSessionRetryDate = .distantPast
         } catch {
-            NSLog("KazumiNowPlayingBridge: audio session setup failed: %@", error.localizedDescription)
+            audioSessionFailureCount += 1
+            let shift = min(audioSessionFailureCount - 1, 4)
+            let delay = min(Double(1 << shift) * 2.0, 30.0)
+            nextAudioSessionRetryDate = now.addingTimeInterval(delay)
+            if now.timeIntervalSince(lastAudioSessionLogDate) >= 10 {
+                lastAudioSessionLogDate = now
+                NSLog(
+                    "KazumiNowPlayingBridge: audio session setup failed (retry in %.0fs): %@",
+                    delay,
+                    error.localizedDescription
+                )
+            }
         }
     }
 
@@ -282,13 +306,15 @@ private final class KazumiNowPlayingModel: MediaSessionRepresentable {
         guard !mediaId.isEmpty else {
             return nil
         }
+        // media_kit keeps `playing` true while buffering/loading, so the
+        // loading/buffering check must run before `isPlaying` to be reachable.
         let state: MediaPlaybackSnapshot.PlaybackState
         if isCompleted {
             state = .stopped
-        } else if isPlaying {
-            state = .playing(rate: speed)
         } else if isLoading || isBuffering {
             state = .buffering
+        } else if isPlaying {
+            state = .playing(rate: speed)
         } else {
             state = .paused
         }
@@ -406,12 +432,16 @@ private final class KazumiNowPlayingModel: MediaSessionRepresentable {
 @available(iOS 27.0, *)
 @MainActor
 private final class KazumiNowPlayingModernController {
+    private static let maxSystemPrimaryAttempts = 3
+    private static let activationLogInterval: TimeInterval = 10
+
     private let model: KazumiNowPlayingModel
     private var session: MediaSession<KazumiNowPlayingModel>?
     private var applicationPrimary = false
     private var systemPrimary = false
     private var activationTask: Task<Void, Never>?
     private var activationGeneration = 0
+    private var lastActivationLogDate = Date.distantPast
 
     init(sendCommand: @escaping (String, Int) -> Void) {
         self.model = KazumiNowPlayingModel(sendCommand: sendCommand)
@@ -428,37 +458,117 @@ private final class KazumiNowPlayingModernController {
     }
 
     private func requestActivationIfNeeded() {
-        guard session != nil,
-              !(applicationPrimary && systemPrimary),
-              activationTask == nil else {
+        guard let session else { return }
+        if session.isApplicationPrimary { applicationPrimary = true }
+        if session.isSystemPrimary { systemPrimary = true }
+        guard !(applicationPrimary && systemPrimary), activationTask == nil else {
+            return
+        }
+        // Apple requires the app to be foreground for system-primary requests;
+        // don't spawn a task or consume system-primary retries while backgrounded.
+        if applicationPrimary && UIApplication.shared.applicationState != .active {
             return
         }
         let generation = activationGeneration
         activationTask = Task { @MainActor [weak self] in
-            guard let self, let session = self.session else { return }
             defer {
-                if self.activationGeneration == generation {
+                if let self, self.activationGeneration == generation {
                     self.activationTask = nil
                 }
             }
-            do {
-                if !self.applicationPrimary {
-                    try await session.requestToBecomeApplicationPrimary()
-                    guard self.activationGeneration == generation else { return }
+            var applicationBackoff: TimeInterval = 2
+            var systemPrimaryAttempts = 0
+            var systemPrimaryBackoff: TimeInterval = 1
+
+            while !Task.isCancelled {
+                guard let self,
+                      self.activationGeneration == generation,
+                      let session = self.session else {
+                    return
+                }
+
+                if !self.applicationPrimary || !session.isApplicationPrimary {
+                    do {
+                        try await session.requestToBecomeApplicationPrimary()
+                        guard self.activationGeneration == generation,
+                              !Task.isCancelled else { return }
+                        self.applicationPrimary = true
+                        applicationBackoff = 2
+                    } catch is CancellationError {
+                        return
+                    } catch {
+                        guard self.activationGeneration == generation,
+                              !Task.isCancelled else { return }
+                        self.logActivationIssueThrottled(
+                            "applicationPrimary failed (retry in \(Int(applicationBackoff))s): \(error.localizedDescription)"
+                        )
+                        do {
+                            try await Task.sleep(nanoseconds: UInt64(applicationBackoff * 1_000_000_000))
+                        } catch {
+                            return
+                        }
+                        applicationBackoff = min(applicationBackoff * 2, 30)
+                        continue
+                    }
+                } else {
                     self.applicationPrimary = true
                 }
-                if !self.systemPrimary {
-                    try await session.requestToBecomeSystemPrimary()
-                    guard self.activationGeneration == generation else { return }
+
+                if session.isSystemPrimary {
                     self.systemPrimary = true
+                    return
                 }
-            } catch {
-                NSLog(
-                    "KazumiNowPlayingBridge: MediaSession activation failed: %@",
-                    error.localizedDescription
-                )
+                if self.systemPrimary
+                    || systemPrimaryAttempts >= Self.maxSystemPrimaryAttempts {
+                    self.systemPrimary = true
+                    return
+                }
+                guard UIApplication.shared.applicationState == .active else {
+                    // Application-primary is already active; retry system-primary
+                    // from a later foreground update without burning attempts.
+                    return
+                }
+
+                systemPrimaryAttempts += 1
+                do {
+                    try await session.requestToBecomeSystemPrimary()
+                } catch is CancellationError {
+                    return
+                } catch {
+                    self.logActivationIssueThrottled(
+                        "systemPrimary failed (attempt \(systemPrimaryAttempts)/\(Self.maxSystemPrimaryAttempts)): \(error.localizedDescription)"
+                    )
+                }
+                guard self.activationGeneration == generation,
+                      !Task.isCancelled else { return }
+
+                if session.isSystemPrimary
+                    || systemPrimaryAttempts >= Self.maxSystemPrimaryAttempts {
+                    self.systemPrimary = true
+                    if !session.isSystemPrimary {
+                        self.logActivationIssueThrottled(
+                            "systemPrimary stopped retrying after \(systemPrimaryAttempts) attempts; keeping application-primary"
+                        )
+                    }
+                    return
+                }
+
+                do {
+                    try await Task.sleep(nanoseconds: UInt64(systemPrimaryBackoff * 1_000_000_000))
+                } catch {
+                    return
+                }
+                systemPrimaryBackoff = min(systemPrimaryBackoff * 2, 4)
             }
         }
+    }
+
+    private func logActivationIssueThrottled(_ message: @autoclosure () -> String) {
+        let now = Date()
+        guard now.timeIntervalSince(lastActivationLogDate)
+            >= Self.activationLogInterval else { return }
+        lastActivationLogDate = now
+        NSLog("KazumiNowPlayingBridge: MediaSession %@", message())
     }
 
     func clear() {
