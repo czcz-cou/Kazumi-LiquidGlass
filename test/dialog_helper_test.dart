@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/navigation.dart';
 import 'package:kazumi/services/player/timed_shutdown_service.dart';
+import 'package:mobx/mobx.dart';
 
 Future<void> mountApp(WidgetTester tester) async {
   await tester.pumpWidget(MaterialApp(
@@ -276,6 +278,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(expirations, 2);
     expect(find.text('重复'), findsOneWidget);
+    timer.cancel();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('timer follows wall-clock deadline across process suspension',
+      (tester) async {
+    await mountApp(tester);
+    final timer = TimedShutdownService();
+    timer.cancel();
+    addTearDown(timer.cancel);
+
+    var current = DateTime(2027, 1, 1, 12, 0, 0);
+    final testClock = Clock(() => current);
+    var expirations = 0;
+
+    withClock(testClock, () {
+      timer.start(1, onExpired: () => expirations++);
+    });
+    expect(timer.isActive, isTrue);
+    expect(timer.remainingSeconds, 60);
+
+    // Simulate iOS suspending the isolate for 90 s without timer callbacks.
+    current = current.add(const Duration(seconds: 90));
+    await withClock(
+      testClock,
+      () => tester.pump(const Duration(seconds: 1)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(expirations, 1);
+    expect(timer.isActive, isFalse);
+    expect(timer.remainingSeconds, 0);
+    expect(find.text('定时关闭'), findsOneWidget);
+    timer.cancel();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('timer expiry updates setMinutes and expiryTicks atomically',
+      (tester) async {
+    await mountApp(tester);
+    final timer = TimedShutdownService();
+    timer.cancel();
+    addTearDown(timer.cancel);
+    final initialTicks = timer.expiryTicks;
+
+    final observed = <(int, int)>[];
+    final dispose = autorun((_) {
+      observed.add((timer.setMinutes, timer.expiryTicks));
+    });
+    try {
+      timer.start(1);
+      // Only observe states produced after start() has completed.
+      observed.clear();
+
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pumpAndSettle();
+
+      // _setMinutes = 0 and _expiryTicks++ belong to the same action, so
+      // observers must never see setMinutes reset before expiryTicks advances.
+      expect(observed, isNot(contains((0, initialTicks))));
+      expect(observed, [(0, initialTicks + 1)]);
+      expect(timer.isActive, isFalse);
+      expect(find.text('定时关闭'), findsOneWidget);
+    } finally {
+      dispose();
+    }
+
     timer.cancel();
     await tester.pumpAndSettle();
   });

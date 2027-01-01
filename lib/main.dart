@@ -79,9 +79,7 @@ void main() async {
           scriptCode: 'Hans',
           countryCode: "CN",
         ),
-        builder: (context, child) {
-          return const StorageErrorPage();
-        },
+        home: const StorageErrorPage(),
       ),
     );
     return;

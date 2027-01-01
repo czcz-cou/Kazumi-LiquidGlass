@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/widget/ios_controls.dart';
@@ -23,6 +24,7 @@ class TimedShutdownService extends _TimedShutdownService
 
 abstract class _TimedShutdownService with Store {
   Timer? _shutdownTimer;
+  DateTime? _deadline;
   KazumiDialogHandle<void>? _expiryDialog;
   int _lastSetMinutes = 0;
   VoidCallback? _onExpiredCallback;
@@ -45,26 +47,21 @@ abstract class _TimedShutdownService with Store {
     if (minutes <= 0) return;
 
     _lastSetMinutes = minutes;
+    _deadline = clock.now().add(Duration(minutes: minutes));
     _remainingSeconds = minutes * 60;
     _setMinutes = minutes;
     _onExpiredCallback = onExpired;
-    _shutdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_remainingSeconds > 0) {
-        _remainingSeconds--;
-      }
-
-      if (_remainingSeconds <= 0) {
-        timer.cancel();
-        _shutdownTimer = null;
-        _onTimerExpired();
-      }
-    });
+    _shutdownTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      _onPeriodicTick,
+    );
   }
 
   @action
   void cancel() {
     _shutdownTimer?.cancel();
     _shutdownTimer = null;
+    _deadline = null;
     _remainingSeconds = 0;
     _setMinutes = 0;
     _onExpiredCallback = null;
@@ -72,9 +69,34 @@ abstract class _TimedShutdownService with Store {
     _expiryDialog = null;
   }
 
+  void _onPeriodicTick(Timer timer) {
+    final deadline = _deadline;
+    if (deadline == null) {
+      timer.cancel();
+      if (identical(_shutdownTimer, timer)) _shutdownTimer = null;
+      return;
+    }
+    // Compute from the absolute deadline so time spent suspended by the OS
+    // is counted even though periodic timer callbacks did not run.
+    final remainingMs = deadline.difference(clock.now()).inMilliseconds;
+    final nextSeconds = remainingMs <= 0 ? 0 : (remainingMs / 1000).ceil();
+    runInAction(() {
+      _remainingSeconds = nextSeconds;
+    });
+
+    if (nextSeconds <= 0) {
+      timer.cancel();
+      if (identical(_shutdownTimer, timer)) _shutdownTimer = null;
+      _deadline = null;
+      _onTimerExpired();
+    }
+  }
+
   void _onTimerExpired() {
-    _setMinutes = 0;
-    _expiryTicks++;
+    runInAction(() {
+      _setMinutes = 0;
+      _expiryTicks++;
+    });
     try {
       _onExpiredCallback?.call();
     } catch (e) {
