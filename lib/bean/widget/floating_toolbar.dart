@@ -20,9 +20,11 @@ class _FloatingToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final liquidGlass = isLiquidGlassEnabled(context);
-    final foreground = vibrant
-        ? colors.onPrimaryContainer
-        : colors.onSurfaceVariant;
+    final foreground = liquidGlass
+        ? (vibrant
+              ? KazumiDesignTokens.of(context).label
+              : colors.onSurfaceVariant)
+        : (vibrant ? colors.onPrimaryContainer : colors.onSurfaceVariant);
     final barContent = IconButtonTheme(
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
@@ -49,12 +51,13 @@ class _FloatingToolbar extends StatelessWidget {
     if (liquidGlass) {
       // Toolbars slide and fade with their content; render the glass in the
       // Flutter scene so no UiKitView is composited during those animations.
+      // Keep the surface neutral regular glass (no 90%-opaque primaryContainer
+      // tint) so underlying content stays visible through the capsule.
       return LiquidGlassSurface(
         useNative: false,
         variant: LiquidGlassVariant.regular,
         capsule: true,
         borderRadius: BorderRadius.circular(32),
-        tint: vibrant ? colors.primaryContainer : null,
         child: Material(color: Colors.transparent, child: barContent),
       );
     }

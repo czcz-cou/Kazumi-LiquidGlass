@@ -118,6 +118,7 @@ class SettingsLargeAppBar extends StatelessWidget {
     final scale = textScaler.scale(16) / 16;
     final scope = SettingsPaneScope.of(context);
     final embedded = scope?.embedded ?? false;
+    final liquidGlass = !embedded && isLiquidGlassEnabled(context);
     final showBack = showBackButton ?? scope?.hasBackButton(context) ?? true;
     final showClose =
         showWindowButton &&
@@ -224,7 +225,9 @@ class SettingsLargeAppBar extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       backgroundColor: embedded
           ? theme.scaffoldBackgroundColor
-          : (apple ? design.groupedBackground : null),
+          : (liquidGlass
+                ? Colors.transparent
+                : (apple ? design.groupedBackground : null)),
       centerTitle: centerCollapsedTitle,
       systemOverlayStyle: SysAppBar.overlayStyleOf(context),
       toolbarHeight: toolbarHeight,
@@ -255,58 +258,66 @@ class SettingsLargeAppBar extends StatelessWidget {
           const SizedBox(width: 16),
       ],
       flexibleSpace: small
-          ? null
-          : DragToMoveArea(
-              child: ClipRect(
-                child: OverflowBox(
-                  alignment: Alignment.bottomLeft,
-                  minHeight: 0,
-                  maxHeight: double.infinity,
-                  child: _CollapseFade(
-                    showCollapsed: false,
-                    builder: (context, opacity) {
-                      final largeBase = largeTitleStyle ?? const TextStyle();
-                      final subtitleBase = subtitleStyle ?? const TextStyle();
-                      final largeColor =
-                          largeBase.color ??
-                          KazumiDesignTokens.of(context).label;
-                      final subtitleColor =
-                          subtitleBase.color ??
-                          KazumiDesignTokens.of(context).secondaryLabel;
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              maxLines: apple ? 3 : 1,
-                              overflow: apple ? null : TextOverflow.ellipsis,
-                              style: largeBase.copyWith(
-                                color: largeColor.withValues(
-                                  alpha: largeColor.a * opacity,
-                                ),
-                              ),
-                            ),
-                            if (subtitle != null)
-                              Text(
-                                subtitle!,
-                                maxLines: apple ? 2 : 1,
-                                overflow: apple ? null : TextOverflow.ellipsis,
-                                style: subtitleBase.copyWith(
-                                  color: subtitleColor.withValues(
-                                    alpha: subtitleColor.a * opacity,
+          ? (liquidGlass ? const KazumiNavBarBackground() : null)
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                if (liquidGlass) const KazumiNavBarBackground(),
+                DragToMoveArea(
+                  child: ClipRect(
+                    child: OverflowBox(
+                      alignment: Alignment.bottomLeft,
+                      minHeight: 0,
+                      maxHeight: double.infinity,
+                      child: _CollapseFade(
+                        showCollapsed: false,
+                        builder: (context, opacity) {
+                          final largeBase = largeTitleStyle ?? const TextStyle();
+                          final subtitleBase = subtitleStyle ?? const TextStyle();
+                          final largeColor =
+                              largeBase.color ??
+                              KazumiDesignTokens.of(context).label;
+                          final subtitleColor =
+                              subtitleBase.color ??
+                              KazumiDesignTokens.of(context).secondaryLabel;
+                          return Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: apple ? 3 : 1,
+                                  overflow: apple ? null : TextOverflow.ellipsis,
+                                  style: largeBase.copyWith(
+                                    color: largeColor.withValues(
+                                      alpha: largeColor.a * opacity,
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
-                      );
-                    },
+                                if (subtitle != null)
+                                  Text(
+                                    subtitle!,
+                                    maxLines: apple ? 2 : 1,
+                                    overflow: apple
+                                        ? null
+                                        : TextOverflow.ellipsis,
+                                    style: subtitleBase.copyWith(
+                                      color: subtitleColor.withValues(
+                                        alpha: subtitleColor.a * opacity,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
     );
   }

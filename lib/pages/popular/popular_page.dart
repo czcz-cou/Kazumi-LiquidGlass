@@ -350,13 +350,10 @@ class _PopularPageState extends State<PopularPage> {
     final collapsible =
         size.width < LayoutBreakpoint.compact['width']! &&
         size.height > size.width;
-    final liquidGlass = isLiquidGlassEnabled(context);
     final design = KazumiDesignTokens.of(context);
     return KazumiLargeTitleBar(
       title: '热门番组',
       stretch: collapsible,
-      backgroundColor: design.groupedBackground,
-      showNavBarBackground: liquidGlass,
       actions: buildActions(),
       titleBuilder: (context, style) {
         final large = (style.fontSize ?? 34) >= 28;

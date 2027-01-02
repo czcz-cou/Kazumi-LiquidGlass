@@ -3,6 +3,10 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kazumi/bean/appbar/kazumi_large_title_bar.dart';
+import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
+import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
+import 'package:kazumi/bean/widget/floating_toolbar.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/system_accessibility.dart';
@@ -349,5 +353,249 @@ void main() {
           .where((box) => box.height == 1.25);
       expect(sizes, hasLength(1));
     });
+  });
+
+  group('Batch 1 — glass bar translucency and SelectionToolbar', () {
+    Widget buildLargeTitleHost({
+      required bool glassEnabled,
+      Color? backgroundColor,
+    }) {
+      return LiquidGlassScope(
+        enabled: glassEnabled,
+        child: MaterialApp(
+          theme: KazumiAppleTheme.build(brightness: Brightness.light),
+          home: Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                KazumiLargeTitleBar(
+                  title: '追番',
+                  backgroundColor: backgroundColor,
+                ),
+                SliverList.builder(
+                  itemCount: 40,
+                  itemBuilder: (_, index) =>
+                      SizedBox(height: 60, child: Text('item $index')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets(
+      'KazumiLargeTitleBar is transparent with KazumiNavBarBackground when glass is on',
+      (tester) async {
+        await tester.pumpWidget(buildLargeTitleHost(glassEnabled: true));
+        final sliver = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
+        expect(sliver.backgroundColor, Colors.transparent);
+        expect(find.byType(KazumiNavBarBackground), findsOneWidget);
+
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+        await tester.pump();
+        expect(
+          find.descendant(
+            of: find.byType(KazumiNavBarBackground),
+            matching: find.byType(BackdropFilter),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'KazumiLargeTitleBar stays opaque without KazumiNavBarBackground when glass is off',
+      (tester) async {
+        await tester.pumpWidget(buildLargeTitleHost(glassEnabled: false));
+        final design = KazumiDesignTokens.of(
+          tester.element(find.byType(KazumiLargeTitleBar)),
+        );
+        final sliver = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
+        expect(sliver.backgroundColor, design.groupedBackground);
+        expect(find.byType(KazumiNavBarBackground), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'KazumiLargeTitleBar respects explicit backgroundColor without stacking glass',
+      (tester) async {
+        await tester.pumpWidget(
+          buildLargeTitleHost(
+            glassEnabled: true,
+            backgroundColor: Colors.amber,
+          ),
+        );
+        final sliver = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
+        expect(sliver.backgroundColor, Colors.amber);
+        expect(find.byType(KazumiNavBarBackground), findsNothing);
+      },
+    );
+
+    Widget buildSettingsBarHost({
+      required bool glassEnabled,
+      bool embedded = false,
+      Widget? searchField,
+    }) {
+      Widget body = CustomScrollView(
+        slivers: [
+          SettingsLargeAppBar(
+            title: '设置',
+            searchField: searchField,
+            showWindowButton: false,
+          ),
+          SliverList.builder(
+            itemCount: 40,
+            itemBuilder: (_, index) =>
+                SizedBox(height: 60, child: Text('row $index')),
+          ),
+        ],
+      );
+      if (embedded) {
+        body = SettingsPaneScope(
+          embedded: true,
+          showBackButton: false,
+          onBack: () {},
+          child: body,
+        );
+      }
+      return LiquidGlassScope(
+        enabled: glassEnabled,
+        child: MaterialApp(
+          theme: KazumiAppleTheme.build(brightness: Brightness.light),
+          home: Scaffold(body: body),
+        ),
+      );
+    }
+
+    testWidgets(
+      'SettingsLargeAppBar uses transparent background and KazumiNavBarBackground when glass is on',
+      (tester) async {
+        await tester.pumpWidget(buildSettingsBarHost(glassEnabled: true));
+        final sliver = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
+        expect(sliver.backgroundColor, Colors.transparent);
+        expect(find.byType(KazumiNavBarBackground), findsOneWidget);
+
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+        await tester.pump();
+        expect(
+          find.descendant(
+            of: find.byType(KazumiNavBarBackground),
+            matching: find.byType(BackdropFilter),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'SettingsLargeAppBar keeps KazumiNavBarBackground in searchField compact mode',
+      (tester) async {
+        await tester.pumpWidget(
+          buildSettingsBarHost(
+            glassEnabled: true,
+            searchField: const Text('搜索'),
+          ),
+        );
+        final sliver = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
+        expect(sliver.backgroundColor, Colors.transparent);
+        expect(find.byType(KazumiNavBarBackground), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'SettingsLargeAppBar stays opaque when embedded or when glass is off',
+      (tester) async {
+        await tester.pumpWidget(buildSettingsBarHost(glassEnabled: false));
+        final design = KazumiDesignTokens.of(
+          tester.element(find.byType(SettingsLargeAppBar)),
+        );
+        expect(
+          tester.widget<SliverAppBar>(find.byType(SliverAppBar)).backgroundColor,
+          design.groupedBackground,
+        );
+        expect(find.byType(KazumiNavBarBackground), findsNothing);
+
+        await tester.pumpWidget(
+          buildSettingsBarHost(glassEnabled: true, embedded: true),
+        );
+        final theme = Theme.of(
+          tester.element(find.byType(SettingsLargeAppBar)),
+        );
+        expect(
+          tester.widget<SliverAppBar>(find.byType(SliverAppBar)).backgroundColor,
+          theme.scaffoldBackgroundColor,
+        );
+        expect(find.byType(KazumiNavBarBackground), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'SelectionToolbar uses neutral regular glass without primaryContainer tint',
+      (tester) async {
+        await tester.pumpWidget(
+          LiquidGlassScope(
+            enabled: true,
+            child: MaterialApp(
+              theme: KazumiAppleTheme.build(brightness: Brightness.light),
+              home: Scaffold(
+                body: Center(
+                  child: SelectionToolbar(
+                    label: '已选 2 条',
+                    allSelected: false,
+                    onClose: () {},
+                    onToggleAll: () {},
+                    onDelete: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final surface = tester.widget<LiquidGlassSurface>(
+          find.byType(LiquidGlassSurface),
+        );
+        expect(surface.useNative, isFalse);
+        expect(surface.variant, LiquidGlassVariant.regular);
+        expect(surface.tint, isNull);
+      },
+    );
+
+    testWidgets(
+      'SelectionToolbar keeps primaryContainer surface when glass is off',
+      (tester) async {
+        await tester.pumpWidget(
+          LiquidGlassScope(
+            enabled: false,
+            child: MaterialApp(
+              theme: KazumiAppleTheme.build(brightness: Brightness.light),
+              home: Scaffold(
+                body: Center(
+                  child: SelectionToolbar(
+                    label: '已选 2 条',
+                    allSelected: false,
+                    onClose: () {},
+                    onToggleAll: () {},
+                    onDelete: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(LiquidGlassSurface), findsNothing);
+        final colors = Theme.of(
+          tester.element(find.byType(SelectionToolbar)),
+        ).colorScheme;
+        final material = tester.widget<Material>(
+          find.descendant(
+            of: find.byType(SelectionToolbar),
+            matching: find.byType(Material),
+          ).first,
+        );
+        expect(material.color, colors.primaryContainer);
+      },
+    );
   });
 }

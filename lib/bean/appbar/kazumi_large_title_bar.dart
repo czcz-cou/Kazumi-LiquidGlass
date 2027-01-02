@@ -79,6 +79,7 @@ class KazumiLargeTitleBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final design = KazumiDesignTokens.of(context);
+    final liquidGlass = isLiquidGlassEnabled(context);
     final textScaler = MediaQuery.textScalerOf(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
 
@@ -179,7 +180,9 @@ class KazumiLargeTitleBar extends StatelessWidget {
       automaticallyImplyLeading: false,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
-      backgroundColor: backgroundColor ?? design.groupedBackground,
+      backgroundColor:
+          backgroundColor ??
+          (liquidGlass ? Colors.transparent : design.groupedBackground),
       centerTitle: centerCollapsedTitle,
       toolbarHeight: effectiveToolbarHeight,
       expandedHeight: effectiveExpandedHeight,
@@ -203,7 +206,8 @@ class KazumiLargeTitleBar extends StatelessWidget {
         children: [
           if (flexibleBackground != null)
             Positioned.fill(child: IgnorePointer(child: flexibleBackground!)),
-          if (showNavBarBackground) const KazumiNavBarBackground(),
+          if (showNavBarBackground && liquidGlass && backgroundColor == null)
+            const KazumiNavBarBackground(),
           _LargeTitleLayout(
             toolbarHeight: effectiveToolbarHeight,
             bottomHeight: bottomHeight,
