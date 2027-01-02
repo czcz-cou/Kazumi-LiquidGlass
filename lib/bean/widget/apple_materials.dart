@@ -107,7 +107,7 @@ class AppleMaterialSurface extends StatelessWidget {
     if (!opaque) {
       surface = ClipPath(
         clipper: ShapeBorderClipper(shape: shape),
-        child: BackdropFilter(
+        child: BackdropFilter.grouped(
           filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
           child: surface,
         ),

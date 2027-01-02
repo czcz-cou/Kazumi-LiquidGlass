@@ -15,3 +15,4 @@
 # Last trigger: 2027-01-01 — rebuild after mpv MixWithOthers audio-session repair (Now Playing eligibility)
 # Last trigger: 2027-01-02 — rebuild after code review batch 1-3 fixes (Now Playing, cleanup, timed shutdown)
 # Last trigger: 2027-01-02 — rebuild after Liquid Glass UI polish batches 1-2 (nav bar translucency, neutral FABs/top-bar actions)
+# Last trigger: 2027-01-02 — perf: share Liquid Glass backdrop per route to reduce transition jank

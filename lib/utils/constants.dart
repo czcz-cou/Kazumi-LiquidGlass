@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart' show BackdropKey;
 import 'package:kazumi/request/config/api_endpoints.dart';
 
 class StyleString {
@@ -26,6 +27,28 @@ const SliderThemeData sliderTheme2024 = SliderThemeData(
   showValueIndicator: ShowValueIndicator.onDrag,
 );
 
+/// Gives each route its own shared backdrop key so the glass surfaces on a
+/// page (navigation-bar buttons, floating tab bar, etc.) can share one
+/// backdrop capture/filter pass instead of paying for a separate offscreen
+/// pass per surface while the page is pushed or popped.
+class _RouteBackdropGroup extends StatefulWidget {
+  const _RouteBackdropGroup({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_RouteBackdropGroup> createState() => _RouteBackdropGroupState();
+}
+
+class _RouteBackdropGroupState extends State<_RouteBackdropGroup> {
+  final BackdropKey _backdropKey = BackdropKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return BackdropGroup(backdropKey: _backdropKey, child: widget.child);
+  }
+}
+
 /// iOS Reduce Motion turns page pushes/pops into a cross-fade with no slide;
 /// skipping the transition widget entirely is the closest match on Flutter.
 class ReduceMotionPageTransitionsBuilder implements PageTransitionsBuilder {
@@ -51,13 +74,17 @@ class ReduceMotionPageTransitionsBuilder implements PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    return delegate.buildTransitions<T>(
-      route,
-      context,
-      animation,
-      secondaryAnimation,
-      child,
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return _RouteBackdropGroup(child: child);
+    }
+    return _RouteBackdropGroup(
+      child: delegate.buildTransitions<T>(
+        route,
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      ),
     );
   }
 }

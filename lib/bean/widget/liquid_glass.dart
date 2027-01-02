@@ -413,7 +413,7 @@ class LiquidGlassSurface extends StatelessWidget {
 
     final clippedBody = opaque
         ? innerContent
-        : BackdropFilter(
+        : BackdropFilter.grouped(
             filter: ImageFilter.blur(
               sigmaX: LiquidGlassTokens.blurSigmaOf(variant),
               sigmaY: LiquidGlassTokens.blurSigmaOf(variant),
@@ -1298,7 +1298,7 @@ class _KazumiNavBarBackgroundState extends State<KazumiNavBarBackground> {
           : LiquidGlassTokens.regularFillAlphaLight,
     );
     return ClipRect(
-      child: BackdropFilter(
+      child: BackdropFilter.grouped(
         filter: ImageFilter.blur(
           sigmaX: LiquidGlassTokens.regularBlurSigma,
           sigmaY: LiquidGlassTokens.regularBlurSigma,
