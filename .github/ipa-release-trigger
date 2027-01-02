@@ -17,3 +17,4 @@
 # Last trigger: 2027-01-02 — rebuild after Liquid Glass UI polish batches 1-2 (nav bar translucency, neutral FABs/top-bar actions)
 # Last trigger: 2027-01-02 — perf: share Liquid Glass backdrop per route to reduce transition jank
 # Last trigger: 2027-01-02 — perf: eliminate History first-frame jank and smooth Search keyboard handoff
+# Last trigger: 2027-01-02 — test: add getTemporaryPath to _TestPaths in search_autofocus_transition_test and rebuild IPA

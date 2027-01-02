@@ -26,6 +26,9 @@ class _TestPaths extends PathProviderPlatform {
 
   @override
   Future<String?> getApplicationSupportPath() async => path;
+
+  @override
+  Future<String?> getTemporaryPath() async => path;
 }
 
 class _EmptyCollectRepository implements ICollectRepository {
