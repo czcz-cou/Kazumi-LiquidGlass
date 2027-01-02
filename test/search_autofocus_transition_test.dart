@@ -6,9 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
+import 'package:kazumi/bean/card/network_img_layer.dart';
 import 'package:kazumi/bean/widget/liquid_glass.dart';
+import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
+import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/modules/search/search_history_module.dart';
+import 'package:kazumi/pages/history/history_record_tile.dart';
 import 'package:kazumi/pages/search/search_controller.dart';
 import 'package:kazumi/pages/search/search_page.dart';
 import 'package:kazumi/repositories/collect_repository.dart';
@@ -144,7 +148,81 @@ void main() {
     expect(field.autofocus, isFalse);
     expect(field.focusNode!.hasFocus, isFalse);
 
+    // SearchPage isolates keyboard viewInsets inside the scroll body so the
+    // app bar and Liquid Glass buttons never relayout as the keyboard rises.
+    final scaffolds = tester
+        .widgetList<Scaffold>(
+          find.descendant(
+            of: find.byType(SearchPage),
+            matching: find.byType(Scaffold),
+          ),
+        )
+        .toList();
+    expect(scaffolds, isNotEmpty);
+    for (final scaffold in scaffolds) {
+      expect(scaffold.resizeToAvoidBottomInset, isFalse);
+    }
+
+    // Focus hands off near the end of the visual slide (~360 ms) instead of
+    // waiting out the full 500 ms Cupertino deceleration tail.
+    await tester.pump(const Duration(milliseconds: 240));
+    await tester.pump();
+    expect(field.focusNode!.hasFocus, isTrue);
+
     await tester.pumpAndSettle();
     expect(field.focusNode!.hasFocus, isTrue);
   });
+
+  testWidgets(
+    'HistoryRecordTile defers NetworkImgLayer decoding during route transition',
+    (tester) async {
+      final history = History(
+        BangumiItem(
+          id: 1,
+          type: 2,
+          name: 'Test',
+          nameCn: '测试番剧',
+          summary: '',
+          airDate: '2026-01-01',
+          airWeekday: 1,
+          rank: 1,
+          images: {'large': 'https://example.com/cover.jpg'},
+          tags: [],
+          alias: [],
+          ratingScore: 8.0,
+          votes: 100,
+          votesCount: [],
+          info: '',
+        ),
+        1,
+        'AGE',
+        DateTime(2027, 1, 2, 12),
+        '',
+        '第1集',
+      );
+
+      Widget buildTile({required bool deferImage}) => MaterialApp(
+        theme: appleLight,
+        home: Scaffold(
+          body: HistoryRecordTile(
+            history: history,
+            borderRadius: BorderRadius.circular(16),
+            wide: false,
+            deferImage: deferImage,
+            collectType: CollectType.watching,
+            onPlay: () {},
+            onDetails: () {},
+            onDelete: () async {},
+            onChangeCollect: (_) {},
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(buildTile(deferImage: true));
+      expect(find.byType(NetworkImgLayer), findsNothing);
+
+      await tester.pumpWidget(buildTile(deferImage: false));
+      expect(find.byType(NetworkImgLayer), findsOneWidget);
+    },
+  );
 }

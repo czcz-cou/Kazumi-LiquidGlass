@@ -102,7 +102,10 @@ class _IosPressFeedbackState extends State<IosPressFeedback>
   void _setPressed(bool pressed) {
     if (_pressed == pressed) return;
     _pressed = pressed;
-    if (mounted) setState(() {});
+    // Only rebuild the widget tree when a pressed fill color actually depends
+    // on `_pressed`; scale-only buttons (such as LiquidGlassCapsuleButton)
+    // already animate through `_scale` without needing a frame-0 setState.
+    if (widget.pressedFillColor != null && mounted) setState(() {});
     if (_disableAnimations) {
       _scale.value = pressed ? widget.pressedScale : 1.0;
       return;

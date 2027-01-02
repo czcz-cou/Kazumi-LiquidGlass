@@ -7,6 +7,7 @@ import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/pages/history/history_list_query.dart';
 import 'package:kazumi/utils/apple_design.dart';
+import 'package:kazumi/utils/device.dart';
 import 'package:kazumi/utils/haptics.dart';
 import 'package:kazumi/utils/kazumi_icons.dart';
 
@@ -20,7 +21,8 @@ class HistoryListView extends StatefulWidget {
 
   final List<History> entries;
   final bool editing;
-  final Widget Function(History history, BorderRadius borderRadius) itemBuilder;
+  final Widget Function(History history, BorderRadius borderRadius, bool wide)
+      itemBuilder;
 
   @override
   State<HistoryListView> createState() => _HistoryListViewState();
@@ -32,6 +34,59 @@ class _HistoryListViewState extends State<HistoryListView> {
   final _scrollController = ScrollController();
   HistorySourceFilter _source = HistorySourceFilter.all;
   String _query = '';
+  late List<HistoryDateGroup> _groups;
+  late List<_HistoryListRow> _rows;
+  late Map<Key, int> _rowIndices;
+  late int _count;
+
+  @override
+  void initState() {
+    super.initState();
+    _recomputeGroups();
+  }
+
+  @override
+  void didUpdateWidget(covariant HistoryListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_sameEntries(oldWidget.entries, widget.entries)) {
+      _recomputeGroups();
+    }
+  }
+
+  static bool _sameEntries(List<History> a, List<History> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].key != b[i].key ||
+          a[i].lastWatchTime != b[i].lastWatchTime ||
+          a[i].entryKind != b[i].entryKind) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _recomputeGroups() {
+    final groups =
+        groupHistoryEntries(widget.entries, query: _query, source: _source);
+    // Separate sliver delegates eagerly lay out the first card of every date.
+    final rows = <_HistoryListRow>[
+      for (final group in groups) ...[
+        _HistoryListRow(group),
+        for (var index = 0; index < group.entries.length; index++)
+          _HistoryListRow(group, entryIndex: index),
+      ],
+    ];
+    _groups = groups;
+    _rows = rows;
+    _rowIndices = <Key, int>{
+      for (var index = 0; index < rows.length; index++) rows[index].key: index,
+    };
+    _count = groups.fold<int>(
+      0,
+      (total, group) => total + group.entries.length,
+    );
+  }
 
   @override
   void dispose() {
@@ -42,7 +97,10 @@ class _HistoryListViewState extends State<HistoryListView> {
   }
 
   void _updateFilters(VoidCallback update) {
-    setState(update);
+    setState(() {
+      update();
+      _recomputeGroups();
+    });
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
 
@@ -64,21 +122,10 @@ class _HistoryListViewState extends State<HistoryListView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final groups =
-        groupHistoryEntries(widget.entries, query: _query, source: _source);
-    // Separate sliver delegates eagerly lay out the first card of every date.
-    final rows = <_HistoryListRow>[
-      for (final group in groups) ...[
-        _HistoryListRow(group),
-        for (var index = 0; index < group.entries.length; index++)
-          _HistoryListRow(group, entryIndex: index),
-      ],
-    ];
-    final rowIndices = <Key, int>{
-      for (var index = 0; index < rows.length; index++) rows[index].key: index,
-    };
-    final count =
-        groups.fold<int>(0, (total, group) => total + group.entries.length);
+    final groups = _groups;
+    final rows = _rows;
+    final rowIndices = _rowIndices;
+    final count = _count;
     final filtered =
         _query.trim().isNotEmpty || _source != HistorySourceFilter.all;
     final now = DateTime.now();
@@ -99,9 +146,12 @@ class _HistoryListViewState extends State<HistoryListView> {
         },
       },
       child: Focus(
-        autofocus: true,
+        // Touch devices do not use Ctrl/Cmd+F on entry; skipping autofocus
+        // avoids focus-tree traversal on the push transition's first frame.
+        autofocus: isDesktop(),
         child: LayoutBuilder(builder: (context, constraints) {
           final contentWidth = constraints.maxWidth.clamp(0.0, 960.0);
+          final wide = contentWidth >= 600;
           // Preserve full-width scrolling while centering the content.
           final inset = (constraints.maxWidth - contentWidth) / 2 +
               (constraints.maxWidth < 600 ? 16.0 : 24.0);
@@ -163,7 +213,7 @@ class _HistoryListViewState extends State<HistoryListView> {
                       itemCount: rows.length,
                       findChildIndexCallback: (key) => rowIndices[key],
                       itemBuilder: (context, index) =>
-                          _buildRow(context, rows[index], now),
+                          _buildRow(context, rows[index], now, wide: wide),
                     ),
                   ),
               ],
@@ -272,7 +322,12 @@ class _HistoryListViewState extends State<HistoryListView> {
     );
   }
 
-  Widget _buildRow(BuildContext context, _HistoryListRow row, DateTime now) {
+  Widget _buildRow(
+    BuildContext context,
+    _HistoryListRow row,
+    DateTime now, {
+    required bool wide,
+  }) {
     final group = row.group;
     final entryIndex = row.entryIndex;
     if (entryIndex == null) {
@@ -304,7 +359,7 @@ class _HistoryListViewState extends State<HistoryListView> {
     return Padding(
       key: row.key,
       padding: const EdgeInsets.only(bottom: splitListRowGap),
-      child: widget.itemBuilder(group.entries[entryIndex], shape),
+      child: widget.itemBuilder(group.entries[entryIndex], shape, wide),
     );
   }
 

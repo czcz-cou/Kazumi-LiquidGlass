@@ -29,14 +29,91 @@ class HistoryPage extends StatefulWidget {
 }
 
 class _HistoryPageState extends State<HistoryPage> {
+  static const double _revealImagesThreshold = 0.62;
+
   bool _editing = false;
   bool _clearing = false;
+  bool _imagesReady = false;
+  bool _routeListenerArmed = false;
   final Set<String> _deleting = {};
+  CollectController? _collectController;
+  HistoryPlaybackService? _playbackService;
+  Animation<double>? _routeAnimation;
+  VoidCallback? _routeTickListener;
+  AnimationStatusListener? _routeStatusListener;
 
   @override
   void initState() {
     super.initState();
-    widget.controller.init();
+    // Avoid blocking the push transition's first frame with a synchronous Hive
+    // full-box scan when cached entries are already present; refresh after the
+    // first frame instead.
+    if (widget.controller.histories.isEmpty) {
+      widget.controller.init();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.controller.init();
+      });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _armImageReveal();
+  }
+
+  void _armImageReveal() {
+    if (_routeListenerArmed || _imagesReady) return;
+    _routeListenerArmed = true;
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation != null) {
+      _routeAnimation = animation;
+      _routeTickListener = () {
+        if (animation.value >= _revealImagesThreshold) {
+          _revealImagesIfPresented();
+        }
+      };
+      _routeStatusListener = (status) {
+        if (status != AnimationStatus.completed) return;
+        _revealImagesIfPresented();
+      };
+      animation.addListener(_routeTickListener!);
+      animation.addStatusListener(_routeStatusListener!);
+    }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _revealImagesIfPresented(),
+    );
+  }
+
+  void _revealImagesIfPresented() {
+    if (!mounted || _imagesReady) return;
+    final route = ModalRoute.of(context);
+    if (route != null && route.offstage) return;
+    final animation = route?.animation;
+    if (animation != null &&
+        !animation.isCompleted &&
+        animation.value < _revealImagesThreshold) {
+      return;
+    }
+    _detachRouteListener();
+    setState(() => _imagesReady = true);
+  }
+
+  void _detachRouteListener() {
+    final tick = _routeTickListener;
+    if (tick != null) _routeAnimation?.removeListener(tick);
+    final listener = _routeStatusListener;
+    if (listener != null) _routeAnimation?.removeStatusListener(listener);
+    _routeAnimation = null;
+    _routeTickListener = null;
+    _routeStatusListener = null;
+  }
+
+  @override
+  void dispose() {
+    _detachRouteListener();
+    super.dispose();
   }
 
   Future<void> _deleteHistory(History history) async {
@@ -178,6 +255,15 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget build(BuildContext context) {
     return Observer(builder: (context) {
       final entries = widget.controller.histories.toList();
+      final collectController = entries.isEmpty
+          ? null
+          : (_collectController ??= inject<CollectController>());
+      final playbackService = entries.isEmpty
+          ? null
+          : (_playbackService ??= inject<HistoryPlaybackService>());
+      // Track collectibles once at the page level instead of wrapping every
+      // visible row in its own MobX Observer.
+      collectController?.collectibles.length;
       return PopScope(
         canPop: !_editing,
         onPopInvokedWithResult: (didPop, result) {
@@ -209,11 +295,18 @@ class _HistoryPageState extends State<HistoryPage> {
             child: HistoryListView(
               entries: entries,
               editing: _editing,
-              itemBuilder: (history, borderRadius) => _HistoryCard(
+              itemBuilder: (history, borderRadius, wide) => _HistoryCard(
                 history: history,
                 borderRadius: borderRadius,
                 editing: _editing,
                 busy: _clearing || _deleting.contains(history.key),
+                wide: wide,
+                deferImage: !_imagesReady,
+                collectController: collectController!,
+                playbackService: playbackService!,
+                collectType: CollectType.fromValue(
+                  collectController.getCollectType(history.bangumiItem),
+                ),
                 onDelete: () => _deleteHistory(history),
               ),
             ),
@@ -231,6 +324,11 @@ class _HistoryCard extends StatefulWidget {
     required this.editing,
     required this.busy,
     required this.borderRadius,
+    required this.wide,
+    required this.deferImage,
+    required this.collectController,
+    required this.playbackService,
+    required this.collectType,
   });
 
   final History history;
@@ -238,15 +336,17 @@ class _HistoryCard extends StatefulWidget {
   final bool busy;
   final Future<void> Function() onDelete;
   final BorderRadius borderRadius;
+  final bool wide;
+  final bool deferImage;
+  final CollectController collectController;
+  final HistoryPlaybackService playbackService;
+  final CollectType collectType;
 
   @override
   State<_HistoryCard> createState() => _HistoryCardState();
 }
 
 class _HistoryCardState extends State<_HistoryCard> with KazumiDialogOwner {
-  final CollectController _collectController = inject<CollectController>();
-  final HistoryPlaybackService _playbackService =
-      inject<HistoryPlaybackService>();
   bool _updatingCollect = false;
 
   Future<void> _play() async {
@@ -257,8 +357,8 @@ class _HistoryCardState extends State<_HistoryCard> with KazumiDialogOwner {
         message: '获取中',
         barrierDismissible: isDesktop(),
         onCancel: cancelToken.cancel,
-        action: () =>
-            _playbackService.open(widget.history, cancelToken: cancelToken),
+        action: () => widget.playbackService
+            .open(widget.history, cancelToken: cancelToken),
       );
       switch (result) {
         case HistoryPlaybackReady(:final args):
@@ -274,7 +374,7 @@ class _HistoryCardState extends State<_HistoryCard> with KazumiDialogOwner {
     if (_updatingCollect) return;
     setState(() => _updatingCollect = true);
     try {
-      await _collectController.addCollect(widget.history.bangumiItem,
+      await widget.collectController.addCollect(widget.history.bangumiItem,
           type: type.value);
     } catch (_) {
       KazumiDialog.showToast(message: '修改收藏状态失败，请稍后重试');
@@ -285,22 +385,19 @@ class _HistoryCardState extends State<_HistoryCard> with KazumiDialogOwner {
 
   @override
   Widget build(BuildContext context) {
-    return Observer(builder: (context) {
-      // getCollectType reads storage, so track the observable list explicitly.
-      _collectController.collectibles.length;
-      return HistoryRecordTile(
-        history: widget.history,
-        borderRadius: widget.borderRadius,
-        editing: widget.editing,
-        busy: widget.busy,
-        onPlay: _play,
-        onDelete: widget.onDelete,
-        onDetails: () =>
-            context.pushNamed('/info/', arguments: widget.history.bangumiItem),
-        collectType: CollectType.fromValue(
-            _collectController.getCollectType(widget.history.bangumiItem)),
-        onChangeCollect: _updatingCollect ? null : _changeCollect,
-      );
-    });
+    return HistoryRecordTile(
+      history: widget.history,
+      borderRadius: widget.borderRadius,
+      editing: widget.editing,
+      busy: widget.busy,
+      wide: widget.wide,
+      deferImage: widget.deferImage,
+      onPlay: _play,
+      onDelete: widget.onDelete,
+      onDetails: () =>
+          context.pushNamed('/info/', arguments: widget.history.bangumiItem),
+      collectType: widget.collectType,
+      onChangeCollect: _updatingCollect ? null : _changeCollect,
+    );
   }
 }

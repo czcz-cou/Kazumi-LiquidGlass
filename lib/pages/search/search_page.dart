@@ -57,6 +57,12 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   static const _fieldGap = 8.0;
 
+  /// Trigger autofocus once the push slide is ~98% across the screen (~310 ms
+  /// into the 500 ms Cupertino transition) instead of waiting for the full
+  /// deceleration tail, eliminating the dead pause before the keyboard rises
+  /// while keeping the initial slide free of keyboard inset rebuilds.
+  static const double _autoFocusProgressThreshold = 0.62;
+
   final _input = TextEditingController();
   final _inputFocus = FocusNode();
   final _scroll = ScrollController();
@@ -65,6 +71,7 @@ class _SearchPageState extends State<SearchPage> {
   String? _submittedQuery;
   bool _autoFocusArmed = false;
   Animation<double>? _routeAnimation;
+  VoidCallback? _routeTickListener;
   AnimationStatusListener? _routeStatusListener;
 
   SearchPageController get _controller => widget.controller;
@@ -102,10 +109,16 @@ class _SearchPageState extends State<SearchPage> {
     final animation = ModalRoute.of(context)?.animation;
     if (animation != null) {
       _routeAnimation = animation;
+      _routeTickListener = () {
+        if (animation.value >= _autoFocusProgressThreshold) {
+          _focusIfRoutePresented();
+        }
+      };
       _routeStatusListener = (status) {
         if (status != AnimationStatus.completed) return;
         _focusIfRoutePresented();
       };
+      animation.addListener(_routeTickListener!);
       animation.addStatusListener(_routeStatusListener!);
     }
     // A pushed route is first built offstage with its animation pinned to
@@ -120,15 +133,22 @@ class _SearchPageState extends State<SearchPage> {
     final route = ModalRoute.of(context);
     if (route != null && route.offstage) return;
     final animation = route?.animation;
-    if (animation != null && !animation.isCompleted) return;
+    if (animation != null &&
+        !animation.isCompleted &&
+        animation.value < _autoFocusProgressThreshold) {
+      return;
+    }
     _detachRouteListener();
     if (!_inputFocus.hasFocus) _inputFocus.requestFocus();
   }
 
   void _detachRouteListener() {
+    final tick = _routeTickListener;
+    if (tick != null) _routeAnimation?.removeListener(tick);
     final listener = _routeStatusListener;
     if (listener != null) _routeAnimation?.removeStatusListener(listener);
     _routeAnimation = null;
+    _routeTickListener = null;
     _routeStatusListener = null;
   }
 
@@ -538,6 +558,16 @@ class _SearchPageState extends State<SearchPage> {
               slivers: _hasSearched ? _resultSlivers(width) : _historySlivers(),
             ),
           ),
+          // Keep keyboard inset adjustments isolated to this trailing spacer
+          // so rising/falling keyboard frames do not relayout SysAppBar,
+          // LiquidGlassCapsuleButtons or filter chips.
+          SliverToBoxAdapter(
+            child: Builder(
+              builder: (context) => SizedBox(
+                height: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+            ),
+          ),
         ],
       );
     });
@@ -571,6 +601,7 @@ class _SearchPageState extends State<SearchPage> {
             : 24.0;
     final background = Theme.of(context).scaffoldBackgroundColor;
     final results = Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: SysAppBar(
         automaticallyImplyLeading: false,
         showWindowButton: !closeRow,
@@ -607,6 +638,7 @@ class _SearchPageState extends State<SearchPage> {
       ),
     );
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: closeRow
           ? SysAppBar(
               automaticallyImplyLeading: false,
@@ -618,7 +650,6 @@ class _SearchPageState extends State<SearchPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            // The outer Scaffold already consumed the keyboard inset.
             child: Builder(
               builder: (context) => MediaQuery.removePadding(
                 context: context,
@@ -628,15 +659,20 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
           if (wide)
-            Padding(
-              padding: EdgeInsets.only(
-                top: safe.top + EmbeddedNativeControlArea.offset + top,
-                right: safe.right + margin,
-                bottom: safe.bottom + margin,
-              ),
-              child: SizedBox(
-                width: filterWidth,
-                child: _FilterPane(controller: _controller, onChanged: _edit),
+            Builder(
+              builder: (context) => Padding(
+                padding: EdgeInsets.only(
+                  top: safe.top + EmbeddedNativeControlArea.offset + top,
+                  right: safe.right + margin,
+                  bottom:
+                      safe.bottom +
+                      margin +
+                      MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: SizedBox(
+                  width: filterWidth,
+                  child: _FilterPane(controller: _controller, onChanged: _edit),
+                ),
               ),
             ),
         ],

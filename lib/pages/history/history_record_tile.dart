@@ -20,6 +20,8 @@ class HistoryRecordTile extends StatelessWidget {
     required this.borderRadius,
     this.editing = false,
     this.busy = false,
+    this.wide,
+    this.deferImage = false,
   });
 
   final History history;
@@ -31,6 +33,14 @@ class HistoryRecordTile extends StatelessWidget {
   final BorderRadius borderRadius;
   final bool editing;
   final bool busy;
+
+  /// Optional precomputed width breakpoint from the parent list to avoid a
+  /// nested [LayoutBuilder] per tile on every first frame.
+  final bool? wide;
+
+  /// When true, paints the matching cover placeholder without starting
+  /// [NetworkImgLayer] disk-cache/decode work during an active route push.
+  final bool deferImage;
 
   String get _title => history.bangumiItem.nameCn.isEmpty
       ? history.bangumiItem.name
@@ -116,102 +126,159 @@ class HistoryRecordTile extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.all(12),
-              child: LayoutBuilder(builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 600;
-                final largeText =
-                    MediaQuery.textScalerOf(context).scale(14) > 21;
-                final coverWidth = wide ? 72.0 : 68.0;
-                final content = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: apple ? FontWeight.w600 : FontWeight.w700)),
-                    const SizedBox(height: 6),
-                    Text(episode,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(color: design.secondaryLabel)),
-                    if (position.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(position,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                              color: colors.primary,
-                              fontWeight: FontWeight.w600)),
-                    ],
-                    const SizedBox(height: 8),
-                    Text(
-                      [
-                        source,
-                        if (history.adapterName.isNotEmpty) history.adapterName,
-                        time
-                      ].join(' · '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: design.secondaryLabel),
+              child: wide != null
+                  ? _buildCardBody(
+                      context,
+                      wide: wide!,
+                      theme: theme,
+                      colors: colors,
+                      design: design,
+                      apple: apple,
+                      title: title,
+                      episode: episode,
+                      position: position,
+                      source: source,
+                      time: time,
+                      image: image,
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) => _buildCardBody(
+                        context,
+                        wide: constraints.maxWidth >= 600,
+                        theme: theme,
+                        colors: colors,
+                        design: design,
+                        apple: apple,
+                        title: title,
+                        episode: episode,
+                        position: position,
+                        source: source,
+                        time: time,
+                        image: image,
+                      ),
                     ),
-                  ],
-                );
-                final actions = _actions(context, wide: wide || largeText);
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        ExcludeSemantics(
-                          child: IgnorePointer(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: image.isEmpty
-                                  ? Container(
-                                      width: coverWidth,
-                                      height: coverWidth * 1.4,
-                                      color: colors.surfaceContainerHighest,
-                                      child: Icon(
-                                        apple
-                                            ? CupertinoIcons.film
-                                            : KazumiIcons.movieOutlined.resolve(context),
-                                        color: design.secondaryLabel,
-                                      ),
-                                    )
-                                  : NetworkImgLayer(
-                                      src: image,
-                                      width: coverWidth,
-                                      height: coverWidth * 1.4,
-                                    ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ExcludeSemantics(
-                            child: IgnorePointer(child: content),
-                          ),
-                        ),
-                        if (!largeText) ...[
-                          const SizedBox(width: 8),
-                          actions,
-                        ],
-                      ],
-                    ),
-                    if (largeText) ...[
-                      const SizedBox(height: 12),
-                      Align(alignment: Alignment.centerRight, child: actions),
-                    ],
-                  ],
-                );
-              }),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildCardBody(
+    BuildContext context, {
+    required bool wide,
+    required ThemeData theme,
+    required ColorScheme colors,
+    required KazumiDesignTokens design,
+    required bool apple,
+    required String title,
+    required String episode,
+    required String position,
+    required String source,
+    required String time,
+    required String image,
+  }) {
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
+    final coverWidth = wide ? 72.0 : 68.0;
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: apple ? FontWeight.w600 : FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          episode,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: design.secondaryLabel,
+          ),
+        ),
+        if (position.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            position,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colors.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text(
+          [
+            source,
+            if (history.adapterName.isNotEmpty) history.adapterName,
+            time,
+          ].join(' · '),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: design.secondaryLabel,
+          ),
+        ),
+      ],
+    );
+    final actions = _actions(context, wide: wide || largeText);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            ExcludeSemantics(
+              child: IgnorePointer(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: image.isEmpty || deferImage
+                      ? Container(
+                          width: coverWidth,
+                          height: coverWidth * 1.4,
+                          color: colors.surfaceContainerHighest,
+                          child: image.isEmpty
+                              ? Icon(
+                                  apple
+                                      ? CupertinoIcons.film
+                                      : KazumiIcons.movieOutlined.resolve(
+                                          context,
+                                        ),
+                                  color: design.secondaryLabel,
+                                )
+                              : null,
+                        )
+                      : NetworkImgLayer(
+                          src: image,
+                          width: coverWidth,
+                          height: coverWidth * 1.4,
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ExcludeSemantics(
+                child: IgnorePointer(child: content),
+              ),
+            ),
+            if (!largeText) ...[
+              const SizedBox(width: 8),
+              actions,
+            ],
+          ],
+        ),
+        if (largeText) ...[
+          const SizedBox(height: 12),
+          Align(alignment: Alignment.centerRight, child: actions),
+        ],
+      ],
     );
   }
 
