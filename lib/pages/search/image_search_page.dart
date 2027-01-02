@@ -17,6 +17,7 @@ import 'package:kazumi/bean/widget/connected_button_group.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/error_widget.dart';
 import 'package:kazumi/bean/widget/ios_controls.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
@@ -248,19 +249,20 @@ class _ImageSearchPageState extends State<ImageSearchPage> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final liquidGlass = isLiquidGlassEnabled(context);
     return Scaffold(
       backgroundColor: colors.surface,
       appBar: SysAppBar(
-        backgroundColor: colors.surface,
+        backgroundColor: liquidGlass ? null : colors.surface,
         actions: [
-          IconButton(
-              onPressed: _showHelp,
-              tooltip: '搜图小贴士',
-              icon: Icon(
-                usesAppleDesign(context)
-                    ? CupertinoIcons.question_circle
-                    : KazumiIcons.helpOutlineRounded.resolve(context),
-              )),
+          LiquidGlassActionButton(
+            onPressed: _showHelp,
+            tooltip: '搜图小贴士',
+            padding: const EdgeInsets.only(right: 10),
+            icon: usesAppleDesign(context)
+                ? CupertinoIcons.question_circle
+                : KazumiIcons.helpOutlineRounded.resolve(context),
+          ),
         ],
       ),
       body: SafeArea(

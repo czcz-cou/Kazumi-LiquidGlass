@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:kazumi/bean/widget/collect_button.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/utils/constants.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
@@ -171,13 +172,29 @@ class BangumiInfoCardV extends StatelessWidget {
                             ),
                           ),
                         ),
-                        SizedBox(
-                          width: 120,
-                          height: 40,
-                          child: CollectButton.extend(
-                            bangumiItem: bangumiItem,
+                        if (isLiquidGlassEnabled(context))
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 120,
+                              minHeight: 50,
+                            ),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              widthFactor: 1,
+                              heightFactor: 1,
+                              child: CollectButton.extend(
+                                bangumiItem: bangumiItem,
+                              ),
+                            ),
+                          )
+                        else
+                          SizedBox(
+                            width: 120,
+                            height: 40,
+                            child: CollectButton.extend(
+                              bangumiItem: bangumiItem,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

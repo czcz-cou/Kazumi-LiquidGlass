@@ -1,12 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/media_error_widget.dart';
+import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/device.dart';
 import 'package:kazumi/utils/kazumi_icons.dart';
 
@@ -195,6 +198,13 @@ class _ImageViewerState extends State<ImageViewer> {
 
   @override
   Widget build(BuildContext context) {
+    final liquidGlass = isLiquidGlassEnabled(context);
+    final darkGlassTheme = liquidGlass
+        ? KazumiAppleTheme.build(
+            brightness: Brightness.dark,
+            highContrast: MediaQuery.highContrastOf(context),
+          )
+        : null;
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -203,16 +213,32 @@ class _ImageViewerState extends State<ImageViewer> {
           Positioned(
             top: MediaQuery.of(context).padding.top + 16,
             right: 16,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.5),
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                onPressed: _closePreview,
-                icon: Icon(KazumiIcons.close.resolve(context), color: Colors.white),
-              ),
-            ),
+            child: liquidGlass
+                ? Theme(
+                    data: darkGlassTheme!,
+                    child: LiquidGlassCapsuleButton(
+                      tooltip: '关闭',
+                      icon: CupertinoIcons.xmark,
+                      variant: LiquidGlassVariant.clear,
+                      width: 40,
+                      height: 40,
+                      iconSize: 18,
+                      onPressed: _closePreview,
+                    ),
+                  )
+                : Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.5),
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      onPressed: _closePreview,
+                      icon: Icon(
+                        KazumiIcons.close.resolve(context),
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
           ),
           if (_isMultiImage)
             Positioned(
@@ -220,18 +246,45 @@ class _ImageViewerState extends State<ImageViewer> {
               left: 0,
               right: 0,
               child: Center(
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    '${_currentIndex + 1} / ${widget.imageUrls.length}',
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                  ),
-                ),
+                child: liquidGlass
+                    ? Theme(
+                        data: darkGlassTheme!,
+                        child: LiquidGlassSurface(
+                          useNative: false,
+                          variant: LiquidGlassVariant.clear,
+                          capsule: true,
+                          borderRadius: BorderRadius.circular(18),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          child: Text(
+                            '${_currentIndex + 1} / ${widget.imageUrls.length}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      )
+                    : Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          '${_currentIndex + 1} / ${widget.imageUrls.length}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
               ),
             ),
           if (isDesktop() && _isMultiImage) ...[

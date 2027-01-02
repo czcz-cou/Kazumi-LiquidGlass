@@ -350,14 +350,28 @@ class _AppleSideMenu extends StatelessWidget {
           child: Column(
             children: [
               const SizedBox(height: 12),
-              LiquidGlassCapsuleButton(
-                tooltip: '搜索',
-                icon: CupertinoIcons.search,
-                width: 44,
-                height: 44,
-                iconSize: 18,
-                onPressed: () => context.pushNamed('/search/'),
-              ),
+              if (isLiquidGlassEnabled(context))
+                LiquidGlassCapsuleButton(
+                  tooltip: '搜索',
+                  icon: CupertinoIcons.search,
+                  width: 44,
+                  height: 44,
+                  iconSize: 18,
+                  onPressed: () => context.pushNamed('/search/'),
+                )
+              else
+                Tooltip(
+                  message: '搜索',
+                  child: IconButton(
+                    onPressed: () => context.pushNamed('/search/'),
+                    style: IconButton.styleFrom(
+                      backgroundColor: design.cardBackground,
+                      foregroundColor: design.label,
+                      fixedSize: const Size.square(44),
+                    ),
+                    icon: const Icon(CupertinoIcons.search, size: 18),
+                  ),
+                ),
               const Spacer(),
               // iOS inset grouped sidebar: secondarySystemGroupedBackground
               // card inset from the rail edges with rounded 20 pt corners.

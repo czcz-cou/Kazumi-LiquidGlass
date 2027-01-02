@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/kazumi_icons.dart';
@@ -32,10 +33,10 @@ class SettingsListPage extends StatelessWidget {
       body: CustomScrollView(slivers: [
         SettingsLargeAppBar(title: title, subtitle: subtitle, actions: [
           if (onReset != null)
-            IconButton(
-              icon: Icon(design.apple
+            LiquidGlassActionButton(
+              icon: design.apple
                   ? CupertinoIcons.arrow_counterclockwise
-                  : KazumiIcons.settingsBackupRestoreRounded.resolve(context)),
+                  : KazumiIcons.settingsBackupRestoreRounded.resolve(context),
               tooltip: '恢复默认',
               onPressed: onReset,
             ),

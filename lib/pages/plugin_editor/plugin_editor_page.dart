@@ -7,6 +7,7 @@ import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
 import 'package:kazumi/bean/widget/floating_toolbar.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
@@ -496,12 +497,12 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
             subtitle: creating ? null : _RuleEditorText.editRule,
             actions: [
               if (!twoPane)
-                IconButton(
+                LiquidGlassActionButton(
                   tooltip: _RuleEditorText.testRule,
                   onPressed: _saving ? null : _testRule,
-                  icon: Icon(usesAppleDesign(context)
+                  icon: usesAppleDesign(context)
                       ? CupertinoIcons.play
-                      : Icons.play_arrow_rounded),
+                      : Icons.play_arrow_rounded,
                 ),
             ],
           );
@@ -543,6 +544,47 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
 
   Widget _buildToolbar() {
     final colors = Theme.of(context).colorScheme;
+    final apple = usesAppleDesign(context);
+    final saveButton = isLiquidGlassEnabled(context)
+        ? (_saving
+            ? Tooltip(
+                message: '保存中',
+                child: Semantics(
+                  button: true,
+                  enabled: false,
+                  label: '保存中',
+                  child: const SizedBox.square(
+                    dimension: 56,
+                    child: LiquidGlassSurface(
+                      useNative: false,
+                      shape: BoxShape.circle,
+                      capsule: true,
+                      fillOpacity: 0.55,
+                      child: Center(child: LoadingIndicator(size: 20)),
+                    ),
+                  ),
+                ),
+              )
+            : LiquidGlassCapsuleButton(
+                tooltip: '保存规则',
+                icon: apple ? CupertinoIcons.checkmark : Icons.check_rounded,
+                width: 56,
+                height: 56,
+                iconSize: 22,
+                onPressed: _save,
+              ))
+        : FloatingActionButton(
+            heroTag: null,
+            tooltip: _saving ? '保存中' : '保存规则',
+            backgroundColor: colors.primary,
+            foregroundColor: colors.onPrimary,
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? LoadingIndicator(size: 32, color: colors.onPrimary)
+                : Icon(apple
+                    ? CupertinoIcons.checkmark
+                    : Icons.check_rounded),
+          );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
@@ -553,18 +595,7 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
             onSelected: _selectSection,
           ),
         ),
-        FloatingActionButton(
-          heroTag: null,
-          tooltip: _saving ? '保存中' : '保存规则',
-          backgroundColor: colors.primary,
-          foregroundColor: colors.onPrimary,
-          onPressed: _saving ? null : _save,
-          child: _saving
-              ? LoadingIndicator(size: 32, color: colors.onPrimary)
-              : Icon(usesAppleDesign(context)
-                  ? CupertinoIcons.checkmark
-                  : Icons.check_rounded),
-        ),
+        saveButton,
       ]),
     );
   }

@@ -129,7 +129,7 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
                   value ?? !liquidGlassEnabled,
                 ),
                 title: const Text('Liquid Glass 效果'),
-                description: const Text('关闭后使用不透明界面，需重启页面生效'),
+                description: const Text('关闭后立即切换为不透明界面'),
                 initialValue: liquidGlassEnabled,
               ),
           ],

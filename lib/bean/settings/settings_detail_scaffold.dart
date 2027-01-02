@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/utils/apple_design.dart';
 
 class SettingsPaneScope extends InheritedWidget {
@@ -53,11 +54,13 @@ class SettingsDetailScaffold extends StatelessWidget {
     if (scope != null && scope.embedded) {
       final leading = scope.hasBackButton(context)
           ? (design.apple
-              ? IconButton(
+              ? LiquidGlassActionButton(
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                   onPressed: scope.onBack,
-                  icon: const Icon(CupertinoIcons.back, size: 26),
-                  color: colors.primary,
+                  icon: CupertinoIcons.back,
+                  glassIconSize: 17,
+                  fallbackIconSize: 26,
+                  fallbackColor: colors.primary,
                 )
               : BackButton(onPressed: scope.onBack))
           : null;
@@ -73,11 +76,13 @@ class SettingsDetailScaffold extends StatelessWidget {
       final leading = scope == null
           ? null
           : (design.apple
-              ? IconButton(
+              ? LiquidGlassActionButton(
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                   onPressed: scope.onBack,
-                  icon: const Icon(CupertinoIcons.back, size: 26),
-                  color: colors.primary,
+                  icon: CupertinoIcons.back,
+                  glassIconSize: 17,
+                  fallbackIconSize: 26,
+                  fallbackColor: colors.primary,
                 )
               : BackButton(onPressed: scope.onBack));
       appBar = SysAppBar(

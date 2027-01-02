@@ -105,15 +105,13 @@ class _DownloadPageState extends State<DownloadPage> {
             subtitle: records.isEmpty ? null : _subtitle(records, summary),
             showWindowButton: current == null,
             actions: [
-              IconButton(
+              LiquidGlassActionButton(
                 tooltip: '下载设置',
                 onPressed: () =>
                     context.pushNamed('/settings/download-settings'),
-                icon: Icon(
-                  usesAppleDesign(context)
-                      ? CupertinoIcons.gear
-                      : KazumiIcons.settingsRounded.resolve(context),
-                ),
+                icon: usesAppleDesign(context)
+                    ? CupertinoIcons.gear
+                    : KazumiIcons.settingsRounded.resolve(context),
               ),
             ],
           ),

@@ -14,6 +14,7 @@ import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/fab_menu.dart';
 import 'package:kazumi/bean/widget/floating_toolbar.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
@@ -255,20 +256,20 @@ class _PluginViewPageState extends State<PluginViewPage> {
               : null,
           actions: [
             if (!_searching && all.isNotEmpty) ...[
-              IconButton(
+              LiquidGlassActionButton(
                 tooltip: '搜索规则',
                 onPressed: () => setState(() => _searching = true),
-                icon: Icon(usesAppleDesign(context)
+                icon: usesAppleDesign(context)
                     ? CupertinoIcons.search
-                    : KazumiIcons.searchRounded.resolve(context)),
+                    : KazumiIcons.searchRounded.resolve(context),
               ),
-              IconButton(
+              LiquidGlassActionButton(
                 tooltip: '批量选择',
                 onPressed:
                     _selecting ? null : () => setState(() => _selecting = true),
-                icon: Icon(usesAppleDesign(context)
+                icon: usesAppleDesign(context)
                     ? CupertinoIcons.checkmark_circle
-                    : KazumiIcons.checklistRounded.resolve(context)),
+                    : KazumiIcons.checklistRounded.resolve(context),
               ),
             ],
           ],

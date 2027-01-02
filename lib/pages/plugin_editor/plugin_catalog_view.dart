@@ -12,6 +12,7 @@ import 'package:kazumi/bean/widget/content_section.dart';
 import 'package:kazumi/bean/widget/error_widget.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/refresh_icon_button.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
@@ -211,12 +212,12 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
             : null,
         actions: [
           if (!_searching)
-            IconButton(
+            LiquidGlassActionButton(
               tooltip: '搜索规则',
               onPressed: () => setState(() => _searching = true),
-              icon: Icon(usesAppleDesign(context)
+              icon: usesAppleDesign(context)
                   ? CupertinoIcons.search
-                  : KazumiIcons.searchRounded.resolve(context)),
+                  : KazumiIcons.searchRounded.resolve(context),
             ),
           if (_loading && total > 0)
             const SizedBox.square(
@@ -231,10 +232,10 @@ class _PluginCatalogViewState extends State<PluginCatalogView> {
   Widget _buildCatalogMenuButton() {
     final apple = usesAppleDesign(context);
     if (apple) {
-      return IconButton(
+      return LiquidGlassActionButton(
         tooltip: '仓库选项',
         onPressed: _showCatalogMenu,
-        icon: const Icon(CupertinoIcons.slider_horizontal_3),
+        icon: CupertinoIcons.slider_horizontal_3,
       );
     }
     return KazumiMenuButton(

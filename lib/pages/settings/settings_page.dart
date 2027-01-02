@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
@@ -5,6 +6,7 @@ import 'package:kazumi/bean/appbar/sys_app_bar.dart';
 import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/pages/settings/player_settings.dart';
 import 'package:kazumi/utils/apple_design.dart';
 import 'package:kazumi/utils/constants.dart';
@@ -240,7 +242,13 @@ class _SettingsPageState extends State<SettingsPage> {
           appBar: wide
               ? SysAppBar(
                   title: const Text('设置'),
-                  leading: BackButton(onPressed: _exitSettings),
+                  leading: LiquidGlassActionButton(
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                    icon: CupertinoIcons.back,
+                    glassIconSize: 17,
+                    onPressed: _exitSettings,
+                    fallbackBuilder: (_) => BackButton(onPressed: _exitSettings),
+                  ),
                 )
               : null,
           body: SafeArea(

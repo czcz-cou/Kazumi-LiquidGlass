@@ -157,6 +157,8 @@ class _CollectButtonState extends State<CollectButton> {
       if (widget._isExtended) {
         if (glass) {
           return Center(
+            widthFactor: 1,
+            heightFactor: 1,
             // HIG Color: only the detail page's "开始观看" stays tinted; the
             // collect control is neutral glass in every follow state.
             child: LiquidGlassCapsuleButton(

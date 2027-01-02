@@ -10,6 +10,7 @@ import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:kazumi/bean/widget/error_widget.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/utils/apple_design.dart';
 
@@ -226,6 +227,30 @@ class _LogsPageState extends State<LogsPage> {
 
   Widget _buildFloatingButtons() {
     final apple = usesAppleDesign(context);
+    if (isLiquidGlassEnabled(context)) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          LiquidGlassCapsuleButton(
+            tooltip: '清空日志',
+            onPressed: _clearLogs,
+            icon: apple ? CupertinoIcons.trash : Icons.clear_all,
+            width: 52,
+            height: 52,
+            iconSize: 20,
+          ),
+          const SizedBox(width: 12),
+          LiquidGlassCapsuleButton(
+            tooltip: '复制日志',
+            onPressed: _copyLogs,
+            icon: apple ? CupertinoIcons.doc_on_doc : Icons.copy,
+            width: 52,
+            height: 52,
+            iconSize: 20,
+          ),
+        ],
+      );
+    }
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [

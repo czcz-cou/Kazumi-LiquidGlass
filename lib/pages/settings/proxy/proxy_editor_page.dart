@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
+import 'package:kazumi/bean/widget/liquid_glass.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/services/network/proxy_utils.dart';
@@ -120,12 +121,23 @@ class _ProxyEditorPageState extends State<ProxyEditorPage> {
           ),
         ),
       ],
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: saveAndTest,
-        icon: Icon(
-            usesAppleDesign(context) ? CupertinoIcons.checkmark : Icons.save),
-        label: const Text('保存并测试'),
-      ),
+      floatingActionButton: isLiquidGlassEnabled(context)
+          ? LiquidGlassCapsuleButton(
+              tooltip: '保存并测试',
+              label: '保存并测试',
+              icon: usesAppleDesign(context)
+                  ? CupertinoIcons.checkmark
+                  : Icons.save,
+              height: 50,
+              iconSize: 18,
+              onPressed: saveAndTest,
+            )
+          : FloatingActionButton.extended(
+              onPressed: saveAndTest,
+              icon: Icon(
+                  usesAppleDesign(context) ? CupertinoIcons.checkmark : Icons.save),
+              label: const Text('保存并测试'),
+            ),
     );
   }
 }

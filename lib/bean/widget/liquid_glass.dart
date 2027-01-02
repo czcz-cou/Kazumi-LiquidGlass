@@ -1141,6 +1141,63 @@ class LiquidGlassCapsuleButton extends StatelessWidget {
   }
 }
 
+/// Adaptive top-bar icon action that renders a neutral circular
+/// [LiquidGlassCapsuleButton] when Liquid Glass is active and falls back to a
+/// standard [IconButton] (or [fallbackBuilder]) otherwise.
+class LiquidGlassActionButton extends StatelessWidget {
+  const LiquidGlassActionButton({
+    super.key,
+    required this.icon,
+    required this.onPressed,
+    this.tooltip,
+    this.glassIconSize = 17,
+    this.fallbackIconSize,
+    this.fallbackColor,
+    this.variant = LiquidGlassVariant.regular,
+    this.padding = const EdgeInsets.symmetric(horizontal: 2),
+    this.fallbackBuilder,
+  });
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+  final double glassIconSize;
+  final double? fallbackIconSize;
+  final Color? fallbackColor;
+  final LiquidGlassVariant variant;
+  final EdgeInsetsGeometry padding;
+  final WidgetBuilder? fallbackBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLiquidGlassEnabled(context)) {
+      return Center(
+        child: Padding(
+          padding: padding,
+          child: LiquidGlassCapsuleButton(
+            tooltip: tooltip,
+            onPressed: onPressed,
+            icon: icon,
+            variant: variant,
+            width: 40,
+            height: 40,
+            iconSize: glassIconSize,
+          ),
+        ),
+      );
+    }
+    if (fallbackBuilder != null) {
+      return fallbackBuilder!(context);
+    }
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: fallbackIconSize),
+      color: fallbackColor,
+    );
+  }
+}
+
 /// Unified Apple navigation-bar background.
 ///
 /// * At rest it is fully transparent, so content scrolls under a clear bar.
